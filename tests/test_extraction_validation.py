@@ -211,3 +211,33 @@ def test_default_document_kinds_keep_specific_before_general():
     assert extract_fields(["ใบแจ้งหนี้"]).document_type == "invoice"
     assert extract_fields(["ใบส่งสินค้า"]).document_type == "delivery_note"
     assert extract_fields(["ใบส่งของ/ใบเสร็จรับเงิน/ใบกำกับภาษี"]).document_type == "tax_invoice"  # ชนิดเดียวต่อใบ ตามลำดับ
+
+
+def test_credit_debit_and_abbreviated_come_before_tax_invoice():
+    # ใบลดหนี้/ใบเพิ่มหนี้/ใบกำกับภาษีอย่างย่อ มีคำว่า "ใบกำกับภาษี" อยู่ด้วย ต้องไม่ถูกจัดเป็น tax_invoice (ETDA 3-2560 B.2)
+    assert extract_fields(["ใบลดหนี้ / ใบกำกับภาษี"]).document_type == "credit_note"
+    assert extract_fields(["Credit Note"]).document_type == "credit_note"
+    assert extract_fields(["ใบเพิ่มหนี้/ใบกำกับภาษี"]).document_type == "debit_note"
+    assert extract_fields(["ใบเสร็จรับเงิน/ใบกำกับภาษีอย่างย่อ"]).document_type == "abbreviated_tax_invoice"
+    assert extract_fields(["Abbreviated Tax Invoice"]).document_type == "abbreviated_tax_invoice"
+    assert extract_fields(["ใบกำกับภาษี"]).document_type == "tax_invoice"  # ใบเต็มรูปยังเป็น tax_invoice
+
+
+def test_sheet_marked_not_a_tax_invoice_is_not_a_tax_invoice():
+    # ม.86/4 / VAT18.pdf ข้อ 2(1): เอกสารอื่นในชุดพิมพ์ "ไม่ใช่ใบกำกับภาษี" (001317 ใบเสร็จ, 001319 ใบส่งสินค้า/สำเนาใบกำกับภาษี)
+    receipt = ["เอกสารออกเป็นชุด", "ไม่ใช่ใบกำกับภาษี", "ใบเสร็จรับเงิน RECEIPT", "ต้นฉบับ ORIGINAL"]
+    assert extract_fields(receipt).document_type == "receipt"
+    delivery = ["ไม่ใช่ใบกำกับภาษี", "ต้นฉบับใบส่งสินค้า/สำเนาใบกำกับภาษี DELIVERY ORDER/COPY TAX INVOICE"]
+    assert extract_fields(delivery).document_type == "delivery_note"  # COPY TAX INVOICE ไม่ทำให้เป็นใบแจ้งหนี้
+    assert extract_fields(["ไม่ ใช่ ใบ กำกับ ภาษี", "Receipt"]).document_type == "receipt"  # OCR แทรกช่องว่าง
+    assert extract_fields(["เอกสารออกเป็นชุด", "ใบกำกับภาษี"]).document_type == "tax_invoice"  # ฉบับที่เป็นใบกำกับจริง
+
+
+def test_kind_not_if_is_config_driven_and_keeps_tuple_shape():
+    from fin_extractor.doctypes import load_kinds
+
+    kinds = load_kinds({"a": {"aliases": ["ใบส่งของ"], "not_if": ["ไม่ใช่ใบส่งของ"]}, "b": {"aliases": ["ใบเสร็จ"]}})
+    assert [name for name, _ in kinds] == ["a", "b"]
+    assert extract_fields(["ใบส่งของ"], kinds=kinds).document_type == "a"
+    assert extract_fields(["ไม่ใช่ใบส่งของ", "ใบเสร็จ"], kinds=kinds).document_type == "b"
+    assert extract_fields(["ไม่ใช่ใบส่งของ"], kinds=kinds).document_type is None

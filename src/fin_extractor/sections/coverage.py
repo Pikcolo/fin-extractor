@@ -26,11 +26,12 @@ from pathlib import Path
 
 import numpy as np
 
-from ..extraction.patterns import find_amounts, find_dates, fix_ocr_numbers
+from ..extraction.patterns import find_amounts, find_dates, find_tax_ids, fix_ocr_numbers
 from ..io import read_image
 from ..paths import DataPaths, doc_dir
 from ..readers import TORCH_ENGINES, make_reader
 from ..readers.lines import normalize_thai
+from ..validation.tax_id import is_valid_thai_tax_id
 from .read import (
     coverage_file,
     joined_halves,
@@ -93,6 +94,33 @@ def word_coverage(check_lines: list[dict], primary: str) -> list[dict]:
             out.append({"box": [round(min(xs)), round(min(ys)), round(max(xs) - min(xs)), round(max(ys) - min(ys))],
                         "text": w["text"], "found": (t in target) if len(t) >= 2 else None})
     return out
+
+
+_DIGIT_RUN_RE = re.compile(r"(?<!\d)(?:\d[ \-]?){11,13}(?!\d)")
+
+
+def new_tax_ids(primary: str, check: str) -> list[str]:
+    """เลขภาษี 13 หลักที่ผ่าน checksum ซึ่งอยู่ใน ``check`` (ตัวอ่านเสริม) แต่ตัวอ่านหลักไม่มี รหัสทั่วไปใช้ตัดสินแนบข้อความเสริมไม่ได้ (O/0 I/1 เพี้ยน)
+    แต่เลขภาษีเป็นตัวเลขล้วนมี checksum คุ้มกัน ไม่นับเลขที่ต่างจากเลขที่ตัวอ่านหลักอ่านได้ (11-13 หลัก) หนึ่งหลัก: เป็นเลขเดียวกันที่อ่านเพี้ยนแล้วบังเอิญผ่าน checksum
+    (ทดลองกับเลขที่ผ่าน checksum 2,000 ตัว: แทนหนึ่งหลักแล้วยังผ่าน 9.15% โดยหลักที่ 3 ผ่านทุกค่าเพราะน้ำหนัก 11 หารด้วย 11 ลงตัว หลักอื่น 1.7%
+    เพี้ยนสองหลักผ่านโดยบังเอิญ 9.74% แยกจากเลขอื่นไม่ได้ จึงไม่กรอง ธงนี้แค่ให้คนดูภาพ)."""
+    a, b = normalize_digits(check), normalize_digits(primary)
+    have = {t for t in find_tax_ids(b)}
+    runs = {re.sub(r"\D", "", m) for m in _DIGIT_RUN_RE.findall(b)}
+    out = []
+    for t in find_tax_ids(a):
+        if not is_valid_thai_tax_id(t) or t in have or t in out:
+            continue
+        if any(len(r) == len(t) and sum(x != y for x, y in zip(r, t)) <= 1 for r in runs):
+            continue
+        out.append(t)
+    return sorted(out)
+
+
+def review_flags(primary: str, check: str) -> dict[str, list[str]]:
+    """ค่าที่ตัวอ่านเสริมเห็นแต่ตัวอ่านหลักไม่มี ซึ่งพอให้แนบข้อความเสริมของส่วนนั้น: ยอดเงิน · วันที่ · เลขภาษีที่ผ่าน checksum (ชั้นตรวจและหน้าเว็บใช้ตัวเดียวกัน)."""
+    m = missing_values(primary, check)
+    return {"money": m["money"], "dates": m["dates"], "tax_ids": new_tax_ids(primary, check)}
 
 
 def n_missing(m: dict[str, list[str]]) -> int:
@@ -224,8 +252,8 @@ def check_dataset(paths: DataPaths, cfg: dict, dataset: str, stems: list[str], e
                                                   ensure_ascii=False, indent=1), encoding="utf-8")
 
             effective = {sid: joined_halves(splits[sid]) if splits.get(sid, {}).get("accepted") else first.get(sid, "") for sid in texts}
-            rows = [{"id": sid, "text": t, **missing_values(effective[sid], t)} for sid, t in texts.items()]
-            flagged = [r["id"] for r in rows if r["money"] or r["dates"]]
+            rows = [{"id": sid, "text": t, **missing_values(effective[sid], t), "tax_ids": new_tax_ids(effective[sid], t)} for sid, t in texts.items()]
+            flagged = [r["id"] for r in rows if r["money"] or r["dates"] or r["tax_ids"]]
             coverage_file(src).write_text(json.dumps({"source": stem, "engine": check_engine, "against": engine,
                                                       "layout": fingerprint(layout), "reader": reader_sig, "flagged": flagged,
                                                       "split": [sid for sid, r in splits.items() if r.get("accepted")], "sections": rows},
@@ -234,7 +262,7 @@ def check_dataset(paths: DataPaths, cfg: dict, dataset: str, stems: list[str], e
             summary.append({"file": stem[-4:], "flagged": flagged, "split": [sid for sid, r in splits.items() if r.get("accepted")]})
             if flagged:
                 print(f"    {stem[-4:]} ยังขาด (แนบข้อความเสริม): " + " · ".join(
-                    f"{r['id']} " + " ".join(r["money"] + r["dates"]) for r in rows if r["id"] in flagged), flush=True)
+                    f"{r['id']} " + " ".join(r["money"] + r["dates"] + r["tax_ids"]) for r in rows if r["id"] in flagged), flush=True)
     finally:
         del primary
         gc.collect()

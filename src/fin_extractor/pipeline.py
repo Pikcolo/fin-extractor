@@ -198,6 +198,8 @@ class FinanceOCRPipeline:
         log.info("extraction winner: %s", best_name)
         merged = fill_missing(best, other)
         merged.document_profile = profile.name
+        if rules.document_type:  # ชนิดเอกสารมาจากป้ายที่พิมพ์ตาม config (ตรวจย้อนได้) LLM ตอบข้อความอิสระ ("ทั่วไป", "tax_certificate") ไม่ใช้ทับ
+            merged.document_type = rules.document_type
         merged.remark = dedupe_remark(merged.remark, merged, profile)
 
         flat_best, flat_other = flatten(best), flatten(other)
@@ -214,6 +216,9 @@ class FinanceOCRPipeline:
             sources[key] = best_name if (getattr(best, list_name) if is_list else key in flat_best) else other_name
             if not is_list and key in flat_best and key in flat_other:
                 agree[key] = comparable(flat_best[key]) == comparable(flat_other[key])
+        if rules.document_type:
+            sources["document_type"] = "rules"
+            agree.pop("document_type", None)
         return merged, sources, agree
 
     def _score(self, d: InvoiceData, profile: Profile) -> float:

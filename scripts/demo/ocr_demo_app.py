@@ -37,6 +37,7 @@ import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
 from fin_extractor.config import load_config  # noqa: E402
+from fin_extractor import groundtruth as GT  # noqa: E402
 from fin_extractor.doctypes import DOC_PREFIX, squash  # noqa: E402
 from fin_extractor.extraction.rule_extractor import chunk_lines  # noqa: E402
 from fin_extractor.extraction.patterns import find_dates, find_numbers, find_percents  # noqa: E402
@@ -50,7 +51,7 @@ from fin_extractor.readers import ENGINES, make_reader  # noqa: E402
 from fin_extractor.sections import graphics as G  # noqa: E402
 from fin_extractor.sections import images as I  # noqa: E402,E741
 from fin_extractor.sections import layout as L  # noqa: E402
-from fin_extractor.sections.coverage import missing_values, n_missing, normalize_digits, split_column, word_coverage  # noqa: E402
+from fin_extractor.sections.coverage import missing_values, n_missing, normalize_digits, review_flags, split_column, word_coverage  # noqa: E402
 from fin_extractor.sections.regions.run import RegionConfig  # noqa: E402
 from fin_extractor.sections.read import markdown_of  # noqa: E402
 from fin_extractor.schema import ValidationCheck  # noqa: E402
@@ -331,10 +332,10 @@ def check_coverage(job: dict, d: Path, cfg: dict, doc: dict) -> dict:
     # 3) ส่วนที่ยังขาดยอดเงิน/วันที่ หลังใช้ผลที่แยก: แนบข้อความเสริม
     flagged = []
     for sid, t in checks.items():
-        m = missing_values(by_id[sid]["text"], t)
-        if m["money"] or m["dates"]:
+        m = review_flags(by_id[sid]["text"], t)
+        if m["money"] or m["dates"] or m["tax_ids"]:
             by_id[sid]["supplement"] = {"engine": engine, "text": normalize_digits(t)}
-            flagged.append({"id": sid, "money": m["money"], "dates": m["dates"]})
+            flagged.append({"id": sid, "money": m["money"], "dates": m["dates"], "tax_ids": m["tax_ids"]})
     # ภาพ: คำของตัวอ่านเสริม (กรอบ) พบ/ไม่พบในข้อความของตัวอ่านหลัก ก่อนแยก และหลังใช้ผลที่แยก
     sections = []
     for sid in checks:
@@ -613,10 +614,57 @@ def run_job(job: dict) -> None:
                 return
             set_stage(job, key, job_stage(job, key)["status"], seconds=round(time.perf_counter() - t, 2))
     finally:
+        write_timings(job)
         with state_lock:
             job["finished"] = True
             job["rev"] += 1
         run_lock.release()
+
+
+def write_timings(job: dict) -> None:
+    """เวลาแต่ละขั้นของงานนี้ลง ``timings.json`` ในโฟลเดอร์งาน (``latency_summary`` เอาไปเฉลี่ย) งานที่ไม่จบครบทุกขั้นเขียน ok=false."""
+    try:
+        o = job_stage(job, "ocr").get("data") or {}
+        rec = {"file": job["file"], "engine": job["options"].get("engine"), "llm": job["options"].get("llm"),
+               "ok": all(s["status"] == "done" for s in job["stages"]),
+               "stages": {s["key"]: s["seconds"] for s in job["stages"] if s.get("seconds") is not None},
+               "load_seconds": o.get("load_seconds") or 0, "sections": len(o.get("sections") or [])}
+        (Path(job["dir"]) / "timings.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:  # noqa: BLE001 — วัดเวลาไม่ได้ต้องไม่ทำให้งานล้ม
+        logging.getLogger(__name__).exception("write_timings")
+
+
+def latency_summary(engine: str | None = None) -> dict:
+    """เวลาเฉลี่ยต่อเอกสารจากงานที่เคยรันจบทุกขั้น (``timings.json``) แยกตามตัวอ่านและโหมดสกัด ``engine`` ให้กรองเฉพาะตัวอ่านนั้น."""
+    base = DataPaths(load_config()).root / "etc" / "demo"
+    groups: dict[tuple, list[dict]] = {}
+    for f in base.glob("*/timings.json"):
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if r.get("ok") and (engine is None or r.get("engine") == engine):
+            groups.setdefault((r.get("engine"), r.get("llm")), []).append(r)
+    out = []
+    for (eng, llm), rs in sorted(groups.items(), key=lambda kv: str(kv[0])):
+        totals = sorted(sum(r["stages"].values()) for r in rs)
+        no_load = sorted(sum(r["stages"].values()) - r.get("load_seconds", 0) for r in rs)
+        keys = {k for r in rs for k in r["stages"]}
+        out.append({"engine": eng, "llm": llm, "n": len(rs), "mean": round(sum(totals) / len(rs), 1), "median": round(totals[len(rs) // 2], 1),
+                    "mean_no_load": round(sum(no_load) / len(rs), 1),
+                    "stages": {k: round(sum(r["stages"].get(k, 0) for r in rs) / len(rs), 1) for k in keys}})
+    return {"groups": out}
+
+
+def review_eval(original: dict[str, str], final: dict[str, str], items_edited: bool) -> dict:
+    """ความแม่นยำรายช่องของระบบเทียบกับค่าสุดท้ายที่คนยืนยัน/แก้ (ไม่ใช่เฉลยอิสระ: ช่องที่ไม่ได้แก้นับว่าคนยืนยันว่าถูก)
+    นับด้วย ``groundtruth.outcome`` ชุดเดียวกับ ``score_groundtruth.py`` รายการสินค้านับเป็น 1 ช่อง (``items``)."""
+    keys = [k for k in {**original, **final} if not k.startswith(("items[", "remark["))]
+    out = {k: GT.outcome(final.get(k), original.get(k), k) for k in keys}
+    if any(k.startswith("items[") for k in {**original, **final}):
+        out["items"] = "wrong" if items_edited else "correct"
+    summary = GT.summarize([out])
+    return {**summary, "bad": sorted(k for k, v in out.items() if v in ("wrong", "missed", "spurious"))}
 
 
 def new_job(name: str, body: bytes, options: dict) -> dict:
@@ -664,6 +712,8 @@ def review_request(job: dict, edits: dict, save: bool = False) -> dict:
             "checks": [{"name": c["name"], "passed": c["passed"], "fields": c.get("fields", [])} for c in base["checks"]],
         }, ensure_ascii=False, indent=1), encoding="utf-8")
         out["saved"] = {"corrected": "corrected.json", "edits": "edits.json", "count": len(log)}
+        final = {k: "" if v is None else str(v) for k, v in flatten(data).items()}
+        out["eval"] = review_eval(ctx["original"], final, "items" in edits)
     return out
 
 
@@ -691,6 +741,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/info":
             return self.json({"engines": ENGINES, "llm_modes": LLM_MODES, "llm_model": load_config()["llm_extractor"]["model"],
                               "busy": run_lock.locked(), "exts": sorted(SUPPORTED_EXTS), "code": CODE_VERSION})
+        if path == "/api/latency":
+            return self.json(latency_summary(parse_qs(urlparse(self.path).query).get("engine", [None])[0]))
         if m := re.fullmatch(r"/font/(Sarabun-(?:Regular|Bold)\.ttf)", path):
             return self.send(200, (FONTS / m.group(1)).read_bytes(), "font/ttf")
         if m := re.fullmatch(r"/api/job/([\w-]+)", path):

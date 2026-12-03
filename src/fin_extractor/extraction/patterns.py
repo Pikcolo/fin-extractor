@@ -58,8 +58,15 @@ def find_amounts(text: str) -> list[Decimal]:
 NUMBER_RE = re.compile(r"(?<![\d.,])-?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?!\d)|(?<![\d.,])-?\d+(?:\.\d+)?(?!\d)")
 
 
+# ตารางบาท|สตางค์ที่แยกสองช่อง ("103,062 | 50" = 103,062.50 · "1,234 | .50") ค่าที่สกัดรวมเป็นทศนิยมแล้ว ต้องไม่ถูกนับว่าไม่ปรากฏในข้อความ
+# (001320/001322) ต้องมี | คั่นเพื่อไม่ให้เลขสองตัวที่บังเอิญอยู่ติดกันกลายเป็นยอดเงิน
+BAHT_SATANG_RE = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)\s*\|\s*\.?(\d{2})(?!\d)")
+
+
 def find_numbers(text: str) -> set[Decimal]:
-    return {Decimal(m.group().replace(",", "")) for m in NUMBER_RE.finditer(text)}
+    found = {Decimal(m.group().replace(",", "")) for m in NUMBER_RE.finditer(text)}
+    found |= {Decimal(m.group(1).replace(",", "")) + Decimal(m.group(2)) / 100 for m in BAHT_SATANG_RE.finditer(text)}
+    return found
 
 
 def find_percents(text: str) -> set[Decimal]:

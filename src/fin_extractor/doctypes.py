@@ -181,13 +181,20 @@ def load_profiles(table: dict[str, Any] | None) -> list[Profile]:
 
 
 def load_kinds(table: dict[str, Any] | None) -> list[tuple[str, re.Pattern]]:
-    """แปลงตาราง ``document_kinds`` เป็น [(ชื่อชนิด, regex)] คงลำดับตามไฟล์ (ป้ายยอมให้มีช่องว่างแทรกระหว่างตัวอักษร: OCR แทรกได้)."""
+    """แปลงตาราง ``document_kinds`` เป็น [(ชื่อชนิด, regex)] คงลำดับตามไฟล์ (ป้ายยอมให้มีช่องว่างแทรกระหว่างตัวอักษร: OCR แทรกได้)
+
+    ``not_if`` (ไม่บังคับ) = ข้อความที่ถ้าปรากฏในเอกสาร ชนิดนี้ไม่ตรง เช่น ใบกำกับภาษี ``not_if: ["ไม่ใช่ใบกำกับภาษี"]``
+    (ข้อความที่ ม.86/4 บังคับให้พิมพ์บนเอกสารฉบับอื่นในชุดที่ไม่ใช่ใบกำกับ ซึ่งมีคำว่า "ใบกำกับภาษี" อยู่ในตัว) ฝังเป็น lookahead
+    ในตัว regex จึงยังคืน (ชื่อ, regex) เหมือนเดิม."""
     out = []
     for name, spec in (table or {}).items():
         aliases = (spec or {}).get("aliases") or ()
         if not aliases:
             raise ValueError(f"document_kinds.{name}: ต้องมี aliases อย่างน้อยหนึ่งคำ")
-        out.append((name, re.compile("|".join(alias_regex(a).pattern for a in aliases), re.I)))
+        pattern = "|".join(alias_regex(a).pattern for a in aliases)
+        if not_if := (spec or {}).get("not_if"):
+            pattern = r"\A(?!.*?(?:" + "|".join(alias_regex(a).pattern for a in not_if) + r")).*?(?:" + pattern + ")"
+        out.append((name, re.compile(pattern, re.I | re.S)))
     return out
 
 

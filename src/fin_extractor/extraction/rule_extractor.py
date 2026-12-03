@@ -27,8 +27,11 @@ def default_kinds() -> list[tuple[str, re.Pattern]]:
     return load_kinds(load_config().get("document_kinds"))
 
 
-# "สำนักงานใหญ่" รวมรูปที่ OCR อ่านเพี้ยน (ส/ล · ใ/โ)
-HEAD_OFFICE_RE = re.compile(r"[สล][ำา]นักงาน[ใโ]หญ่|head\s*office", re.I)
+# "สำนักงานใหญ่" รวมรูปที่ OCR อ่านเพี้ยน (ส/ล · ใ/โ) และคำย่อที่ประกาศอธิบดี ฉ.39 ข้อ 8 ให้ใช้ ("สนญ" "HO" "HQ")
+# คำย่ออังกฤษจับเฉพาะตัวพิมพ์ใหญ่ ไม่งั้น "Ho" ในชื่อคนเป็นสำนักงานใหญ่ (คำย่อยังไม่เคยเห็นบนสแกนชุดทดสอบ)
+HEAD_OFFICE_RE = re.compile(r"[สล][ำา]นักงาน[ใโ]หญ่|head\s*office|ส\.?น\.?ญ\.?|(?-i:\bH\.?[OQ]\.?(?![A-Za-z]))", re.I)
+# เลขสาขา 5 หลัก "สาขาที่ 00012" / "Branch No. 00012" (ข้อ 8: สาขาให้ระบุ "สาขาที่ .." หรือ "Branch No. .." หรือเลข 5 หลัก)
+BRANCH_NO_RE = re.compile(r"(?:สาขา(?:ที่)?|branch(?:\s*no\.?)?)\s*[:：]?\s*(\d{5})(?!\d)", re.I)
 # "สาขาที่ออกใบกำกับภาษี : สาขาที่ 00054" / "...คือ : สำนักงานใหญ่ (00000)" → เลขสาขา 5 หลัก หรือสำนักงานใหญ่
 ISSUING_BRANCH_RE = re.compile(r"สาขาที่ออกใบกำกับภาษี(?:คือ)?\s*[:：]?\s*(?:สาขาที่\s*(\d{5})|[สล][ำา]นักงาน[ใโ]หญ่)")
 COMPANY_RE = re.compile(r"บริษัท|ห้างหุ้นส่วน|หจก\.?|co\.?,?\s*ltd|company|limited|corporation|จำกัด", re.I)
@@ -238,6 +241,7 @@ def _find_address(lines: list[str], i: int) -> str | None:
 
 
 NAME_LINE_RE = re.compile(r"ชื่อ|ซื่อ|ข้าพเจ้า|\bname\b", re.I)
+ECHO_LABEL_RE = re.compile(r"^\s*(?:customer\s*)?(?:name|code|address)\s*[:：]?\s*$", re.I)
 
 
 def _squash(s: str) -> str:
@@ -253,6 +257,7 @@ def assign_addresses(lines: list[str], data: InvoiceData) -> None:
         if not addr:
             continue
         j = next((k for k in range(i - 1, -1, -1) if not lines[k].lstrip().startswith("(")  # "(ให้ระบุ...)" = คำแนะนำของฟอร์ม
+                  and not ECHO_LABEL_RE.match(lines[k])  # "Customer name" ป้ายอังกฤษล้วนที่ฟอร์มสองภาษาคั่นระหว่างชื่อกับที่อยู่
                   and (NAME_LINE_RE.search(lines[k]) or COMPANY_RE.search(lines[k]))), None)
         if j is None:
             continue
@@ -422,6 +427,16 @@ def _extract_items(lines: list[str], start: int, end: int) -> list[LineItem]:
     return items
 
 
+def _supplement_starts(lines: list[str], raw: str | None) -> set[int]:
+    """ดัชนีบรรทัดแรกของแต่ละท่อนข้อความเสริม (ว่างถ้าไม่มี raw หรือบรรทัดไม่ตรงกับ raw)."""
+    if not raw or SUPPLEMENT not in raw:
+        return set()
+    rows = chunk_lines(raw)
+    if [ln for ln, _c, _s in rows] != lines:
+        return set()
+    return {i for i, (_ln, c, s) in enumerate(rows) if s and (i == 0 or not rows[i - 1][2] or rows[i - 1][1] != c)}
+
+
 def extract_fields(lines: list[str], raw: str | None = None, kinds: list[tuple[str, re.Pattern]] | None = None) -> InvoiceData:
     """``raw`` = ข้อความดิบจากตัวอ่าน ถ้ามีตาราง HTML รายการสินค้าอ่านจากตารางตามหัวคอลัมน์ (``item_table``) แทนทีละบรรทัด
     ``kinds`` = ชนิดเอกสารจาก ``load_kinds`` (ไม่ส่ง = ใช้ค่าจาก config)."""
@@ -432,7 +447,10 @@ def extract_fields(lines: list[str], raw: str | None = None, kinds: list[tuple[s
 
     in_buyer = False
     item_start = summary_start = None
+    supplement_starts = _supplement_starts(lines, raw)
     for i, line in enumerate(lines):
+        if i in supplement_starts:
+            in_buyer = False  # ท่อนข้อความเสริมต่อท้ายไฟล์เป็นข้อความของส่วนเดียว: ฝั่งซื้อ/ขายต้องนับใหม่จากคำในท่อนนั้น ไม่ใช่ค่าค้างจากท้ายเอกสาร
         if BUYER_RE.search(COPY_MARK_RE.sub("", line)):
             in_buyer = True
         party = data.buyer if in_buyer else data.vendor
@@ -445,7 +463,9 @@ def extract_fields(lines: list[str], raw: str | None = None, kinds: list[tuple[s
                 party.tax_id = tid
         if HEAD_OFFICE_RE.search(line):
             party.branch = party.branch or "สำนักงานใหญ่"
-        if (m := ISSUING_BRANCH_RE.search(line)) and not in_buyer:  # ป้ายสาขาที่ออกใบกำกับ ชนะคำว่าสำนักงานใหญ่ที่หัวกระดาษ
+        if (m := BRANCH_NO_RE.search(line)) and "สาขาที่ออกใบกำกับ" not in "".join(line.split()):  # ป้ายสาขาที่ออกใบกำกับมีกฎของมันเอง (ด้านล่าง)
+            party.branch = party.branch or m.group(1)
+        if m := ISSUING_BRANCH_RE.search(line):  # ป้ายนี้พูดถึงผู้ขายเสมอ (อยู่หลังชื่อลูกค้าก็ได้) ชนะคำว่าสำนักงานใหญ่ที่หัวกระดาษ
             data.vendor.branch = m.group(1) or "สำนักงานใหญ่"
 
         if not data.date and DATE_LABEL_RE.search(line):

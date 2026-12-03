@@ -53,3 +53,15 @@ def test_repeated_column_header_is_dropped_only_at_the_start_of_a_marked_piece()
     assert [ln for ln, c in pairs if c == "s04"] == ["Item ลำดับ"]  # ท่อนที่ไม่มีธง: ไม่ตัด
     from fin_extractor.pipeline import FinanceOCRPipeline
     assert FinanceOCRPipeline.lines_from_raw(md) == [ln for ln, _c in pairs]  # บรรทัดของขั้นสกัดชุดเดียวกัน (ที่มาของบรรทัดยังตรง)
+
+
+def test_find_numbers_joins_baht_and_satang_cells():
+    from decimal import Decimal
+
+    from fin_extractor.extraction.patterns import find_numbers
+
+    # ตารางบาท|สตางค์ 2 ช่อง (001320/001322): ยอดที่สกัดรวมเป็น 103062.50 ต้องนับว่าปรากฏในข้อความ
+    assert Decimal("103062.50") in find_numbers("1 | ค่าที่ปรึกษา | 103,062 | 50 | รวมทั้งสิ้น | 103,062 | 50")
+    assert Decimal("1234.50") in find_numbers("1,234 | .50")
+    assert Decimal("1234.50") not in find_numbers("1,234 50")  # ไม่มี | คั่น = ตัวเลขสองตัวที่บังเอิญอยู่ติดกัน
+    assert Decimal("12.34") not in find_numbers("12 | 345")  # สตางค์ต้อง 2 หลักพอดี

@@ -67,11 +67,33 @@ button.primary { background:var(--accent); color:var(--panel); border-color:var(
 button:disabled { opacity:.5; cursor:not-allowed; }
 select { padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); }
 /* upload */
-#drop { border:2px dashed var(--line); border-radius:10px; padding:22px; text-align:center; color:var(--muted); cursor:pointer; transition:.15s; }
-#drop.over { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+#drop { border:2px dashed var(--line); border-radius:12px; padding:26px 18px; text-align:center; color:var(--muted); cursor:pointer; transition:.15s; display:flex; flex-direction:column; align-items:center; gap:6px; }
+#drop:hover, #drop:focus-visible { border-color:var(--accent); background:var(--accent-soft); outline:none; }
+#drop.over { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); border-style:solid; }
 #drop b { color:var(--ink); }
-.opts { display:flex; flex-wrap:wrap; gap:14px 22px; align-items:center; margin-top:12px; }
-.opts label { display:flex; gap:6px; align-items:center; font-size:14px; }
+#drop .big { font-size:34px; line-height:1; }
+#drop .pick { display:inline-block; margin-top:4px; padding:6px 18px; border-radius:6px; background:var(--accent); color:var(--panel); font-weight:700; }
+#drop.has { flex-direction:row; text-align:left; gap:14px; padding:12px 16px; border-style:solid; border-color:var(--ok); background:var(--ok-soft); color:var(--ink); }
+#drop .thumb { width:64px; height:64px; object-fit:cover; border-radius:6px; border:1px solid var(--line); background:#fff; flex:none; }
+#drop .thumb.pdf { display:grid; place-items:center; font-weight:700; color:var(--bad); font-size:15px; }
+#drop .fname { font-weight:700; word-break:break-all; }
+#fileBtns { display:flex; gap:8px; margin-left:auto; flex:none; }
+#pageover { position:fixed; inset:0; z-index:40; display:none; place-items:center; background:color-mix(in srgb, var(--accent) 22%, transparent); border:4px dashed var(--accent); font-size:24px; font-weight:700; color:var(--accent); pointer-events:none; }
+#pageover.on { display:grid; }
+.stephead { display:flex; align-items:center; gap:8px; margin:16px 0 6px; font-weight:700; }
+.stephead .num { width:24px; height:24px; font-size:13px; }
+.opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px 20px; }
+.opts label { display:block; font-size:14px; font-weight:600; }
+.opts select { width:100%; margin-top:4px; font-weight:400; }
+.opts .hint { display:block; font-weight:400; font-size:13px; color:var(--muted); margin-top:3px; min-height:1.6em; }
+.runrow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
+.runrow button.primary { padding:9px 32px; font-size:16px; }
+details.more { margin:12px 0 0; font-size:13.5px; }
+details.more > summary { cursor:pointer; color:var(--accent); }
+details.more > div { margin-top:6px; }
+details.tech { margin-top:6px; font-size:13px; color:var(--muted); }
+details.tech > summary { cursor:pointer; color:var(--accent); }
+.explain .lead { margin:0; }
 /* stepper */
 #stepper { position:sticky; top:0; z-index:5; background:color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter:blur(4px); padding:8px 0; border-bottom:1px solid var(--line); }
 #stepper .in { max-width:1240px; margin:0 auto; padding:0 16px; display:flex; gap:6px; overflow-x:auto; }
@@ -161,7 +183,7 @@ body.split #insp { right:auto; left:12px; width:min(calc(44vw - 24px), 560px); m
 </style></head><body>
 <header>
   <h1>OCR ทีละขั้น <span class="small muted" id="codever" style="font-weight:400"></span></h1>
-  <p>อัปโหลดเอกสาร 1 ไฟล์ แล้วดูว่าแต่ละขั้นของ fin_extractor ทำอะไรกับมัน ตั้งแต่ภาพดิบจนได้ JSON สุดท้าย · คลิกกรอบ/รหัสส่วน (เช่น <span class="sec">s03</span>) ที่ไหนก็ได้เพื่อตามส่วนนั้นข้ามทุกขั้น</p>
+  <p>เลือกเอกสาร 1 ไฟล์ แล้วดูทีละขั้นว่าระบบอ่านและสกัดข้อมูลอย่างไร จนได้ผลลัพธ์สุดท้าย · คลิกรหัสส่วน (เช่น <span class="sec">s03</span>) ตรงไหนก็ได้เพื่อดูส่วนนั้นในทุกขั้น</p>
 </header>
 <div id="stepper"><div class="in"><div id="steps"></div><button id="splitBtn" title="วางภาพเอกสารไว้ซ้าย ผลไว้ขวา จะได้ตรวจเทียบกันได้โดยไม่ต้องเลื่อนหน้า"></button></div></div>
 <main>
@@ -177,18 +199,26 @@ body.split #insp { right:auto; left:12px; width:min(calc(44vw - 24px), 560px); m
   </aside>
   <div id="content">
   <section class="card" id="upload">
-    <h2>เริ่ม: เลือกเอกสาร</h2>
-    <div id="drop"><b>ลากไฟล์มาวาง</b> หรือคลิกเพื่อเลือก · jpg / png / tif / pdf (PDF ใช้หน้าแรก)<input type="file" id="file" hidden></div>
+    <h2>เริ่มที่นี่</h2>
+    <div class="stephead"><span class="num">1</span>เลือกเอกสาร</div>
+    <div id="drop" role="button" tabindex="0" aria-label="เลือกไฟล์เอกสาร"></div>
+    <input type="file" id="file" hidden>
+    <div class="stephead"><span class="num">2</span>เลือกวิธีอ่าน <span class="small muted" style="font-weight:400">(ไม่ต้องแตะก็ได้ ค่าที่เลือกไว้ใช้ได้เลย)</span></div>
     <div class="opts">
-      <label>ตัวอ่าน OCR <select id="engine"></select></label>
-      <label>สกัดฟิลด์ <select id="llm"></select></label>
-      <button class="primary" id="run" disabled>รัน</button>
-      <button id="cancel" hidden>หยุด</button>
-      <span id="msg" class="small muted"></span>
+      <label>ตัวอ่านข้อความ (OCR)<select id="engine"></select></label>
+      <label>วิธีสกัดข้อมูล<select id="llm"></select></label>
     </div>
-    <p class="small muted" style="margin:10px 0 0">ปรับภาพและแบ่งส่วนด้วยค่าตั้งต้นของ flow หลัก (<code>sections</code>) ให้อัตโนมัติ: ตรวจทิศหน้าเอง · แก้เอียง · คงสี · ระบาย QR/บาร์โค้ด · แบ่งเป็น region ชิดข้อความ (<code>--layout regions</code>)</p>
-    <div class="note">LLM (hybrid / winner) เรียก Ollama ในเครื่อง ต้องเปิด Ollama และมีโมเดลตาม <code>llm_extractor.model</code> ถ้าเรียกไม่ได้จะถอยไปใช้ rules และแจ้งในขั้นสกัด · วัดบน 18 ใบ: hybrid ไม่เพิ่มค่าที่ไม่อยู่ในข้อความ winner แต่งค่าได้ (docs/05-extraction.md §5D)</div>
-    <div class="note">ขั้น OCR ใช้ GPU (openthai โหลดโมเดลในเครื่อง · typhoon ต้องเปิด Ollama · paddle) รันได้ทีละงาน และอ่านทีละส่วนเหมือน flow จริง ไฟล์ 1 หน้ามักมี 10–25 ส่วน</div>
+    <div class="stephead"><span class="num">3</span>กดเริ่ม</div>
+    <div class="runrow">
+      <button class="primary" id="run" disabled>เริ่มอ่านเอกสาร</button>
+      <button id="cancel" hidden>หยุด</button>
+      <span id="msg" class="small muted">ยังไม่ได้เลือกไฟล์</span>
+    </div>
+    <details class="more"><summary>ระบบทำอะไรให้อัตโนมัติ และข้อควรรู้ก่อนรัน</summary><div class="small muted">
+      <p style="margin:0 0 6px">ปรับภาพให้อ่านง่าย (หมุนให้ตรง แก้เอียง) แล้วแบ่งหน้าเป็นส่วนเล็ก ๆ ให้เอง ไม่ต้องตั้งค่าอะไร</p>
+      <p style="margin:0 0 6px">ถ้าเลือกให้ AI ช่วย ต้องเปิดโปรแกรม Ollama ในเครื่องไว้ก่อน ถ้าเรียกไม่ได้ ระบบจะใช้กฎอย่างเดียวและบอกไว้ในขั้นสกัดข้อมูล</p>
+      <p style="margin:0">ขั้นอ่านข้อความใช้การ์ดจอและรันได้ทีละงาน เอกสาร 1 หน้าใช้เวลาหลายนาที เพราะอ่านทีละส่วน (มักมี 10–25 ส่วน)</p>
+    </div></details>
   </section>
   <div id="stages"></div>
   </div>
@@ -196,6 +226,7 @@ body.split #insp { right:auto; left:12px; width:min(calc(44vw - 24px), 560px); m
 </main>
 <aside id="insp"></aside>
 <div id="lightbox"><img alt=""></div>
+<div id="pageover">ปล่อยไฟล์ตรงนี้เพื่อเลือก</div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -236,38 +267,81 @@ const FIELD_LABEL = {
   "amount_before_vat": "มูลค่าก่อน VAT (เฉพาะส่วนที่เสียภาษี)", "non_taxable_amount": "มูลค่าที่ไม่เสียภาษี (ยกเว้นภาษี)", "vat_rate": "อัตรา VAT", "vat_amount": "VAT", "total_amount": "ยอดสุทธิรวม VAT",
 };
 const LEVEL = { verified: ["ยืนยันแล้ว", "b-ok"], unverified: ["ไม่มีตัวยืนยัน", ""], conflict: ["ขัดแย้ง", "b-bad"], missing: ["หาไม่เจอ", "b-warn"], not_applicable: ["ไม่มีในชนิดนี้", ""] };
-const STATUS = { ready: ["พร้อม: ดูเทียบภาพผ่าน ๆ", "b-ok"], check: ["ตรวจช่องที่ไฮไลต์", "b-warn"], incomplete: ["ไม่ครบ: กรอกยอดหลักเอง", "b-bad"] };
+const STATUS = { ready: ["พร้อม: ดูเทียบกับภาพคร่าว ๆ", "b-ok"], check: ["ตรวจช่องที่ไฮไลต์", "b-warn"], incomplete: ["ไม่ครบ: ต้องกรอกยอดหลักเอง", "b-bad"] };
 
 // ------------------------------------------------------------------ upload
+const ENGINE_LABEL = { openthai: "OpenThai 2.0 OCR Markdown (Nemotron-Parse 0.63B) · ค่าตั้งต้น", openthai21: "OpenThai 2.1 OCR Markdown",
+                       "openthai-text": "OpenThai 2.1 OCR Text (PP-OCRv6-tiny)", typhoon: "Typhoon OCR 1.5 (scb10x/typhoon-ocr1.5-3b)", paddle: "PaddleOCR" };
+let llmModel = "";
+const LLM_LABEL = { off: "rules อย่างเดียว · ค่าตั้งต้น", hybrid: () => `hybrid: rules นำ LLM เติมช่องที่ขาด (${llmModel})`,
+                    on: () => `winner: rules กับ LLM สกัดแยก เลือกชุดที่ check ดีกว่า (${llmModel})`, all: "ทั้ง 3 แบบ เทียบกัน (rules · hybrid · winner)" };
+const lab = m => { const l = LLM_LABEL[m]; return typeof l === "function" ? l() : l || m; };
+let exts = [];
 async function init() {
   const info = await (await fetch("/api/info")).json();
-  const LABEL = { openthai: "OpenThai 2.0 Markdown (GPU) · ค่าตั้งต้น", openthai21: "OpenThai 2.1 Markdown (GPU)", "openthai-text": "OpenThai 2.1 Text (CPU)",
-                  typhoon: "Typhoon (Ollama)", paddle: "PaddleOCR" };
-  $("#engine").innerHTML = info.engines.map(e => `<option value="${e}">${e}${LABEL[e] ? " — " + LABEL[e] : ""}</option>`).join("");
-  const LLM_LABEL = { off: "rules อย่างเดียว · ค่าตั้งต้น", hybrid: `hybrid: rules นำ LLM เติมช่องที่ขาด (${info.llm_model})`,
-                      on: `winner: rules กับ LLM สกัดแยก เลือกชุดที่ check ดีกว่า (${info.llm_model})` };
-  $("#llm").innerHTML = info.llm_modes.map(m => `<option value="${m}">${LLM_LABEL[m] || m}</option>`).join("")
-    + `<option value="all">ทั้ง 3 แบบ เทียบกัน (rules · hybrid · winner)</option>`;
-  $("#file").accept = info.exts.join(",");
+  llmModel = info.llm_model || "";
+  exts = info.exts || [];
+  $("#engine").innerHTML = info.engines.map(e => `<option value="${e}">${ENGINE_LABEL[e] || e}</option>`).join("");
+  $("#llm").innerHTML = info.llm_modes.map(m => `<option value="${m}">${lab(m)}</option>`).join("")
+    + `<option value="all">${lab("all")}</option>`;
+  $("#file").accept = exts.join(",");
+  showDrop();
   $("#codever").textContent = info.code ? `· branch ${info.code.branch} @ ${info.code.commit} (สลับ branch แล้วรีสตาร์ตเซิร์ฟเวอร์)` : "";
-  if (info.busy) $("#msg").textContent = "มีงานกำลังรันอยู่";
+  if (info.busy) $("#msg").textContent = "มีงานอื่นกำลังรันอยู่ ต้องรอให้เสร็จก่อน";
   const m = location.hash.match(/^#job=([\w-]+)$/);  // รีเฟรชแล้วกลับมาดูงานเดิมได้ (ระหว่างที่เซิร์ฟเวอร์ยังเปิดอยู่)
   if (m) { jobId = m[1]; $("#msg").textContent = "งาน " + jobId; poll(); }
 }
+// ---- เลือกไฟล์: คลิก / ลากมาวางทั้งหน้า / วางจากคลิปบอร์ด (Ctrl+V) / กด Enter
 const drop = $("#drop");
+let thumbUrl = null;
+function showDrop() {
+  if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
+  if (!file) {
+    drop.className = "";
+    drop.innerHTML = `<span class="big">📄</span><span><b>ลากไฟล์มาวางตรงนี้ หรือวางภาพที่คัดลอกมา (Ctrl+V)</b></span>
+      <span class="pick">เลือกไฟล์จากเครื่อง</span><span class="small">รองรับ ${esc((exts.length ? exts.map(x => x.replace(".", "")) : ["jpg", "png", "tif", "pdf"]).join(" / "))} · PDF ใช้เฉพาะหน้าแรก</span>`;
+    return;
+  }
+  const isImg = /^image\//.test(file.type) && !/tif/i.test(file.type);
+  if (isImg) thumbUrl = URL.createObjectURL(file);
+  drop.className = "has";
+  drop.innerHTML = (isImg ? `<img class="thumb" src="${thumbUrl}" alt="">` : `<div class="thumb pdf">${esc((file.name.split(".").pop() || "").toUpperCase())}</div>`)
+    + `<div><div class="fname">${esc(file.name)}</div><div class="small muted">${(file.size / 1024).toFixed(0)} KB · พร้อมเริ่มอ่านแล้ว</div></div>
+    <div id="fileBtns"><button type="button" id="chg">เปลี่ยนไฟล์</button><button type="button" id="clr" title="ล้างไฟล์ที่เลือก">ล้าง</button></div>`;
+  $("#chg").onclick = e => { e.stopPropagation(); $("#file").click(); };
+  $("#clr").onclick = e => { e.stopPropagation(); pick(null); };
+}
 drop.onclick = () => $("#file").click();
-drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
-drop.ondragleave = () => drop.classList.remove("over");
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); pick(e.dataTransfer.files[0]); };
-$("#file").onchange = e => pick(e.target.files[0]);
-function pick(f) { if (!f) return; file = f; drop.innerHTML = `<b>${esc(f.name)}</b> · ${(f.size / 1024).toFixed(0)} KB — คลิกเพื่อเปลี่ยนไฟล์`; $("#run").disabled = false; }
+drop.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } };
+$("#file").onchange = e => { pick(e.target.files[0]); e.target.value = ""; };
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+window.addEventListener("dragenter", e => { if (hasFiles(e)) { dragDepth++; $("#pageover").classList.add("on"); } });
+window.addEventListener("dragleave", e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $("#pageover").classList.remove("on"); } });
+window.addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $("#pageover").classList.remove("on"); pick(e.dataTransfer.files[0]); });
+window.addEventListener("paste", e => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const f = [...(e.clipboardData?.files || [])][0];
+  if (f) { e.preventDefault(); pick(f.name && f.name !== "image.png" ? f : new File([f], `วางจากคลิปบอร์ด-${Date.now()}.png`, { type: f.type })); }
+});
+function pick(f) {
+  if (f) {
+    const ext = "." + (f.name.split(".").pop() || "").toLowerCase();
+    if (exts.length && !exts.includes(ext)) { $("#msg").textContent = `ไฟล์ ${ext} ใช้ไม่ได้ เลือกไฟล์ ${exts.join(" ")} เท่านั้น`; return; }
+  }
+  file = f || null; showDrop();
+  $("#run").disabled = !file;
+  $("#msg").textContent = file ? "กดปุ่ม เริ่มอ่านเอกสาร ได้เลย" : "ยังไม่ได้เลือกไฟล์";
+  if (file) $("#upload").scrollIntoView({ block: "nearest" });
+}
 $("#run").onclick = async () => {
   const q = new URLSearchParams({ engine: $("#engine").value, llm: $("#llm").value });
   $("#run").disabled = true; $("#msg").textContent = "กำลังอัปโหลด…";
   const r = await fetch("/api/run?" + q, { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
   const j = await r.json();
   if (!r.ok) { $("#msg").textContent = j.error; $("#run").disabled = false; return; }
-  reviewEdits = {}; reviewData = null; reviewErr = {}; reviewSaved = null;
+  reviewEdits = {}; reviewData = null; reviewErr = {}; reviewSaved = null; reviewEval = null;
   jobId = j.id; rev = -1; rendered = {}; selSec = null; preStep = null; layView = "sections"; $("#stages").innerHTML = ""; $("#insp").classList.remove("on");
   history.replaceState(null, "", "#job=" + jobId); $("#msg").textContent = "งาน " + jobId; $("#cancel").hidden = false; poll();
 };
@@ -288,7 +362,7 @@ async function poll() {
 
 // ------------------------------------------------------------------ render
 function render() {
-  $("#steps").innerHTML = job.stages.map((s, i) => `<a href="#st-${s.key}" class="${s.status}">${i + 1}. ${esc(s.title)}</a>`).join("");
+  $("#steps").innerHTML = job.stages.map((s, i) => `<a href="#st-${s.key}" class="${s.status}">${i + 1}. ${esc(s.title)}</a>`).join("") + `<a href="#perf">เวลา · ผลประเมิน</a>`;
   const box = $("#stages");
   job.stages.forEach((s, i) => {
     let el = document.getElementById("st-" + s.key);
@@ -308,6 +382,40 @@ function render() {
   });
   applySel();
   renderDoc();
+  renderPerf();
+}
+// ------------------------------------------------------------------ เวลาที่ใช้ + ผลประเมิน
+const fmtS = x => x == null ? "—" : x >= 60 ? `${Math.floor(x / 60)} นาที ${Math.round(x % 60)} วินาที` : `${x.toFixed(1)} วินาที`;
+function renderPerf() {
+  if (!job) return;
+  let el = document.getElementById("perf");
+  if (!el) { el = document.createElement("section"); el.className = "card"; el.id = "perf"; $("#stages").appendChild(el); }
+  if (job.finished && latFor !== jobId) {  // งานจบแล้วค่อยดึงค่าเฉลี่ยจากงานที่เคยรัน (งานนี้ถูกนับรวมแล้ว)
+    latFor = jobId;
+    fetch("/api/latency?engine=" + encodeURIComponent((job.options || {}).engine || "")).then(r => r.json()).then(j => { latHist = j.groups; renderPerf(); }).catch(() => {});
+  }
+  const rows = job.stages.filter(s => s.seconds != null), total = rows.reduce((a, s) => a + s.seconds, 0);
+  const load = (data("ocr") || {}).load_seconds || 0;
+  const lat = !rows.length ? '<p class="small muted">ยังไม่มีขั้นที่เสร็จ</p>' : `
+    <p style="margin:6px 0"><span class="bigstatus badge b-acc" style="font-size:20px">${fmtS(total)}</span>
+      <span class="small muted"> ${job.finished ? "เวลารวมของเอกสารนี้ (1 หน้า)" : "ที่ผ่านมาแล้ว กำลังทำต่อ…"}${load ? ` · รวมโหลดโมเดล ${fmtS(load)} (ไม่รวมโหลด ${fmtS(total - load)})` : ""}</span></p>
+    <div class="tablewrap"><table><tr><th>ขั้น</th><th style="width:110px">เวลา</th><th>สัดส่วน</th></tr>
+      ${rows.map(s => `<tr><td>${esc(s.title)}</td><td>${fmtS(s.seconds)}</td><td><div class="bar" style="margin:4px 0"><div style="width:${total ? s.seconds / total * 100 : 0}%"></div></div></td></tr>`).join("")}</table></div>`;
+  const mine = (latHist || []).find(g => g.llm === (job.options || {}).llm) || (latHist || [])[0];
+  const hist = !job.finished || !latHist ? "" : !latHist.length ? "" : `<h3>เฉลี่ยจากเอกสารที่เคยรัน</h3>
+    <div class="tablewrap"><table><tr><th>ตัวอ่าน</th><th>วิธีสกัด</th><th>จำนวนเอกสาร</th><th>เฉลี่ย</th><th>มัธยฐาน</th><th>เฉลี่ย (ไม่รวมโหลดโมเดล)</th></tr>
+      ${latHist.map(g => `<tr${g === mine ? ' class="sel"' : ""}><td>${esc(g.engine)}</td><td>${esc(g.llm)}</td><td>${g.n}</td><td>${fmtS(g.mean)}</td><td>${fmtS(g.median)}</td><td>${fmtS(g.mean_no_load)}</td></tr>`).join("")}</table></div>
+    <p class="small muted">นับเฉพาะงานที่รันจบทุกขั้นในเครื่องนี้ (เก็บใน <code>timings.json</code> ของแต่ละงาน) ค่าเฉลี่ยจะนิ่งเมื่อมีเอกสารหลายใบ ใบแรกหลังเปิดเครื่องมักช้ากว่าเพราะโหลดโมเดล</p>`;
+  const e = reviewEval;
+  const ev = e ? `<div class="kv"><div>ถูกตรงกับที่คุณยืนยัน</div><div><b style="font-size:18px">${e.accuracy == null ? "—" : (e.accuracy * 100).toFixed(1) + "%"}</b> <span class="muted">(${e.correct} จาก ${e.present} ช่องที่เอกสารมีค่า)</span></div>
+      <div>ระบบอ่านผิด</div><div>${e.wrong} ช่อง</div><div>ระบบอ่านไม่ได้ คุณเติมให้</div><div>${e.missed} ช่อง</div><div>ระบบใส่ค่าที่เอกสารไม่มี</div><div>${e.spurious} ช่อง</div></div>
+    ${e.bad.length ? `<p class="small">ช่องที่ต้องแก้: ${e.bad.map(k => `<span class="badge b-warn">${esc(FIELD_LABEL[k] || k)}</span>`).join(" ")}</p>` : '<p class="small"><span class="badge b-ok">ไม่มีช่องที่ต้องแก้</span></p>'}`
+    : `<p class="small muted">ยังไม่มีผลประเมิน: ตรวจช่องในขั้น "ตรวจ/แก้รายฟิลด์" แล้วกด <b>บันทึกการแก้ไข</b> ระบบจะเทียบค่าที่ระบบอ่านกับค่าสุดท้ายที่คุณยืนยัน</p>`;
+  el.innerHTML = `<h2><span class="num">★</span>เวลาที่ใช้ และผลประเมิน</h2>
+    <h3 style="margin-top:8px">เวลาที่ใช้ (latency)</h3>${lat}${hist}
+    <h3>ความแม่นยำรายช่อง (field accuracy)</h3>${ev}
+    <div class="explain small">ตัวเลขนี้เทียบกับ<b>ค่าที่คุณตรวจเอง</b> ไม่ใช่เฉลยอิสระ ช่องที่คุณไม่ได้แก้จะนับว่าคุณยืนยันว่าถูก ถ้าตรวจผ่าน ๆ ตัวเลขจะสูงเกินจริง และเป็นผลของเอกสารใบเดียว ยังบอกความแม่นยำของระบบโดยรวมไม่ได้
+      · <b>CER</b> (อัตราผิดระดับตัวอักษร) ยังไม่มีในหน้านี้ เพราะต้องมีข้อความเฉลยของเอกสารก่อน</div>`;
 }
 const OCR_HELP = `<div class="explain">openthai / openthai21: ต้องมีโมเดลที่ <code>models/OpenThai2.0-OCR-Markdown</code> / <code>models/OpenThai2.1-OCR-Markdown-20261118</code> + torch/CUDA · openthai-text: <code>models/OpenThai2.1-OCR-Text-20261118</code> + onnxruntime · typhoon: เปิด Ollama และ <code>ollama pull scb10x/typhoon-ocr1.5-3b</code> · paddle: ลง paddleocr ไว้ รายละเอียดเต็มอยู่ในไฟล์ <code>worker_ocr.log</code> ของโฟลเดอร์งาน</div>`;
 const ENGINE_INFO = {
@@ -319,15 +427,15 @@ const ENGINE_INFO = {
 };
 const PRE_HELP = `<div class="explain">รายละเอียดเต็มอยู่ใน <code>worker_preprocess.log</code> ของโฟลเดอร์งาน (ตัวตรวจทิศของ Paddle ที่ล้มจะไม่ทำให้ขั้นนี้ล้ม: ใช้ 0° แล้วแจ้งเตือนในผล)</div>`;
 const INTRO = {
-  input: "โหลดไฟล์ → ภาพ (PDF render ทีละหน้า)",
-  preprocess: "ขยาย → หมุนให้ตั้งตรง → แก้เอียง (คงสี) รันใน worker แยก process",
-  layout: "แบ่งหน้าเป็นแถบ/ส่วนด้วยภาพล้วน (เส้นตาราง + แถวว่าง) ไม่ใช้ OCR",
-  crops: "ตัดภาพแต่ละส่วนจากภาพเต็มความละเอียด แล้วแปลงเป็นภาพเทา (luma)",
-  ocr: "ส่งภาพทีละส่วนเข้าตัวอ่าน ได้ข้อความ Markdown ของแต่ละส่วน",
-  text: "ต่อข้อความทุกส่วนเป็นเอกสาร .md แล้วแปลงเป็นบรรทัดล้วน",
-  extract: "หาค่าแต่ละฟิลด์ด้วย keyword + regex ทีละบรรทัด (+ LLM ถ้าเลือก hybrid / winner)",
-  validate: "ตรวจตัวเลข/เลขภาษีให้สอดคล้องกัน แล้วตัดสินสถานะ",
-  review: "เรียงฟิลด์ตามที่ควรตรวจก่อน บอกเหตุผล ให้แก้ค่าแล้วตรวจใหม่ทันที",
+  input: "เปิดไฟล์เป็นภาพ",
+  preprocess: "ขยายภาพ หมุนให้ตั้งตรง แก้เอียง",
+  layout: "แบ่งหน้าเป็นส่วนเล็ก ๆ จากภาพ (ยังไม่อ่านข้อความ)",
+  crops: "ตัดภาพของแต่ละส่วนออกมาเตรียมอ่าน",
+  ocr: "อ่านข้อความจากภาพทีละส่วน (ขั้นนี้ช้าที่สุด)",
+  text: "นำข้อความทุกส่วนมาต่อกันเป็นเอกสารเดียว",
+  extract: "หาค่าแต่ละช่องจากข้อความ (และให้ AI ช่วยถ้าเลือกไว้)",
+  validate: "ตรวจเลขภาษีและยอดเงินว่าสอดคล้องกัน แล้วสรุปสถานะ",
+  review: "ดูช่องที่ควรตรวจก่อน แก้ค่าได้ แล้วระบบตรวจใหม่ให้ทันที",
   result: "ผลตาม schema 3.0",
 };
 
@@ -349,7 +457,7 @@ const RENDER = {};
 const AFTER = {};
 
 RENDER.input = d => `
-  <div class="explain"><b>ขั้นนี้:</b> อ่านไฟล์เป็นภาพสี BGR (ใช้ <code>np.fromfile + cv2.imdecode</code> เพราะ <code>cv2.imread</code> บน Windows อ่านพาธภาษาไทยไม่ได้) · PDF ถูก render ด้วย pypdfium2 ที่ ${d.dpi || 300} dpi ทีละหน้า — <b>demo นี้ใช้หน้าแรก</b> (<code>io/loader.py</code>)</div>
+  <div class="explain"><p class="lead"><b>ขั้นนี้:</b> เปิดไฟล์ที่เลือกเป็นภาพ ถ้าเป็น PDF จะใช้เฉพาะหน้าแรก</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>อ่านไฟล์เป็นภาพสี BGR (ใช้ <code>np.fromfile + cv2.imdecode</code> เพราะ <code>cv2.imread</code> บน Windows อ่านพาธภาษาไทยไม่ได้) · PDF ถูก render ด้วย pypdfium2 ที่ ${d.dpi || 300} dpi ทีละหน้า — <b>demo นี้ใช้หน้าแรก</b> (<code>io/loader.py</code>)</details></div>
   <div class="stepview"><figure><img src="${img(d.image)}" class="zoomable" alt=""><figcaption>หน้า 1</figcaption></figure>
   <div class="kv"><div>ไฟล์</div><div>${esc(d.file)}</div><div>ชนิด</div><div>${esc(d.ext)}</div><div>ขนาดไฟล์</div><div>${(d.bytes / 1024).toFixed(0)} KB</div>
   <div>จำนวนหน้า</div><div>${d.pages}${d.pages > 1 ? ' <span class="badge b-warn">ใช้หน้าแรกเท่านั้น</span>' : ""}</div>
@@ -384,8 +492,8 @@ RENDER.preprocess = d => {
   if (preStep === "orientation") detail = `หมุน ${m.orientation}° ตามเข็ม (${m.orientation_source === "manual" ? "สั่งเอง" : "ตัวจำแนกทาย"})`;
   if (preStep === "deskew") detail = `มุมเอียงที่พบ ${m.skew_angle}° → หมุนกลับ`;
   const skipped = PRE_ORDER.map(n => [n, preSkipReason(n, d)]).filter(([n, w]) => w && !(have[n]));
-  return `<div class="explain"><b>ขั้นนี้:</b> ทำภาพให้ตรงและคมพอ ก่อนส่งต่อ — ใช้ชุดเดียวกับทุก engine (<code>preprocessing/pipeline.py</code>, ค่าใน <code>configs/default.yaml → preprocessing</code>)
-    ค่าตั้งต้นเปิดแค่ <b>ขยาย → หมุน → แก้เอียง</b> และ<b>คงสี</b> ไว้ ขั้นอื่นปิดเพราะวัดแล้วไม่ช่วย (docs/02-preprocessing.md) คลิกชื่อขั้นเพื่อดูภาพหลังขั้นนั้น</div>
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> จัดภาพให้พร้อมอ่าน: ขยายถ้าเล็กไป หมุนให้ตั้งตรง และแก้ภาพที่เอียง คลิกชื่อขั้นด้านล่างเพื่อดูภาพหลังแต่ละขั้น</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>ทำภาพให้ตรงและคมพอ ก่อนส่งต่อ — ใช้ชุดเดียวกับทุก engine (<code>preprocessing/pipeline.py</code>, ค่าใน <code>configs/default.yaml → preprocessing</code>)
+    ค่าตั้งต้นเปิดแค่ <b>ขยาย → หมุน → แก้เอียง</b> และ<b>คงสี</b> ไว้ ขั้นอื่นปิดเพราะวัดแล้วไม่ช่วย (docs/02-preprocessing.md) คลิกชื่อขั้นเพื่อดูภาพหลังขั้นนั้น</details></div>
     <div class="chips">${chips}</div>
     <div class="stepview"><figure><img src="${img(s.image)}" class="zoomable" alt=""><figcaption>หลังขั้น "${esc(t)}" · ${s.size[0]} × ${s.size[1]} px</figcaption></figure>
     <div><h3 style="margin-top:0">${esc(t)}</h3><div class="small">${info}</div>${detail ? `<p><span class="badge b-acc">${esc(detail)}</span></p>` : ""}
@@ -421,9 +529,9 @@ RENDER.layout = d => {
   const parts = d.sections.filter(s => s.part && s.part > 1);
   const byKind = k => d.sections.filter(s => s.kind === k && s.keep).length;
   const views = { sections: "ผลสุดท้าย", work: "สำเนาทำงาน", bw: "ขาวดำ (Otsu)", lines: "เส้นตาราง", ink: "หมึกข้อความ", ...(d.fill ? { fill: "พื้นสี" } : {}) };
-  return `<div class="explain"><b>ขั้นนี้:</b> ตัดหน้าเป็น "ส่วน" (section) เล็ก ๆ เพื่อส่งเข้า OCR ทีละส่วน — <b>ใช้การประมวลผลภาพล้วน ไม่ได้ใช้ OCR</b> (<code>sections/layout.py → layout_sections</code>, table_mode = <code>rows</code>)
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> แบ่งหน้าเป็นส่วนเล็ก ๆ ก่อนอ่าน เพราะอ่านทีละส่วนแม่นกว่าอ่านทั้งหน้า ขั้นนี้ยังไม่ได้อ่านข้อความ ใช้แค่ภาพ</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>ตัดหน้าเป็น "ส่วน" (section) เล็ก ๆ เพื่อส่งเข้า OCR ทีละส่วน — <b>ใช้การประมวลผลภาพล้วน ไม่ได้ใช้ OCR</b> (<code>sections/layout.py → layout_sections</code>, table_mode = <code>rows</code>)
     <br><b>ทำไมต้องแบ่ง:</b> ตัวอ่าน VLM อ่านทั้งหน้าแล้วข้าม/หลอนข้อความ และชนเพดาน token ง่าย ส่วนเล็ก ๆ อ่านแม่นกว่า และรู้ได้ว่าข้อความแต่ละท่อนมาจากตรงไหนของหน้า
-    <br>ทำงานบน<b>สำเนาด้านยาว ${d.work_side}px</b> (ย่อ ×${d.scale}) พิกัดทุกกรอบด้านล่างอยู่บนสำเนานี้ แล้วค่อยตัดภาพจริงจากภาพเต็มในขั้นถัดไป</div>
+    <br>ทำงานบน<b>สำเนาด้านยาว ${d.work_side}px</b> (ย่อ ×${d.scale}) พิกัดทุกกรอบด้านล่างอยู่บนสำเนานี้ แล้วค่อยตัดภาพจริงจากภาพเต็มในขั้นถัดไป</details></div>
 
   <h3>3.0 ระบาย QR/บาร์โค้ด</h3>
   ${!d.codes_on ? '<p class="small muted">ปิดอยู่</p>' : `<div class="grid2"><div>${fig(img(d.images.before), W, H, d.codes.map(c => `<rect x="${c.box[0]}" y="${c.box[1]}" width="${c.box[2] - c.box[0]}" height="${c.box[3] - c.box[1]}" fill="var(--bad)" fill-opacity=".25" stroke="var(--bad)" stroke-width="3" vector-effect="non-scaling-stroke"/>`).join(""))}</div>
@@ -470,11 +578,11 @@ RENDER.layoutRegions = d => {
     "04_regions": "<b>04 regions</b> — แบ่งเป็น region: แถบตามเส้นนอนยาว (เส้นน้อยกว่า 3 เส้น = แบ่งตามช่องว่าง) ทุกชนิดเอกสารแบ่งแบบเดียวกัน",
     "05_tables": "<b>05 tables</b> — เส้นตั้งแบ่งแถบเป็นช่อง แถวแรก = หัว (key) ช่องค่าถูกหดขอบตามข้อความ",
     "06_pieces": "<b>06 pieces</b> — กรอบที่ส่งเข้า OCR จริง: หดขอบชิดข้อความ ตัด region สูงเป็นท่อนก่อนบรรทัดที่ขึ้นรายการใหม่ ท่อนที่ไม่มีข้อความถูกทิ้ง" };
-  return `<div class="explain"><b>ขั้นนี้ (โหมด regions):</b> ใช้ <code>sections/regions/run.py → run_page</code> ตัวเดียวกับคำสั่ง <code>regions</code> และ flow หลัก (<code>sections</code> ค่าตั้งต้น <code>--layout regions</code>) ภาพล้วน ไม่ใช้ OCR (${d.elapsed ?? "?"} วินาที)
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> แบ่งหน้าเป็นกรอบเล็ก ๆ ที่พอดีกับข้อความ และตารางแบ่งตามเส้น (ยังไม่ได้อ่านข้อความ ใช้ภาพล้วน ใช้เวลา ${d.elapsed ?? "?"} วินาที) ทุกเอกสารใช้ค่าชุดเดียวกัน</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>ใช้ <code>sections/regions/run.py → run_page</code> ตัวเดียวกับคำสั่ง <code>regions</code> และ flow หลัก (<code>sections</code> ค่าตั้งต้น <code>--layout regions</code>) ภาพล้วน ไม่ใช้ OCR (${d.elapsed ?? "?"} วินาที)
       ต่างจากโหมด sections ตรงที่ <b>กรอบชิดข้อความ</b> (ไม่ใช่แถบเต็มหน้า) และตารางแบ่งตามเส้น · ทุกเอกสารใช้ค่าชุดเดียวกัน (ไม่มี template หรือการตั้งค่ารายไฟล์)
       <br><b>ตารางที่มีเส้นคอลัมน์:</b> แถบที่เส้นตั้ง ≥3 เส้นพาดผ่านรอยต่อถูกรวมเป็นตารางเดียว (ไม่ให้แถวหลุดจากหัวคอลัมน์) ถ้าสูงเกินก็ยังตัดเป็นท่อน
       แต่<b>ต่อภาพแถวหัวคอลัมน์ไว้บนทุกท่อนถัดไป</b> (ป้าย <span class="badge">หัวซ้ำ</span>) ให้ OCR รู้ว่าค่าอยู่คอลัมน์ไหน ใน .md ท่อนนั้นมีคำว่า <code>repeat-header</code> และขั้นสกัดตัดบรรทัดหัวที่อ่านซ้ำออก
-      <br><b>ผลวัดที่บันทึกไว้</b> (OpenThai 18 ใบ rules ล้วน ไม่มีเฉลย): ฟิลด์ที่ขาดรวม sections 14 · regions ตัดตามแถว 20 · regions ไม่ตัดตาราง 27 · <b>regions + หัวซ้ำ 19</b> (ค่าที่ใช้ failed 3 ใบ) (<code>docs/03-regions.md</code>)</div>
+      <br><b>ผลวัดที่บันทึกไว้</b> (OpenThai 18 ใบ rules ล้วน ไม่มีเฉลย): ฟิลด์ที่ขาดรวม sections 14 · regions ตัดตามแถว 20 · regions ไม่ตัดตาราง 27 · <b>regions + หัวซ้ำ 19</b> (ค่าที่ใช้ failed 3 ใบ) (<code>docs/03-regions.md</code>)</details></div>
     <div class="kv small"><div>วิธีแบ่ง</div><div>${esc(d.region_mode || "—")}</div>
       <div>region</div><div>${d.regions} · ตาราง ${d.tables} (ช่อง ${d.cells})</div><div>ส่วนที่ส่ง OCR</div><div>${d.sections.length}${d.sections.some(s => s.repeat_header) ? ` · ต่อหัวคอลัมน์ซ้ำ ${d.sections.filter(s => s.repeat_header).length} ส่วน` : ""}</div>
       ${(d.merged || []).length ? `<div>ตารางมีเส้นคอลัมน์ (รวมแถบ)</div><div>${d.merged.map(r => `<span class="mono">${esc(r.name)}</span> (${r.merged} แถบ)`).join("<br>")}</div>` : ""}
@@ -488,8 +596,8 @@ RENDER.layoutRegions = d => {
 };
 
 RENDER.crops = d => `
-  <div class="explain"><b>ขั้นนี้:</b> คูณพิกัดของแต่ละส่วนกลับเป็นพิกัดภาพเต็ม (<code>crop_full</code>) ตัดจากภาพ preprocess ความละเอียดเต็ม แล้วแปลงเป็น<b>ภาพเทาแบบ luma</b> (<code>0.299R + 0.587G + 0.114B</code>) — นี่คือภาพที่ส่งเข้า OCR จริง
-    <br><b>ทำไม luma:</b> เทียบ 3 แบบบนสแกนจริง 18 ใบ (ไม่มีเฉลย วัดความครบของฟิลด์) luma ขาดฟิลด์รวม 14 · flat 16 · bin 28 (docs/03-sections.md) · ส่วนที่ว่าง ${d.blank.length} ส่วนไม่ถูกตัด</div>
+  <div class="explain"><p class="lead"><b>ขั้นนี้:</b> ตัดภาพของแต่ละส่วนออกมาจากภาพความละเอียดเต็ม แล้วแปลงเป็นภาพเทา นี่คือภาพที่ส่งเข้าตัวอ่านจริง</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>คูณพิกัดของแต่ละส่วนกลับเป็นพิกัดภาพเต็ม (<code>crop_full</code>) ตัดจากภาพ preprocess ความละเอียดเต็ม แล้วแปลงเป็น<b>ภาพเทาแบบ luma</b> (<code>0.299R + 0.587G + 0.114B</code>) — นี่คือภาพที่ส่งเข้า OCR จริง
+    <br><b>ทำไม luma:</b> เทียบ 3 แบบบนสแกนจริง 18 ใบ (ไม่มีเฉลย วัดความครบของฟิลด์) luma ขาดฟิลด์รวม 14 · flat 16 · bin 28 (docs/03-sections.md) · ส่วนที่ว่าง ${d.blank.length} ส่วนไม่ถูกตัด</details></div>
   <div class="toolbar small"><label><input type="checkbox" id="showColor" onchange="document.querySelectorAll('.crop img').forEach(i=>i.src=i.dataset[this.checked?'c':'g'])"> ดูภาพสีก่อนแปลงเทา</label></div>
   <div class="grid3">${d.sections.map(s => `<div class="crop" data-sec="${s.id}" onclick="selectSec('${s.id}')">
     <img src="${img("sections/" + s.file)}" data-g="${img("sections/" + s.file)}" data-c="${img("sections/" + s.color)}" alt="">
@@ -509,9 +617,9 @@ RENDER.ocr = (d, s) => {
   const got = Object.fromEntries(d.sections.map(r => [r.id, r]));
   const done = d.sections.length, total = d.total;
   const secs = d.sections.reduce((a, r) => a + r.seconds, 0);
-  return `<div class="explain"><b>ขั้นนี้:</b> ส่งภาพทีละส่วนเข้าตัวอ่าน <code>${esc(d.engine)}</code> (<code>readers/</code> ทุก engine ใช้ <code>recognize(ภาพ) → ReadResult</code> เหมือนกัน) ได้ข้อความ Markdown ต่อส่วน
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> ตัวอ่านข้อความ (<code>${esc(d.engine)}</code>) อ่านภาพทีละส่วนแล้วคืนเป็นข้อความ ไม่ได้อ่านทั้งหน้าในครั้งเดียว</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>ส่งภาพทีละส่วนเข้าตัวอ่าน <code>${esc(d.engine)}</code> (<code>readers/</code> ทุก engine ใช้ <code>recognize(ภาพ) → ReadResult</code> เหมือนกัน) ได้ข้อความ Markdown ต่อส่วน
     · ${ENGINE_INFO[d.engine] || esc(d.engine)}
-    · ภาพทั้งหน้าไม่ถูกส่งเข้าตัวอ่านเลย (ห้ามอ่านทั้งหน้า)</div>
+    · ภาพทั้งหน้าไม่ถูกส่งเข้าตัวอ่านเลย (ห้ามอ่านทั้งหน้า)</details></div>
   <div class="kv small"><div>ตัวอ่าน</div><div>${esc(d.reader || "กำลังโหลดโมเดล…")}</div>${d.load_seconds != null ? `<div>โหลดโมเดล</div><div>${d.load_seconds}s</div>` : ""}
     <div>อ่านแล้ว</div><div>${done}/${total} ส่วน · รวม ${secs.toFixed(1)}s${done ? ` · เฉลี่ย ${(secs / done).toFixed(1)}s/ส่วน` : ""}</div>
     ${d.sections.some(r => r.truncated) ? `<div>ชนเพดาน token</div><div><span class="badge b-bad">${d.sections.filter(r => r.truncated).length} ส่วน — ข้อความอาจขาด</span></div>` : ""}</div>
@@ -543,8 +651,8 @@ RENDER.text = d => {
   const md = mdLines.map(l => { const m = l.match(/^<!--\s*(s\d+)\s+([^>]*?)\s*-->$/);
     if (m) { cur = m[1]; return `<div class="md-line cmt" data-sec="${cur}" onclick="selectSec('${cur}')">${esc(l)}</div>`; }
     return `<div class="md-line" data-sec="${cur || ""}" style="border-left-color:${cur ? `var(--${secKind(cur) === "table" ? "table" : "text"}-sec)` : "transparent"}">${esc(l) || "&nbsp;"}</div>`; }).join("");
-  return `<div class="explain"><b>ขั้นนี้ (ซ้าย):</b> ต่อข้อความทุกส่วนตามลำดับอ่าน คั่นด้วยบรรทัดว่าง และใส่คอมเมนต์ <code>&lt;!-- sNN ชนิด --&gt;</code> นำหน้าแต่ละท่อน เพื่อให้รู้ว่าบรรทัดไหนมาจากส่วนไหน = ไฟล์ <code>.md</code> ที่ขั้นสกัดอ่าน (<code>sections/read.py → markdown_of</code>)
-    <br><b>(ขวา)</b> แปลงเป็นบรรทัดล้วนสำหรับ rules (<code>markdown_to_lines</code>): แถวตาราง HTML 1 แถว = 1 บรรทัด ช่องคั่นด้วย <code> | </code> · ตัด <code>**ตัวหนา**</code> · แก้ "ำ" ที่ OpenThai พิมพ์เป็นนิคหิต+า · ต่อ "106,250 .00" เป็น "106,250.00" · ตัดบรรทัดว่าง และจำว่าแต่ละบรรทัดอยู่ใต้คอมเมนต์ส่วนไหน</div>
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> นำข้อความของทุกส่วนมาต่อกันเป็นเอกสารเดียว (ซ้าย) แล้วจัดเป็นบรรทัดสะอาดสำหรับหาค่า (ขวา) คลิกบรรทัดเพื่อดูว่ามาจากส่วนไหนของภาพ</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary><b>(ซ้าย)</b> ต่อข้อความทุกส่วนตามลำดับอ่าน คั่นด้วยบรรทัดว่าง และใส่คอมเมนต์ <code>&lt;!-- sNN ชนิด --&gt;</code> นำหน้าแต่ละท่อน เพื่อให้รู้ว่าบรรทัดไหนมาจากส่วนไหน = ไฟล์ <code>.md</code> ที่ขั้นสกัดอ่าน (<code>sections/read.py → markdown_of</code>)
+    <br><b>(ขวา)</b> แปลงเป็นบรรทัดล้วนสำหรับ rules (<code>markdown_to_lines</code>): แถวตาราง HTML 1 แถว = 1 บรรทัด ช่องคั่นด้วย <code> | </code> · ตัด <code>**ตัวหนา**</code> · แก้ "ำ" ที่ OpenThai พิมพ์เป็นนิคหิต+า · ต่อ "106,250 .00" เป็น "106,250.00" · ตัดบรรทัดว่าง และจำว่าแต่ละบรรทัดอยู่ใต้คอมเมนต์ส่วนไหน</details></div>
   ${coverageHtml(d.coverage)}
   <div class="grid2"><div><h3 style="margin-top:0">ข้อความรวม (.md) · ${mdLines.length} บรรทัด</h3><div class="scrollbox mono small">${md}</div></div>
   <div><h3 style="margin-top:0">บรรทัดสำหรับสกัด · ${d.lines.length} บรรทัด</h3><div class="scrollbox" style="background:var(--panel)"><table class="lines small" id="lineTable">
@@ -570,9 +678,9 @@ function coverageHtml(c) {
           <td>${p.left_image ? `<div class="grid2"><img src="${img(p.left_image)}" class="zoomable" alt="" style="max-height:90px"><img src="${img(p.right_image)}" class="zoomable" alt="" style="max-height:90px"></div>` : ""}</td></tr>`).join("")}</table></div>`
     : "";
   const rows = c.flagged.length
-    ? `<h3>ยังขาดหลังแยก → แนบข้อความเสริม</h3><div class="tablewrap"><table><tr><th>ส่วน</th><th>ยอดเงินที่ตัวอ่านหลักไม่เห็น</th><th>วันที่ที่ตัวอ่านหลักไม่เห็น</th></tr>${c.flagged.map(f =>
-        `<tr data-sec="${f.id}" onclick="selectSec('${f.id}')" style="cursor:pointer"><td>${secChip(f.id)}</td><td class="mono">${esc(f.money.join(" · ") || "—")}</td><td class="mono">${esc(f.dates.join(" · ") || "—")}</td></tr>`).join("")}</table></div>`
-    : '<p class="small"><span class="badge b-ok">ครบ</span> ไม่มีส่วนที่ยังขาดยอดเงิน/วันที่ ไม่ต้องแนบข้อความเสริม</p>';
+    ? `<h3>ยังขาดหลังแยก → แนบข้อความเสริม</h3><div class="tablewrap"><table><tr><th>ส่วน</th><th>ยอดเงินที่ตัวอ่านหลักไม่เห็น</th><th>วันที่ที่ตัวอ่านหลักไม่เห็น</th><th>เลขภาษีที่ตัวอ่านหลักไม่เห็น</th></tr>${c.flagged.map(f =>
+        `<tr data-sec="${f.id}" onclick="selectSec('${f.id}')" style="cursor:pointer"><td>${secChip(f.id)}</td><td class="mono">${esc(f.money.join(" · ") || "—")}</td><td class="mono">${esc(f.dates.join(" · ") || "—")}</td><td class="mono">${esc((f.tax_ids || []).join(" · ") || "—")}</td></tr>`).join("")}</table></div>`
+    : '<p class="small"><span class="badge b-ok">ครบ</span> ไม่มีส่วนที่ยังขาดยอดเงิน/วันที่/เลขภาษี ไม่ต้องแนบข้อความเสริม</p>';
   const nsplit = (c.splits || []).filter(p => p.accepted).length;
   const halvesText = (c.splits || []).filter(p => p.left != null).map(p => `<div data-sec="${p.id}"><h3>${secChip(p.id)} ข้อความที่ตัวอ่านหลักอ่านจากแต่ละครึ่ง ${p.accepted ? '<span class="badge b-ok">ใช้ผลนี้</span>' : '<span class="badge">ไม่ใช้ (ค่าที่ขาดไม่ลดลง)</span>'}</h3>
       <div class="grid2"><div><div class="small muted">ครึ่งซ้าย</div><div class="rendered small">${renderOcrText(p.left.trim()) || "—"}</div></div>
@@ -656,7 +764,7 @@ function compareHtml(c, used) {
 async function useMode(m) {
   const r = await fetch(`/api/job/${jobId}/use?mode=${m}`, { method: "POST" });
   if (!r.ok) { alertMsg((await r.json()).error); return; }
-  reviewEdits = {}; reviewData = null; reviewErr = {}; reviewSaved = null;
+  reviewEdits = {}; reviewData = null; reviewErr = {}; reviewSaved = null; reviewEval = null;
   ["extract", "validate", "review", "result"].forEach(k => { rendered[k] = null; });
   rev = -1; poll();
 }
@@ -668,7 +776,7 @@ RENDER.extract = d => {
   const row = f => { const e = ev[f.key]; const lv = e ? LEVEL[e.level] : null;
     return `<tr><td>${esc(f.label || FIELD_LABEL[f.key] || f.key)}<div class="mono muted" style="font-size:11px">${esc(f.key)}</div></td><td><b>${esc(f.value)}</b>${srcBadge(f.source)}</td><td>${lineChips(f.found)}</td><td>${lv ? `<span class="badge ${lv[1]}">${lv[0]}</span>` : ""}</td></tr>`; };
   const missing = Object.entries(ev).filter(([k, e]) => e.level === "missing" || e.level === "not_applicable");
-  return `${compareHtml(d.compare, d.used)}${llmHtml(d.llm)}<div class="explain"><b>ขั้นนี้:</b> สกัดด้วย <b>rules</b>${d.llm ? ` แล้วใช้ LLM แบบ <b>${d.llm.mode === "hybrid" ? "hybrid" : "winner"}</b> (ดูกล่องด้านบน)` : ""} (keyword + regex ทีละบรรทัด ไม่ใช้โมเดล อธิบายได้ทุกค่า — <code>extraction/rule_extractor.py</code>) ตามลำดับ:
+  return `${compareHtml(d.compare, d.used)}${llmHtml(d.llm)}<div class="explain"><p class="lead"><b>ขั้นนี้:</b> หาค่าแต่ละช่อง (ผู้ขาย เลขภาษี วันที่ ยอดเงิน รายการสินค้า) จากข้อความ โดยดูป้ายชื่อช่องกับรูปแบบของตัวเลข ทุกค่าบอกได้ว่ามาจากบรรทัดไหน</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>สกัดด้วย <b>rules</b>${d.llm ? ` แล้วใช้ LLM แบบ <b>${d.llm.mode === "hybrid" ? "hybrid" : "winner"}</b> (ดูกล่องด้านบน)` : ""} (keyword + regex ทีละบรรทัด ไม่ใช้โมเดล อธิบายได้ทุกค่า — <code>extraction/rule_extractor.py</code>) ตามลำดับ:
     <ol style="margin:4px 0 0 18px;padding:0"><li>หาฟิลด์แกนกลาง: เลขภาษี 13 หลัก, วันที่ (แปลง พ.ศ. → ค.ศ.), เลขที่เอกสาร, ยอดเงินจากป้าย ("มูลค่าสินค้า/ก่อนคิดภาษี" → ก่อน VAT, "ภาษีมูลค่าเพิ่ม/V.A.T." → VAT, "รวม(เงิน)ทั้งสิ้น/ยอด(เงิน)สุทธิ" → ยอดสุทธิ, …), รายการสินค้า
       <br><span class="small">ยอดเงินดู<b>ทีละช่อง</b>ของแถวตาราง (ไม่ใช่ตัวเลขท้ายบรรทัด): ค่าในช่องเดียวกับป้าย หรือค่าเดียวในช่องถัดไป ·
       ป้ายหลายตัวในช่องเดียวจับคู่กับตัวเลขตามลำดับเมื่อจำนวนเท่ากัน · ป้ายเดียวแต่มีหลายค่าที่จับคู่ไม่ได้ = ไม่ใส่ (ไม่เดา) ·
@@ -679,7 +787,7 @@ RENDER.extract = d => {
       <br><span class="small"><b>เลขที่เอกสาร</b>: ป้ายเจาะจงชนะ (Invoice No. &gt; Receipt No. &gt; เลขที่) · "No." นับเฉพาะต้นช่อง (ไม่เอา Account No.) · ไม่รับที่อยู่หรือวันที่</span></li>
     <li>จำแนก<b>ชนิดเอกสาร</b>จากป้ายที่พิมพ์บนเอกสาร (<code>configs/default.yaml → document_types</code>) แล้วอ่านฟิลด์ประจำชนิด</li>
     <li>ข้อมูลที่ไม่มีช่อง เก็บใน <code>remark</code> พร้อมรหัสส่วนต้นทาง</li></ol>
-    คอลัมน์ "พบในบรรทัด" = บรรทัดที่มีค่านี้ปรากฏ (ค้นหลังสกัด ไว้ชี้ให้ดูเทียบ — ค่าเดียวกันอาจอยู่หลายบรรทัด) คลิกเพื่อกระโดดไปบรรทัดและส่วนนั้น</div>
+    คอลัมน์ "พบในบรรทัด" = บรรทัดที่มีค่านี้ปรากฏ (ค้นหลังสกัด ไว้ชี้ให้ดูเทียบ — ค่าเดียวกันอาจอยู่หลายบรรทัด) คลิกเพื่อกระโดดไปบรรทัดและส่วนนั้น</details></div>
   <h3>ชนิดเอกสาร</h3>
   <div class="kv small"><div>โปรไฟล์</div><div><b>${esc(p.name)}</b> — ${esc(p.title)}</div>
     <div>เหตุผล</div><div>${p.matched.length ? `พบป้าย ${p.matched.map(a => `<code>${esc(a)}</code>`).join(", ")} ในข้อความ` : p.name === "generic" ? "ไม่ตรงป้ายของชนิดใดเลย → ใช้ generic (ใบกำกับภาษี/ใบเสร็จ/invoice)" : "ตรงกับชนิดที่ rules สกัดได้"}</div>
@@ -704,8 +812,8 @@ RENDER.validate = d => {
   const st = STATUS[d.status];
   const lv = Object.entries(d.evidence);
   const count = k => lv.filter(([, e]) => e.level === k).length;
-  return `<div class="explain"><b>ขั้นนี้:</b> ไม่มีเฉลย จึงตรวจด้วย<b>ความสอดคล้องภายในเอกสาร</b>: เลขภาษีต้องผ่าน checksum และตัวเลขต้องบวกกันลงตัว (คลาดได้ ±0.02 บาทจากการปัด) (<code>validation/checks.py</code>)
-    แล้วให้ระดับหลักฐานรายฟิลด์ไว้ไฮไลต์ให้ฝ่ายบัญชีดู (<code>validation/evidence.py</code>) — <b>ไม่ใช่ความน่าจะเป็น</b> ไม่มีน้ำหนักหรือ threshold</div>
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> ตรวจว่าค่าที่ได้สอดคล้องกันเอง เช่น เลขภาษีถูกต้องตามสูตร และตัวเลขบวกกันลงตัว ผลตรวจใช้ไฮไลต์ช่องที่ควรดูซ้ำ ไม่ใช่ค่าความมั่นใจ</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>ไม่มีเฉลย จึงตรวจด้วย<b>ความสอดคล้องภายในเอกสาร</b>: เลขภาษีต้องผ่าน checksum และตัวเลขต้องบวกกันลงตัว (คลาดได้ ±0.02 บาทจากการปัด) (<code>validation/checks.py</code>)
+    แล้วให้ระดับหลักฐานรายฟิลด์ไว้ไฮไลต์ให้ฝ่ายบัญชีดู (<code>validation/evidence.py</code>) — <b>ไม่ใช่ความน่าจะเป็น</b> ไม่มีน้ำหนักหรือ threshold</details></div>
   <h3>Checks</h3>
   <div class="tablewrap"><table><tr><th>ผล</th><th>check</th><th>ตรวจอะไร</th><th>รายละเอียด</th><th>ฟิลด์ที่ใช้</th></tr>
     ${d.checks.map(c => `<tr><td>${mark(c.passed)}</td><td class="mono">${esc(c.name)}</td><td class="small">${esc(CHECK_INFO[c.name] || "")}</td><td class="small mono">${esc(c.detail)}</td><td class="small">${c.fields.map(f => `<code>${esc(f)}</code>`).join(" ")}</td></tr>`).join("")}</table></div>
@@ -723,7 +831,7 @@ RENDER.validate = d => {
 };
 
 // ------------------------------------------------------------------ ตรวจ/แก้รายฟิลด์ (ไม่ใช้ decision engine: เรียงตามหลักฐานที่ระบบมี)
-let reviewEdits = {}, reviewData = null, reviewErr = {}, reviewSaved = null;
+let reviewEdits = {}, reviewData = null, reviewErr = {}, reviewSaved = null, reviewEval = null, latHist = null, latFor = null;
 // ช่องข้อความยาวใช้ textarea ตามชนิดช่อง (ชื่อ ที่อยู่ รายละเอียด ฟิลด์ข้อความของโปรไฟล์) สูงตามเนื้อหา
 const LONG_KEYS = new Set(["vendor.name", "vendor.address", "buyer.name", "buyer.address"]);
 const isLong = r => LONG_KEYS.has(r.key) || (r.key.startsWith("document_fields.") && (r.type === "text" || /_text$|words/.test(r.key)));
@@ -764,11 +872,11 @@ function reviewHtml() {
   const count = l => by(l).length;
   const failed = d.checks.filter(c => c.passed === false);
   const resultNow = d.result ? JSON.stringify(d.result, null, 2) : "";
-  return `<div class="explain"><b>ขั้นนี้:</b> ตรวจและแก้ค่าทีละฟิลด์แบบที่ฝ่ายบัญชีจะทำ <b>ไม่ใช้ decision engine</b> ลำดับและเหตุผลมาจากหลักฐานที่ระบบมีอยู่แล้ว (<code>validation/evidence.py</code>):
+  return `<div class="explain"><b>ขั้นนี้:</b> ตรวจและแก้ค่าทีละช่อง ช่องที่ควรดูก่อนอยู่ด้านบน สีบอกว่าควรระวังแค่ไหน:
       <b style="color:var(--bad)">ขัดแย้ง</b> = checksum ผิด / check ที่ใช้ค่านี้ไม่ผ่าน / ค่าไม่ปรากฏในข้อความที่ OCR อ่านได้ ·
       <b style="color:var(--warn)">หาไม่เจอ</b> = เอกสารชนิดนี้ต้องมี · <b>ไม่มีตัวยืนยัน</b> = มีค่าแต่ไม่มี check ข้าม (ชื่อ เลขที่ วันที่) ให้ดูเทียบภาพ ·
       <b style="color:var(--ok)">ยืนยันแล้ว</b> = มี check ผ่าน
-      <br>แก้ช่องไหนแล้วกด Enter หรือคลิกออก ระบบตรวจใหม่ทันที (ไม่ OCR ใหม่) ค่าที่คนแก้ไม่ต้องปรากฏในข้อความ OCR</div>
+      <br>แก้ช่องไหนแล้วกด Enter หรือคลิกที่อื่น ระบบตรวจใหม่ให้ทันที (ไม่ต้องอ่านเอกสารใหม่) ค่าที่คนแก้ไม่ต้องปรากฏในข้อความ OCR</div>
     <div class="rv-sum"><span>สถานะตอนนี้ <span class="bigstatus badge ${st[1]}" style="font-size:17px">${st[0]}</span></span>
       <span class="small">ขัดแย้ง ${count(["conflict"])} · หาไม่เจอ ${count(["missing"])} · ดูเทียบภาพ ${count(["unverified"])} · ยืนยันแล้ว ${count(["verified"])} · แก้แล้ว ${n} ช่อง</span>
       <span style="flex:1"></span>
@@ -793,8 +901,8 @@ async function reviewSend(save = false) {
   const j = await r.json();
   if (!r.ok) reviewErr = { _: j.error || "ตรวจใหม่ไม่สำเร็จ" };
   else if (j.errors) reviewErr = j.errors;
-  else { reviewErr = {}; reviewData = j; if (save) reviewSaved = j.saved; }
-  $("#reviewBox").innerHTML = reviewHtml(); applySel();
+  else { reviewErr = {}; reviewData = j; if (save) { reviewSaved = j.saved; reviewEval = j.eval || null; } }
+  $("#reviewBox").innerHTML = reviewHtml(); applySel(); renderPerf();
 }
 function reviewEdit(key, value) { reviewEdits[key] = value; reviewSend(); }
 function reviewReset(key) { delete reviewEdits[key]; reviewSend(); }
@@ -804,7 +912,7 @@ function rvItemDel(i) { const rows = rvItemsRead(); rows.splice(i, 1); reviewEdi
 function rvItemAdd() { const rows = rvItemsRead(); rows.push({ description: "", quantity: "", unit_price: "", amount: "" }); reviewEdits.items = rows; $("#reviewBox").innerHTML = reviewHtml(); }
 
 RENDER.result = d => `
-  <div class="explain"><b>ผลสุดท้าย</b> ตาม <code>schemas/invoice.schema.json</code> (schema ${esc(d.json.schema_version)}: ค่าใน <code>data</code> · ระดับ + เหตุผลรายฟิลด์ใน <code>review</code> · check ใน <code>checks</code>) ยอดเงินเป็นสตริงทศนิยม · บันทึกไว้ที่ <code>${esc(d.path)}</code></div>
+  <div class="explain"><b>ผลสุดท้าย</b> พร้อมคัดลอกหรือดาวน์โหลด · ตาม <code>schemas/invoice.schema.json</code> (schema ${esc(d.json.schema_version)}: ค่าใน <code>data</code> · ระดับ + เหตุผลรายฟิลด์ใน <code>review</code> · check ใน <code>checks</code>) ยอดเงินเป็นสตริงทศนิยม · บันทึกไว้ที่ <code>${esc(d.path)}</code></div>
   <div class="toolbar"><button onclick="navigator.clipboard.writeText(JSON.stringify(data('result').json,null,2));this.textContent='คัดลอกแล้ว'">คัดลอก JSON</button>
     <button onclick="dl()">ดาวน์โหลด .json</button></div>
   <pre class="mono">${esc(JSON.stringify(d.json, (k, v) => k === "raw_text" ? undefined : v, 2))}</pre>`;
