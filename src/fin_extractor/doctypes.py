@@ -85,6 +85,7 @@ class Profile:
     fields: tuple[FieldSpec, ...] = ()
     checks: tuple[str, ...] | None = None  # check ที่ใช้กับชนิดนี้ (None = ทุกข้อ) ข้อที่ไม่ได้ระบุรายงานเป็น passed=null "ไม่ใช้กับเอกสารชนิดนี้"
     core_labels: tuple[FieldSpec, ...] = ()  # ป้ายของฟิลด์แกนกลางที่ชนิดนี้ใช้แทนค่าตั้งต้น (key เดียวกัน = ทับ)
+    comb_parties: tuple[str, ...] = ()  # ฝ่ายของหวีเลขภาษีตามลำดับบนลงล่างของแบบฟอร์ม (50 ทวิ: buyer = ผู้หักก่อน แล้ว vendor = ผู้ถูกหัก) ว่าง = ไม่รู้ ไม่เดา
     party_blocks: PartyBlocks | None = None  # ฟอร์มที่บอกฝ่ายด้วยป้ายบล็อก ไม่ใช่ตำแหน่ง (None = ใช้กฎตามตำแหน่งของ rules)
     _squashed: tuple[str, ...] = field(default=(), repr=False, compare=False)
 
@@ -172,6 +173,7 @@ def _profile(name: str, spec: dict[str, Any] | None) -> Profile:
         checks=tuple(spec["checks"]) if "checks" in spec else None,
         core_labels=_specs(spec.get("core_labels"), core=True),
         party_blocks=_party_blocks(spec.get("party_blocks")),
+        comb_parties=tuple(spec.get("comb_parties", ())),
     )
 
 

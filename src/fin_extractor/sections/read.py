@@ -62,15 +62,21 @@ def clean_index(clean_dir: Path, layout: list[dict], stem: str) -> dict[str, dic
 
 def markdown_blocks(doc: dict) -> list[tuple[dict, str]]:
     """(ส่วน, บล็อกข้อความ) ของทุกส่วนที่อ่านแล้วตามลำดับอ่าน บล็อกขึ้นต้นด้วยคอมเมนต์ HTML บอกว่ามาจากส่วนไหน (rules ตัดคอมเมนต์ทิ้ง)
-    ส่วนที่มี ``supplement`` (ชั้นตรวจชี้ว่าตัวอ่านหลักอ่านไม่ครบ) ได้ท่อนเสริมต่อท้าย **หลังท่อนหลักทุกท่อน** ค่าจากตัวอ่านหลักจึงชนะเมื่อมีทั้งคู่."""
+    ``inline_supplement`` = ท่อนเสริมที่อยู่ตำแหน่งอ่านของส่วนนั้นทันที (หวีเลขภาษี) · ส่วนที่มี ``supplement`` (ชั้นตรวจชี้ว่าตัวอ่านหลักอ่านไม่ครบ) ได้ท่อนเสริมต่อท้าย **หลังท่อนหลักทุกท่อน** ค่าจากตัวอ่านหลักจึงชนะเมื่อมีทั้งคู่."""
     blocks, extra = [], []
     for s in doc["sections"]:
-        if not s.get("text"):
-            continue
         part = f" {s['part']}/{s['parts']}" if s.get("part") else ""
+        if not s.get("text"):
+            if inl := s.get("inline_supplement"):  # ส่วนที่ตัวอ่านหลักไม่ได้ข้อความแต่มีหวีอยู่ในนั้น
+                blocks.append(({**s, "text": inl["text"], "supplement": inl["engine"]},
+                               f"<!-- {s['id']} {s['kind']}{part} {SUPPLEMENT} {inl['engine']} -->\n{inl['text'].strip()}"))
+            continue
         repeat = " repeat-header" if s.get("repeat_header") else ""  # ภาพมีหัวคอลัมน์ต่อไว้ ขั้นสกัดตัดหัวที่อ่านซ้ำ (rule_extractor.lines_with_chunks)
         split = " split-lr" if s.get("split") else ""  # อ่านใหม่แบบแยกซ้าย/ขวา (ชั้นตรวจความครบ) ข้อความ = ครึ่งซ้าย ต่อด้วยครึ่งขวา
         blocks.append((s, f"<!-- {s['id']} {s['kind']}{part}{repeat}{split} -->\n{s['text'].strip()}"))
+        if inl := s.get("inline_supplement"):  # ข้อความเสริมที่ **ตำแหน่งอ่านจริง** ต่อท้ายท่อนของส่วนนั้นทันที (ไม่ไปต่อท้ายหน้า): หวีเลขภาษีที่อยู่ในส่วนนี้
+            blocks.append(({**s, "text": inl["text"], "supplement": inl["engine"]},
+                           f"<!-- {s['id']} {s['kind']}{part} {SUPPLEMENT} {inl['engine']} -->\n{inl['text'].strip()}"))
         if sup := s.get("supplement"):
             extra.append(({**s, "text": sup["text"], "supplement": sup["engine"]},
                           f"<!-- {s['id']} {s['kind']}{part} {SUPPLEMENT} {sup['engine']} -->\n{sup['text'].strip()}"))

@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
-SCHEMA_VERSION = "4.0"  # 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
+SCHEMA_VERSION = "4.1"  # 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
 _CENT = Decimal("0.01")
 
 
@@ -117,6 +117,19 @@ class ValidationCheck(BaseModel):
 EvidenceLevel = Literal["missing", "not_applicable", "conflict", "verified", "unverified"]
 
 
+IndependentStatus = Literal["agree", "disagree", "one_sided", "none"]
+
+
+class IndependentEvidence(BaseModel):
+    """การอ่านอิสระที่มาเทียบกับค่าของฟิลด์นี้ **เป็นสัญญาณไฮไลต์ ไม่ใช่เฉลย**: ``agree`` ไม่ทำให้ฟิลด์เป็น verified
+    (engine อ่านภาพเดียวกันพลาดพร้อมกันได้) ``disagree`` ทำให้ฟิลด์เข้มขึ้นเป็น conflict ได้อย่างเดียว (docs/draft-14 §4)."""
+
+    status: IndependentStatus = Field(
+        description="agree=สองแหล่งอ่านได้ค่าเดียวกัน · disagree=ต่างกัน ควรดูภาพ · one_sided=ค่ามาจากแหล่งเดียวที่ไม่มีข้อความหลักมาเทียบ (หวี/ตัวอ่านเสริม/LLM) · none=ไม่มีการอ่านอิสระมาเทียบ")
+    sources: list[str] = Field(default_factory=list, description="แหล่งที่เกี่ยวข้อง: text | comb | secondary_reader | rules | llm")
+    reason: str = ""
+
+
 class FieldEvidence(BaseModel):
     """หลักฐานละเอียดของ field หนึ่งช่อง **ใช้ภายใน** (validation/evidence.py) แล้วสรุปเป็น ``FieldReview`` ที่บันทึกในผล
     (schema 3.0 บันทึกตัวนี้ตรง ๆ ใน ``field_evidence`` ช่องส่วนใหญ่ว่างเสมอ) ไม่ใช่ความน่าจะเป็น ไม่มีน้ำหนักหรือ threshold."""
@@ -135,6 +148,7 @@ class FieldEvidence(BaseModel):
     model_conf: float | None = Field(None, description="ยังไม่ได้เก็บ (ต้นทางระดับคำของ OCR ยังไม่ถูกส่งต่อ) จึงเป็น null เสมอ")
     source: str | None = Field(None, description="ตัวสกัดที่ให้ค่านี้: rules หรือ llm")
     hint: str | None = Field(None, description="คำใบ้ให้คนตรวจ เช่น เลขที่ OCR อ่านได้ไม่ครบ (ไม่ใช่ค่าของฟิลด์ ไม่เปลี่ยนสถานะ)")
+    independent: IndependentEvidence | None = Field(None, description="สถานะการอ่านอิสระมาเทียบ (None = ไม่มีค่าให้เทียบ)")
 
 
 class FieldReview(BaseModel):
@@ -147,12 +161,15 @@ class FieldReview(BaseModel):
     reasons: list[str] = Field(default_factory=list, description="เหตุผลเป็นคำพูด เช่น check ที่ไม่ผ่าน, ค่าไม่ปรากฏในข้อความ, check ที่ยืนยันค่านี้")
     source: str | None = Field(None, description="ผู้ให้ค่าเมื่อไม่ใช่ rules: llm | human | ชื่อตัวอ่านเสริม เช่น openthai-text "
                                "(ค่าที่พบเฉพาะในข้อความเสริมของชั้นตรวจความครบ) (ไม่มีคีย์ = rules)")
+    independent: IndependentEvidence | None = Field(
+        None, description="การอ่านอิสระที่มาเทียบ (agree/disagree/one_sided/none + แหล่ง + เหตุผล) ไว้ไฮไลต์ ไม่ใช่เฉลย · ไม่มีคีย์ = ไฟล์เก่าก่อน 4.1 หรือฟิลด์ไม่มีค่า")
 
     @model_serializer(mode="wrap")
     def _drop_empty_source(self, handler):
         d = handler(self)
-        if d.get("source") is None:
-            d.pop("source", None)
+        for k in ("source", "independent"):
+            if d.get(k) is None:
+                d.pop(k, None)
         return d
 
 

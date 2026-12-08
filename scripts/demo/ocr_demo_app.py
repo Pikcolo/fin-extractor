@@ -5,9 +5,12 @@
 
 เปิด http://127.0.0.1:8766 (ผูกกับ 127.0.0.1 เท่านั้น ไม่มีอะไรส่งออกนอกเครื่อง ยกเว้นเลือก engine typhoon หรือ LLM ที่ตั้ง provider เป็น API)
 ขั้นที่แสดง = flow ของคำสั่ง ``sections`` ด้วยค่าตั้งต้นเสมอ (``FLOW_DEFAULTS``: ผัง regions) เลือกได้แค่ตัวอ่าน และวิธีสกัด (rules / hybrid / winner เหมือน ``extract --llm``) ใช้ฟังก์ชันเดียวกับ pipeline จริง ไม่ได้เขียนตรรกะใหม่
-    1 อินพุต → 2 preprocess* → 3 ผังแบ่งส่วน → 4 ภาพรายส่วน → 5 OCR ทีละส่วน* → 6 รวมข้อความ → 7 สกัดฟิลด์ → 8 ตรวจ/สถานะ → 9 JSON
+    1 อินพุต → 2 preprocess* → 3 ผังแบ่งส่วน → 4 หวีเลขภาษี → 5 ภาพรายส่วน → 6 OCR ทีละส่วน* → 7 รวมข้อความ → 8 สกัดฟิลด์ → 9 ตรวจ/สถานะ → 10 JSON
     (* รันใน ``ocr_demo_worker.py`` แยก process: Paddle กับ torch อยู่ process เดียวกันไม่ได้ และโมเดลล้มแล้วเซิร์ฟเวอร์ไม่ล้มตาม)
 ขั้น 3 วาดภาพกลางทาง (เส้นตาราง หมึก จุดตัด) จากฟังก์ชันใน ``sections/layout.py`` ส่วนผังจริงมาจาก ``layout_sections`` ตัวเดียวกับ flow หลัก
+ขั้น 4 ผลของขั้นนี้ป้อนเข้า OCR และขั้นสกัด: หาหวีช่องตัวเลขทุกหวีด้วย ``regions/comb_contour.find_combs`` บนภาพ final ที่ normalize แล้ว (โครงสร้างกลุ่มตรวจจากภาพ ไม่ผูกแบบฟอร์ม) แล้วอ่านทั้งแถวของแต่ละหวีเป็นภาพบรรทัดเดียว
+(``row_image``) ด้วยตัวอ่านบรรทัด OpenThai บน **CPU** (ไม่ใช้ GPU) ข้อความที่อ่านได้เข้าเอกสารที่ตำแหน่งอ่านจริง (ท่อนเสริม ``comb`` ต่อท้ายส่วนที่หวีอยู่ ในขั้น "รวมข้อความ") ให้ขั้นสกัดเดิมเห็นเลขเอง
+และผลอ่านถูกส่งให้ขั้นสกัดเติมฟิลด์ที่ว่าง/ไม่ผ่าน checksum (``combs.enabled``) · ตัวเลื่อนบนหน้าเรียก ``/api/job/<งาน>/comb`` หาใหม่เฉพาะส่วนแสดงผล (โค้ดวาดอยู่ใน ``comb_draw.py`` ใช้ร่วมกับ ``comb_view_app.py``) ปุ่มอ่านใหม่ = รันการอ่านซ้ำ
 อ่านเฉพาะหน้าแรกของ PDF · รันได้ทีละงาน (กัน GPU สองงานพร้อมกัน) · ผลของแต่ละงานอยู่ที่ ``data/etc/demo/<งาน>/``
 """
 
@@ -44,7 +47,7 @@ from fin_extractor.extraction.patterns import find_dates, find_numbers, find_per
 from fin_extractor.io import load_pages, read_image, save_image  # noqa: E402
 from fin_extractor.io.loader import SUPPORTED_EXTS  # noqa: E402
 from fin_extractor.paths import DataPaths  # noqa: E402
-from fin_extractor.pipeline import FinanceOCRPipeline  # noqa: E402
+from fin_extractor.pipeline import FinanceOCRPipeline, comb_min_cells, comb_mode  # noqa: E402
 from fin_extractor.preprocessing import binarize as bin_ops  # noqa: E402
 from fin_extractor.preprocessing import enhance  # noqa: E402
 from fin_extractor.readers import ENGINES, make_reader  # noqa: E402
@@ -57,6 +60,7 @@ from fin_extractor.sections.read import markdown_of  # noqa: E402
 from fin_extractor.schema import ValidationCheck  # noqa: E402
 from fin_extractor.validation.evidence import flatten  # noqa: E402
 
+import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
 
 WORKER = Path(__file__).with_name("ocr_demo_worker.py")
@@ -79,11 +83,11 @@ LLM_MODES = ("off", "hybrid", "on")  # เหมือน extract --llm (auto = 
 FLOW_DEFAULTS = {"layout": "regions", "orientation": "auto", "fill": False, "dotted": False, "codes": True, "trim": None}
 
 STAGES = [("input", "อินพุต"), ("preprocess", "ปรับภาพ (preprocess)"), ("layout", "แบ่งเป็นส่วน (layout)"),
-          ("crops", "ภาพรายส่วนก่อน OCR"), ("ocr", "OCR ทีละส่วน"), ("text", "รวมข้อความ → บรรทัด"),
+          ("comb", "หวีเลขภาษี (อ่านด้วย CPU ป้อน OCR/สกัด)"), ("crops", "ภาพรายส่วนก่อน OCR"), ("ocr", "OCR ทีละส่วน"), ("text", "รวมข้อความ → บรรทัด"),
           ("extract", "สกัดฟิลด์"), ("validate", "ตรวจความสอดคล้อง + สถานะ"), ("review", "ตรวจ/แก้รายฟิลด์"),
           ("result", "JSON สุดท้าย")]
 
-state_lock = threading.RLock()  # กันอ่านสถานะงาน (หน้าเว็บ poll) ระหว่างที่เธรดงานกำลังแก้ (RLock: ขั้น 7–9 ประกาศพร้อมกันในล็อกเดียว)
+state_lock = threading.RLock()  # กันอ่านสถานะงาน (หน้าเว็บ poll) ระหว่างที่เธรดงานกำลังแก้ (RLock: ขั้น 8–10 ประกาศพร้อมกันในล็อกเดียว)
 run_lock = threading.Lock()  # ทีละงาน: OCR สองงานพร้อมกันบน GPU 6 GB ไม่ไหว
 JOBS: dict[str, dict] = {}
 
@@ -210,6 +214,178 @@ def stage_layout(job: dict, d: Path, cfg: dict) -> dict:
     }
 
 
+def comb_image(job: dict, d: Path, cfg: dict | None = None) -> np.ndarray:
+    """ภาพ final ของงานนี้ที่ normalize เหมือนขั้น regions (200 dpi ตัดขอบ) เก็บไว้ใน ``job["comb_img"]`` ให้ตัวเลื่อนหาใหม่โดยไม่ normalize ซ้ำ
+    พร้อมการแปลงพิกัดกลับเป็นพิกัดภาพ final (``job["comb_map"]`` = (scale, ox, oy)) ใช้ชี้ว่าหวีอยู่ในส่วนไหนของผัง.
+    ใช้แค่ ``final.png`` + ``meta.scale`` ของขั้น preprocess ไม่ต้องรอ OCR/ผัง."""
+    if job.get("comb_img") is None:
+        from fin_extractor.sections.regions import comb_measure as cm
+
+        cfg = cfg or load_config()
+        meta = (job_stage(job, "preprocess").get("data") or {}).get("meta") or {}
+        src_dpi = cfg["loader"]["pdf_dpi"] * float(meta.get("scale", 1.0))
+        job["comb_img"], scale, (ox, oy) = cm.normalize_map(read_image(d / "final.png"), src_dpi, RegionConfig().cfg)
+        job["comb_map"] = (scale, ox, oy)
+    return job["comb_img"]
+
+
+COMB_MODES = ("auto", "off", "tax_id")  # ตัวเลือกในรายการเลือกของขั้นหวี (config ยังตั้ง document_fields.<key> ได้)
+
+
+def comb_cfg(cfg: dict, job: dict) -> dict:
+    """config ที่ใช้กับงานนี้: ``combs.mode`` ที่ผู้ใช้เลือกในขั้นหวี (``job["comb_mode"]``) ทับค่าใน config · ไม่เลือก = ตาม config
+    (``combs.enabled: false`` ของเดิมยังเป็น off เสมอ ดู ``FinanceOCRPipeline.combs_mode``)."""
+    mode = job.get("comb_mode")
+    return cfg if not mode else {**cfg, "combs": {**(cfg.get("combs") or {}), "mode": mode}}
+
+
+_CELL_READER = None  # ตัวอ่านบรรทัด OpenThai (CPU, ONNX) โหลดครั้งแรกที่มีหวีให้อ่าน
+
+
+def cell_reader(cfg: dict):
+    global _CELL_READER
+    if _CELL_READER is None:
+        from fin_extractor.readers.cell import cpu_cell_reader
+
+        _CELL_READER = cpu_cell_reader(cfg)
+    return _CELL_READER
+
+
+def read_job_combs(job: dict, d: Path, cfg: dict) -> list[dict]:
+    """หาหวีทุกหวีแล้วอ่านทีละหวี (ทั้งแถว) ด้วย CPU ทีละภาพ เก็บผลใน ``job["comb_reads"]`` (ผลอ่าน) / ``job["comb_boxes"]`` (กรอบบนภาพ final xywh)
+    และภาพแถวที่อ่านใน ``<งาน>/combs/comb<i>.png`` · mode ``auto`` อ่านป้ายข้างหวี (ซ้าย/เหนือ) ด้วยตัวอ่านเดียวกันแล้วตัดสินฟิลด์ (``comb_field.decide_field``
+    ที่นี่ยังไม่รู้ชนิดเอกสาร จึงเทียบป้ายเลขภาษี + รูปเลขเท่านั้น: ตัดสินจริงตอนสกัดตามโปรไฟล์) · ``off`` หรือไม่พบหวี = ไม่โหลดโมเดล คืน []."""
+    import time
+
+    from fin_extractor.extraction.comb_field import decide_field, read_label_text
+    from fin_extractor.extraction.comb_tax_id import read_comb_row
+    from fin_extractor.sections.regions import comb_contour as cc
+    from fin_extractor.validation.tax_id import is_valid_thai_tax_id
+
+    job["comb_reads"], job["comb_boxes"] = [], []
+    cfg = comb_cfg(cfg, job)
+    mode = comb_mode(cfg)
+    if mode == "off":
+        return []
+    img = comb_image(job, d, cfg)
+    scale, ox, oy = job["comb_map"]
+    combs = cc.find_combs(img, **({"min_cells": comb_min_cells(cfg)} if comb_min_cells(cfg) else {}))
+    out = []
+    reads, boxes = [], []
+    (d / "combs").mkdir(exist_ok=True)
+    for i, comb in enumerate(combs):
+        x0, y0, x1, y1 = comb["bbox"]
+        boxes.append([round((x0 + ox) / scale), round((y0 + oy) / scale), round((x1 - x0) / scale), round((y1 - y0) / scale)])
+        t0 = time.perf_counter()
+        row = cc.row_image(img, comb)
+        save_image(d / "combs" / f"comb{i + 1}.png", row)
+        r = read_comb_row(cc.cell_has_digit(img, comb), row, cell_reader(cfg))
+        if mode == "auto" and not r.empty:
+            r.label_text = read_label_text(img, comb["bbox"], cell_reader(cfg))
+        dec = None if r.empty else decide_field(r, r.label_text, None, mode)
+        reads.append(r)
+        out.append({"i": i + 1, "structure": comb["structure"], "cells": len(comb["cells"]), "read": True, "method": comb["method"], "bbox": comb["bbox"],
+                    "digits": r.digits, "text": r.text, "empty": r.empty, "bad_cells": [c + 1 for c in r.bad_cells],
+                    "checksum": None if not r.digits or len(r.digits) != 13 else is_valid_thai_tax_id(r.digits),
+                    "label_text": r.label_text, "field": dec.field if dec else None, "reason": dec.reason if dec else None, "why": str(dec) if dec else None,
+                    "seconds": round(time.perf_counter() - t0, 2)})
+    job["comb_reads"], job["comb_boxes"] = reads, boxes
+    return out
+
+
+def merge_comb_text(job: dict, secs: list[dict], doc: dict) -> list[dict]:
+    """ใส่ข้อความหวีที่อ่านครบ 13 หลักเข้าส่วน (section) ที่หวีอยู่ ``inline_supplement`` ของส่วนนั้น (ตำแหน่งอ่านจริง) ส่วน = กรอบเล็กสุดในผัง (พิกัดภาพ final)
+    ที่ครอบจุดกลางของหวี · ไม่มีส่วนครอบ = ไม่ใส่ (ขั้นสกัดยังเติมจากผลอ่านโดยตรง) ผังที่ไม่ใช่โหมด regions ไม่มีพิกัดบนภาพ final จึงไม่ใส่."""
+    merged = []
+    by_id = {s["id"]: s for s in doc["sections"]}
+    for i, (r, b) in enumerate(zip(job.get("comb_reads") or [], job.get("comb_boxes") or [])):
+        if r is None or not r.digits:
+            continue
+        cx, cy = b[0] + b[2] / 2, b[1] + b[3] / 2
+        hit = [s for s in secs if "bbox" in s and s["bbox"][0] <= cx <= s["bbox"][0] + s["bbox"][2] and s["bbox"][1] <= cy <= s["bbox"][1] + s["bbox"][3]]
+        if not hit:
+            continue
+        sec = min(hit, key=lambda s: s["bbox"][2] * s["bbox"][3])
+        target = by_id[sec["id"]]
+        prev = (target.get("inline_supplement") or {}).get("text")
+        target["inline_supplement"] = {"engine": "comb", "text": f"{prev}\n{r.digits}" if prev else r.digits}
+        merged.append({"comb": i + 1, "section": sec["id"], "text": r.digits})
+    return merged
+
+
+def stage_comb(job: dict, d: Path, cfg: dict) -> dict:
+    """หาหวีช่องตัวเลขด้วย contour (``comb_contour.find_combs``) แล้วอ่านทั้งแถวของทุกหวีด้วยตัวอ่านบรรทัด CPU (``read_job_combs``) ผลเข้าขั้น "รวมข้อความ" (ข้อความเอกสาร)
+    และขั้นสกัด (เติม tax_id) · ล้มเหลวก็ไม่ทำให้งานล้ม (คืน ``error`` ให้หน้าเว็บแสดงแทน) ไม่ใช้ GPU."""
+    try:
+        a = CD.analyse(comb_image(job, d, cfg), comb_min_cells(cfg))
+    except Exception as e:  # noqa: BLE001 — ขั้นเสริม ต้องไม่ขวางขั้น OCR/สกัด
+        logging.getLogger(__name__).exception("stage_comb")
+        return {"found": False, "cells": [], "rects": [], "error": f"{type(e).__name__}: {e}"}
+    try:
+        a["reads"] = read_job_combs(job, d, cfg)
+    except Exception as e:  # noqa: BLE001 — โมเดล/ภาพเสีย: งานไปต่อโดยไม่มีผลหวี
+        logging.getLogger(__name__).exception("read_job_combs")
+        job["comb_reads"], job["comb_boxes"] = [], []
+        a["reads"], a["read_error"] = [], f"{type(e).__name__}: {e}"
+    return {**a, "mode": comb_mode(comb_cfg(cfg, job)), "modes": list(COMB_MODES)}
+
+
+def comb_request(job: dict, q: dict, kind: str = "json") -> tuple[bytes, str]:
+    """ตอบคำขอภาพ/ตารางของขั้นหวี: ``json`` (ผลหา+ตาราง) · ``overlay`` (ภาพซ้อน PNG) · ``crop`` (ภาพรายช่อง ``i``) ด้วยค่าปรับจาก query."""
+    img = comb_image(job, Path(job["dir"]))
+    a = CD.analyse(img)
+    if kind == "overlay":
+        return CD.png(CD.overlay(img, a, "full" in q)), "image/png"
+    if kind == "crop":
+        i = int(q["i"][0])
+        if not 1 <= i <= len(a["cells"]):
+            raise ValueError("ไม่มีช่องนี้")
+        return CD.png(CD.crop(img, a, i)), "image/png"
+    return json.dumps(a, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8"
+
+
+def comb_read_request(job: dict, q: dict) -> dict:
+    """ปุ่ม \"อ่านหวีใหม่ (CPU)\" = รันการอ่านหวีของงานนี้ซ้ำ (ค่าปรับของตัวเลื่อนจาก query) ผลอ่านใหม่แทนผลเดิมใน ``job["comb_reads"]`` และคำใบ้ไปอยู่ที่ขั้นตรวจ + หน้าตรวจ
+    การเติมฟิลด์/ข้อความเอกสารเกิดตอนรันงานตามปกติ (ขั้นรวมข้อความ/สกัด) ปุ่มนี้ไม่รันสองขั้นนั้นใหม่ (ขั้นรวมข้อความอาจเรียกตัวอ่านหลักบน GPU)."""
+    import time
+
+    cfg = load_config()
+    if q.get("mode"):  # รายการเลือกโหมดในขั้นหวี: รันเฉพาะขั้นหวีใหม่ด้วยโหมดนี้ (ค่าเลือกค้างไว้กับงาน ขั้นสกัดที่รันต่อไปใช้ด้วย)
+        mode = q["mode"][0]
+        if mode not in COMB_MODES and not mode.startswith("document_fields."):
+            raise ValueError(f"โหมดหวี {mode!r} ไม่รู้จัก (ใช้ได้: {', '.join(COMB_MODES)})")
+        job["comb_mode"] = mode
+    t0 = time.perf_counter()
+    reads = read_job_combs(job, Path(job["dir"]), cfg)
+    out = {"found": bool(reads), "mode": comb_mode(comb_cfg(cfg, job)), "seconds": round(time.perf_counter() - t0, 2), "reads": reads}
+    _apply_comb_hints(job)
+    out["hints"] = job.get("comb_hints") or {}
+    return out
+
+
+def _apply_comb_hints(job: dict) -> None:
+    """ใส่คำใบ้จากหวีเป็น hint เพิ่มของ tax_id ในขั้นตรวจและหน้าตรวจ (ค่าฟิลด์/JSON ไม่เปลี่ยน) ทำซ้ำได้: อ่านคำใบ้เดิมจากคำใบ้ที่ขั้นสกัดตั้งไว้."""
+    ctx = job.get("review_ctx")
+    if not ctx or not job.get("comb_reads"):
+        return
+    cfg = comb_cfg(load_config(), job)
+    pipe = FinanceOCRPipeline(cfg, engine=ctx["engine"], use_llm=False)
+    data, _err = R.apply_edits(ctx["base"]["data"], {})
+    hints = pipe.apply_combs(data.model_copy(deep=True), [r for r in job["comb_reads"] if r is not None])  # สำเนา: ที่นี่ได้คำใบ้อย่างเดียว ค่าฟิลด์ไม่เปลี่ยน
+    job["comb_hints"] = hints
+    ctx["comb_hints"] = hints
+    ctx["comb_signals"] = pipe.last_comb_signals  # สัญญาณอ่านอิสระของหวี (agree/disagree/one_sided) ไปหน้าตรวจ
+    with state_lock:
+        ev = job_stage(job, "validate").get("data", {}).get("evidence")
+        orig = ctx.setdefault("orig_hints", {k: (ev or {}).get(k, {}).get("hint") for k in ("vendor.tax_id", "buyer.tax_id")})  # ev ใช้อ็อบเจ็กต์เดียวกับ base: เก็บคำใบ้เดิมไว้ก่อนแก้
+        for k in ("vendor.tax_id", "buyer.tax_id"):
+            if ev is not None and k in ev:
+                ev[k]["hint"] = " · ".join(x for x in (orig[k], hints.get(k)) if x) or None
+        job["rev"] += 1
+    extra = [ValidationCheck(**c) for c in ctx["extra"]]
+    set_stage(job, "review", "done", R.build(pipe, data, ctx["lines"], extra, set(), ctx["sections"], ctx["original"], ctx["sources"], hints))
+
+
 def stage_crops(job: dict, d: Path, cfg: dict) -> dict:
     """ภาพรายส่วนแบบ luma (ค่าตั้งต้นของ flow) ตัดจากภาพ final ความละเอียดเต็มเหมือน ``build_images``."""
     lay = json.loads((d / "layout.json").read_text(encoding="utf-8"))
@@ -255,10 +431,11 @@ def stage_text(job: dict, d: Path, cfg: dict) -> dict:
     doc = {"sections": [{"id": s["id"], "kind": s["kind"], **({"part": s["part"], "parts": s["parts"]} if s.get("part") else {}),
                          "repeat_header": s.get("repeat_header"), "text": (read.get(s["id"]) or {}).get("text")} for s in secs]}
     coverage = check_coverage(job, d, cfg, doc)
+    comb_merged = merge_comb_text(job, secs, doc) if secs and "bbox" in secs[0] else []
     md = markdown_of(doc)
     (d / "page.md").write_text(md, encoding="utf-8")
     return {"markdown": md, "lines": [{"text": t, "section": c, **({"supplement": s} if s else {})} for t, c, s in chunk_lines(md)],
-            "coverage": coverage}
+            "coverage": coverage, "comb_merged": comb_merged}
 
 
 _check_reader = None
@@ -387,7 +564,8 @@ MODE_LABEL = {"off": "rules", "hybrid": "hybrid", "on": "winner"}
 
 
 def stage_extract(job: dict, d: Path, cfg: dict) -> None:
-    """ขั้น 7–9 จาก ``build_result`` ตัวเดียวกับคำสั่ง extract ``options.llm``: off = rules ล้วน · hybrid · on (winner) เหมือน ``extract --llm``
+    cfg = comb_cfg(cfg, job)
+    """ขั้น 8–10 จาก ``build_result`` ตัวเดียวกับคำสั่ง extract ``options.llm``: off = rules ล้วน · hybrid · on (winner) เหมือน ``extract --llm``
     · all = สกัดทั้งสามแบบเทียบกัน แบบที่ใช้กับขั้นตรวจ/JSON เลือกสลับได้ในหน้าเว็บ (``use_result``) ค่าตั้งต้น rules
     เมื่อใช้ LLM สกัดแบบ rules ล้วนด้วยเสมอ (ไม่ถึงวินาที) ไว้แสดงว่า LLM เปลี่ยนค่าไหน."""
     md = job_stage(job, "text")["data"]["markdown"]
@@ -407,7 +585,7 @@ def stage_extract(job: dict, d: Path, cfg: dict) -> None:
         logger.addHandler(collect)
         t = time.perf_counter()
         try:
-            res = pipe.build_result(*args)
+            res = pipe.build_result(*args, comb_reads=job.get("comb_reads"))
         finally:
             logger.removeHandler(collect)
         results[m] = {"res": res, "seconds": round(time.perf_counter() - t, 1), "errors": collect.messages}
@@ -447,9 +625,9 @@ def compare_modes(ctx: dict) -> dict | None:
 
 
 def use_result(job: dict, mode: str) -> None:
-    """ตั้งขั้น 7–9 จากผลของแบบ ``mode`` ที่สกัดไว้แล้ว (ไม่สกัดใหม่ ไม่เรียก LLM) ใช้ทั้งตอนจบขั้นสกัดและตอนผู้ใช้สลับแบบ."""
+    """ตั้งขั้น 8–10 จากผลของแบบ ``mode`` ที่สกัดไว้แล้ว (ไม่สกัดใหม่ ไม่เรียก LLM) ใช้ทั้งตอนจบขั้นสกัดและตอนผู้ใช้สลับแบบ."""
     ctx = job["extract_ctx"]
-    cfg = load_config()
+    cfg = comb_cfg(load_config(), job)
     d, lines = Path(ctx["dir"]), ctx["lines"]
     pipe = FinanceOCRPipeline(cfg, engine=job["options"]["engine"])
     entry = ctx["results"][mode]
@@ -477,7 +655,7 @@ def use_result(job: dict, mode: str) -> None:
     out = json.loads(res.model_dump_json())
     (d / "result.json").write_text(res.model_dump_json(indent=2), encoding="utf-8")
 
-    with state_lock:  # ขั้น 7–9 ปรากฏพร้อมกัน หน้าเว็บจะไม่เห็นผลสกัดที่ยังไม่มีระดับหลักฐาน
+    with state_lock:  # ขั้น 8–10 ปรากฏพร้อมกัน หน้าเว็บจะไม่เห็นผลสกัดที่ยังไม่มีระดับหลักฐาน
         set_stage(job, "extract", "done", {
             "profile": {"name": profile.name, "title": profile.title,
                         "matched": [a for a in profile.aliases if squash(a) and squash(a) in sq],
@@ -588,7 +766,7 @@ def set_stage(job: dict, key: str, status: str, data: dict | None = None, **extr
         job["rev"] += 1
 
 
-RUNNERS = {"input": stage_input, "preprocess": stage_preprocess, "layout": stage_layout, "crops": stage_crops,
+RUNNERS = {"input": stage_input, "preprocess": stage_preprocess, "layout": stage_layout, "comb": stage_comb, "crops": stage_crops,
            "ocr": stage_ocr, "text": stage_text}
 
 
@@ -682,7 +860,7 @@ def new_job(name: str, body: bytes, options: dict) -> dict:
 
 
 def public(job: dict) -> dict:
-    return {k: v for k, v in job.items() if k not in ("proc", "dir", "review_ctx", "extract_ctx")}
+    return {k: v for k, v in job.items() if k not in ("proc", "dir", "review_ctx", "extract_ctx", "comb_img", "comb_map", "comb_boxes", "comb_reads", "comb_hints")}
 
 
 def review_request(job: dict, edits: dict, save: bool = False) -> dict:
@@ -697,10 +875,10 @@ def review_request(job: dict, edits: dict, save: bool = False) -> dict:
     if data is None:
         return {"errors": errors}
     extra = [ValidationCheck(**c) for c in ctx["extra"]]
-    out = R.build(pipe, data, ctx["lines"], extra, set(edits), ctx["sections"], ctx["original"], ctx.get("sources"))
+    out = R.build(pipe, data, ctx["lines"], extra, set(edits), ctx["sections"], ctx["original"], ctx.get("sources"), ctx.get("comb_hints"), ctx.get("comb_signals"))
     if save:
         d = Path(job["dir"])
-        res = R.corrected_result(ctx["base"], pipe, data, ctx["lines"], extra, set(edits), ctx.get("sources"))
+        res = R.corrected_result(ctx["base"], pipe, data, ctx["lines"], extra, set(edits), ctx.get("sources"), ctx.get("comb_hints"), ctx.get("comb_signals"))
         (d / "corrected.json").write_text(res.model_dump_json(indent=2), encoding="utf-8")
         log = [{"key": k, "before": (base_items if k == "items" else ctx["original"].get(k) or None), "after": v} for k, v in edits.items()]
         # ระดับ/check ของทุกช่องก่อนแก้ ไว้นับว่าช่องแต่ละระดับถูกแก้บ่อยแค่ไหน (scripts/eval/edit_rates.py) ช่องที่ไม่อยู่ใน edits = คนตรวจแล้วไม่แก้
@@ -752,6 +930,15 @@ class Handler(BaseHTTPRequestHandler):
             with state_lock:
                 body = json.dumps(public(job), ensure_ascii=False, default=str)
             return self.send(200, body.encode("utf-8"), "application/json; charset=utf-8")
+        if m := re.fullmatch(r"/api/job/([\w-]+)/comb/(json|overlay|crop)", path):  # ตัวเลื่อนของขั้นหวี: หาใหม่จากภาพ final ของงานนี้ (CPU)
+            job = JOBS.get(m.group(1))
+            if not job or not (Path(job["dir"]) / "final.png").is_file():
+                return self.json({"error": "งานนี้ยังไม่มีภาพ final"}, 404)
+            try:
+                body, ctype = comb_request(job, parse_qs(urlparse(self.path).query), m.group(2))
+            except (KeyError, ValueError) as e:
+                return self.json({"error": f"คำขอไม่ถูกต้อง: {e!r}"}, 400)
+            return self.send(200, body, ctype)
         if m := re.fullmatch(r"/job/([\w-]+)/(.+)", path):
             job = JOBS.get(m.group(1))
             if job:
@@ -796,6 +983,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "ไม่มีผลของแบบนี้"}, 404)
             use_result(job, mode)
             return self.json({"ok": True})
+        if m := re.fullmatch(r"/api/job/([\w-]+)/comb/read", url.path):  # ปุ่ม "อ่านเลขจากช่องหวี (CPU)": กดเอง ทีละงาน
+            job = JOBS.get(m.group(1))
+            if not job or not (Path(job["dir"]) / "final.png").is_file():
+                return self.json({"error": "งานนี้ยังไม่มีภาพ final"}, 404)
+            if not run_lock.acquire(blocking=False):
+                return self.json({"error": "มีงานกำลังรันอยู่ รอให้เสร็จก่อน"}, 409)
+            try:
+                return self.json(comb_read_request(job, parse_qs(url.query)))
+            except Exception as e:  # noqa: BLE001 — โมเดลหาย/ภาพเสีย: บอกหน้าเว็บ ไม่ให้เซิร์ฟเวอร์ล้ม
+                logging.getLogger(__name__).exception("comb_read")
+                return self.json({"error": f"{type(e).__name__}: {e}"}, 500)
+            finally:
+                run_lock.release()
         if m := re.fullmatch(r"/api/job/([\w-]+)/cancel", url.path):
             job = JOBS.get(m.group(1))
             if job and (proc := job.get("proc")):

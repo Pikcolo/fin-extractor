@@ -19,14 +19,15 @@
 | — | หลักการระบบ, data contract (schema), best solution และ roadmap | `schema.py` | [06-design-and-roadmap.md](06-design-and-roadmap.md) |
 | — | สถานะเทียบขอบเขตงาน 5 เฟส, ความเห็นต่อไอเดีย pipeline และแผนต่อ (เน้น preprocess → OCR → post-process) | | [10-project-status-and-plan.md](10-project-status-and-plan.md) |
 
-**draft** (แผน/concept ยังไม่มีโค้ด)
+**เอกสารเสริม** (ยังมีงานค้าง ดูหัวข้อ "ยังไม่ทำ" ในแต่ละไฟล์ และรวมไว้ที่ [10](10-project-status-and-plan.md) หัวข้อ G)
 
 | เรื่อง | เอกสาร |
 |---|---|
-| แผนรองรับลายมือและ confidence รายฟิลด์ | [draft-07-handwriting-and-field-confidence.md](draft-07-handwriting-and-field-confidence.md) |
-| Decision model (concept: Jev / Laya) | [draft-08-decision-model.md](draft-08-decision-model.md) |
-| แผน decision engine กับ confidence รายฟิลด์ (ความเห็น ข้อแย้ง ตัวชี้วัด) | [draft-09-decision-engine-confidence-plan.md](draft-09-decision-engine-confidence-plan.md) |
-| แผน implement OpenThai-SystemOne (decision model ภาษาไทย รันในเครื่อง) | [draft-11-openthai-systemone-plan.md](draft-11-openthai-systemone-plan.md) |
+| ลายมือและ confidence รายฟิลด์ (ทำแล้ว: กฎ corroboration · ยังไม่ทำ: ตัวตรวจลายมือ, `model_conf`) | [07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md) |
+| Decision engine (Jev / Laya / OpenThai-SystemOne): พักไว้ ไม่มีโค้ดบน main (อยู่บน branch `exp/decision-engine`) | [08-decision-engine.md](08-decision-engine.md) |
+| เอกสารการเงินไทยมีข้อมูลอะไรบ้าง: ค้นคว้าและเทียบกับระบบ | [12-document-fields-research.md](12-document-fields-research.md) |
+| **draft** แผนวัดความถูกต้องรายฟิลด์โดยไม่มีเฉลยทำมือ (หลักฐาน 4 ชั้น · ขั้น 2 มีสคริปต์รายงานแล้ว · ไฟล์ยังไม่ถูก track ใน git) | [draft-14-field-accuracy-no-labels-plan.md](draft-14-field-accuracy-no-labels-plan.md) |
+| ประวัติ: แผน TDD หวีช่องตัวเลขเดิม (ถูกแทนที่ด้วย [03-regions](03-regions.md) หัวข้อหวี ควรลบเมื่อผู้ใช้อนุมัติ) | [draft-13-comb-detector-tdd-plan.md](draft-13-comb-detector-tdd-plan.md) |
 
 OXR ลองแล้วอ่านภาษาไทยไม่ได้ จึงลบออก (โค้ดและบันทึกผลอยู่ในประวัติ git ถึง commit f6cc6eb)
 

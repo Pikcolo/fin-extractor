@@ -112,7 +112,7 @@ def test_money_is_decimal_quantized_and_serialized_as_string():
     assert d.total_amount == Decimal("0.30") and d.subtotal == Decimal("47.50") and d.vat_rate == Decimal("0.07")
     r = ExtractionResult(source_file="x", engine="e", data=d, status="check")
     j = r.model_dump_json()
-    assert '"total_amount":"0.30"' in j and '"schema_version":"4.0"' in j
+    assert '"total_amount":"0.30"' in j and '"schema_version":"4.1"' in j
     assert all(k not in j for k in ('"raw_text"', '"ocr_confidence"', '"rejected"', '"missing_fields"', '"field_evidence"'))  # ช่องว่าง/ช่องซ้ำไม่ถูกเขียน
 
 

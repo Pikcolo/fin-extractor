@@ -4,7 +4,7 @@
 (และเหตุผลที่ไม่เลือกทางอื่น) และแผน implement สำหรับอัปเดตโปรเจกต์
 
 รายละเอียดแต่ละขั้นของ pipeline อยู่ในไฟล์ `00`–`05` (ภาพ flow ปัจจุบันอยู่ใน [README.md](README.md)) ส่วนเรื่องลายมืออยู่ใน
-[draft-07-handwriting-and-field-confidence.md](draft-07-handwriting-and-field-confidence.md)
+[07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md)
 
 > สถานะ: หัวข้อ 1, 3 และ 4.3 อธิบายระบบที่มีอยู่จริง (schema 4.0, โปรไฟล์ชนิดเอกสาร, `review` รายฟิลด์)
 > หัวข้อ 4.1, 4.2, 4.4–4.6 และ 6 เป็นแนวทางและแผนที่ **ยังไม่ได้ implement**
@@ -374,7 +374,7 @@ flowchart TD
 
 ### 4.6 ลายมือ
 
-แผนและผลทดลองอยู่ใน [draft-07](draft-07-handwriting-and-field-confidence.md) สรุปแนวทาง: ภาพสี ไม่ binarize, ครอปช่องให้ VLM อ่านพร้อม prompt เฉพาะชนิดฟิลด์ (ให้ตอบ "อ่านไม่ออก" ได้),
+แผนและผลทดลองอยู่ใน [07](07-handwriting-and-field-confidence.md) สรุปแนวทาง: ภาพสี ไม่ binarize, ครอปช่องให้ VLM อ่านพร้อม prompt เฉพาะชนิดฟิลด์ (ให้ตอบ "อ่านไม่ออก" ได้),
 ฟิลด์ลายมือใช้กฎระดับเดียวกัน (ยอดเงินลายมือที่ cross-check ผ่านเป็นเขียวได้) การเลือกวิธีตรวจบริเวณลายมือต้องรอดูตัวอย่างจริง
 
 ---
@@ -484,7 +484,7 @@ flowchart LR
 ### U9: Decision model (concept)
 
 เพิ่ม decision model (Jev หรือ Laya) ในท่อนหลัง ระหว่าง field evidence กับ Review UI
-ต้องมี U2 และ U5 ก่อน และเริ่มจาก shadow mode รายละเอียดอยู่ใน [draft-08-decision-model.md](draft-08-decision-model.md) และ [11](draft-09-decision-engine-confidence-plan.md)
+ต้องมี U2 และ U5 ก่อน และเริ่มจาก shadow mode รายละเอียดอยู่ใน [08-decision-engine.md](08-decision-engine.md) (พักไว้ ไม่มีโค้ดบน main)
 
 ### ทำได้ทันทีโดยไม่ต้องรอข้อมูลหรือการตัดสินใจภายนอก
 

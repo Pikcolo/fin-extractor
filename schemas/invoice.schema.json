@@ -79,12 +79,58 @@
           "default": null,
           "description": "ผู้ให้ค่าเมื่อไม่ใช่ rules: llm | human | ชื่อตัวอ่านเสริม เช่น openthai-text (ค่าที่พบเฉพาะในข้อความเสริมของชั้นตรวจความครบ) (ไม่มีคีย์ = rules)",
           "title": "Source"
+        },
+        "independent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IndependentEvidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "การอ่านอิสระที่มาเทียบ (agree/disagree/one_sided/none + แหล่ง + เหตุผล) ไว้ไฮไลต์ ไม่ใช่เฉลย · ไม่มีคีย์ = ไฟล์เก่าก่อน 4.1 หรือฟิลด์ไม่มีค่า"
         }
       },
       "required": [
         "level"
       ],
       "title": "FieldReview",
+      "type": "object"
+    },
+    "IndependentEvidence": {
+      "description": "การอ่านอิสระที่มาเทียบกับค่าของฟิลด์นี้ **เป็นสัญญาณไฮไลต์ ไม่ใช่เฉลย**: ``agree`` ไม่ทำให้ฟิลด์เป็น verified\n(engine อ่านภาพเดียวกันพลาดพร้อมกันได้) ``disagree`` ทำให้ฟิลด์เข้มขึ้นเป็น conflict ได้อย่างเดียว (docs/draft-14 §4).",
+      "properties": {
+        "status": {
+          "description": "agree=สองแหล่งอ่านได้ค่าเดียวกัน · disagree=ต่างกัน ควรดูภาพ · one_sided=ค่ามาจากแหล่งเดียวที่ไม่มีข้อความหลักมาเทียบ (หวี/ตัวอ่านเสริม/LLM) · none=ไม่มีการอ่านอิสระมาเทียบ",
+          "enum": [
+            "agree",
+            "disagree",
+            "one_sided",
+            "none"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "sources": {
+          "description": "แหล่งที่เกี่ยวข้อง: text | comb | secondary_reader | rules | llm",
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "IndependentEvidence",
       "type": "object"
     },
     "InvoiceData": {
@@ -480,7 +526,7 @@
   },
   "properties": {
     "schema_version": {
-      "default": "4.0",
+      "default": "4.1",
       "title": "Schema Version",
       "type": "string"
     },

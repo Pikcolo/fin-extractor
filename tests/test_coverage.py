@@ -91,3 +91,14 @@ def test_word_coverage_marks_words_the_primary_reader_missed_1306():
     assert [x["found"] for x in w] == [True, False, False, None]
     assert w[1]["box"] == [500, 0, 200, 40]
     assert [x["found"] for x in word_coverage(lines, "จำนวน | รวมเป็นเงิน Subtotal | 2,000.00")][:3] == [True, True, True]
+
+
+def test_repeated_amount_row_the_primary_reader_dropped_is_flagged():
+    # ตัวอ่านหลักทำทั้งแถว "รวมเงิน" หาย แต่ยอดเดียวกันยังอยู่ในแถวรายการ: เทียบแบบชุดค่าจะไม่เห็น ต้องนับจำนวนครั้ง
+    primary = "5. ค่าบริการ 8 ต.ค. 69 233,644.86 7,009.35\n6. อื่นๆ (ระบุ) ค่าเช่า"
+    check = primary + "\nรวมเงินที่จ่ายและภาษีที่หักนำส่ง 233,644.86 7,009.35"
+    assert missing_values(primary, check)["money"] == ["233644.86", "7009.35"]
+
+
+def test_same_amount_count_in_both_readers_is_not_flagged():
+    assert missing_values("ยอด 100.00 รวม 100.00", "ยอด 100.00\nรวม 100.00")["money"] == []

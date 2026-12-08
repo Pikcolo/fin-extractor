@@ -109,7 +109,7 @@ fin_extractor/
 ├── configs/regions/            ค่าของผัง regions: pipeline.yaml (ทุกเอกสารใช้ค่าชุดเดียวกัน ไม่มีตั้งค่ารายไฟล์)
 ├── assets/fonts/               ฟอนต์ Sarabun (SIL OFL) ใช้วาดชุดสังเคราะห์และหน้าเว็บเดโม
 ├── data/                       01_input … 05_extract + etc/ (ไม่ commit ยกเว้น .gitkeep)
-├── docs/                       เอกสารเรียงตาม flow: 00 ติดตั้ง · 01–05 ทีละขั้น · 06 หลักการ/roadmap · draft-* แผนที่ยังไม่ทำ
+├── docs/                       เอกสารเรียงตาม flow: 00 ติดตั้ง · 01–05 ทีละขั้น · 06 หลักการ/roadmap · 07 ลายมือ/confidence · 08 decision engine (พักไว้) · 10 สถานะและงานค้าง · 12 ค้นคว้าฟิลด์เอกสาร · draft-* แผนที่ยังไม่ได้ commit
 ├── models/                     โมเดลที่ library โหลดเอง (paddlex/, OpenThai2.0-OCR-Markdown/) ไม่ commit
 ├── schemas/                    JSON Schema (Data Contract) — generate จาก schema.py
 ├── scripts/                    สคริปต์เสริมนอก pipeline แยกตาม part (เลขเดียวกับขั้นใน docs/)

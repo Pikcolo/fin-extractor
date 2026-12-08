@@ -16,7 +16,7 @@ from typing import Any
 from ..doctypes import FieldSpec, Profile, alias_regex, squash
 from ..schema import MONEY_KEYS, ExtraField, InvoiceData
 from ..validation.tax_id import is_valid_thai_tax_id
-from .patterns import AMOUNT_RE, PERCENT_RE, find_amounts, find_dates, find_tax_ids, normalize_tax_id, parse_amount, parse_date
+from .patterns import AMOUNT_RE, TAX_ID_LABEL_RE, PERCENT_RE, find_amounts, find_dates, find_tax_ids, normalize_tax_id, parse_amount, parse_date
 from .rule_extractor import AMOUNT_FIELDS, AMOUNT_ONLY_RE, BUYER_RE, COMPANY_RE, DATE_LABEL_RE, INVOICE_NO_RE
 
 _LEAD = re.compile(r"^[\s:：.\-/|]+")
@@ -26,7 +26,7 @@ _LEAD = re.compile(r"^[\s:：.\-/|]+")
 _KV = re.compile(r"^\s*([^:：|]{1,40}?)\s*[:：]\s*(.+?)\s*$")
 # ป้ายของฟิลด์แกนกลางที่ rules อ่านอยู่แล้ว — บรรทัดที่ขึ้นต้นด้วยป้ายเหล่านี้ไม่ใช่หมายเหตุ
 _FIELD_LABELS = [DATE_LABEL_RE, INVOICE_NO_RE, *(rx for _, rx in AMOUNT_FIELDS),
-                 re.compile(r"เลขประจำตัว|tax\s*id|สำนักงานใหญ่|head\s*office|สาขา|ผู้ขาย|vendor|seller", re.I)]
+                 re.compile(TAX_ID_LABEL_RE.pattern + r"|สำนักงานใหญ่|head\s*office|สาขา|ผู้ขาย|vendor|seller", re.I)]
 # ป้ายบทบาท/ชื่อ: เป็นป้ายของช่อง vendor/buyer แต่ปรากฏเป็นค่าได้ (ชื่อบริษัท) จึงใช้ตรวจเฉพาะตัวป้าย ไม่ใช้ตรวจค่า
 _NAME_LABELS = [BUYER_RE, COMPANY_RE, re.compile(r"^\s*(?:ชื่อ|name)\s*$", re.I)]
 

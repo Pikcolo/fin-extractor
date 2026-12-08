@@ -430,6 +430,7 @@ const INTRO = {
   input: "เปิดไฟล์เป็นภาพ",
   preprocess: "ขยายภาพ หมุนให้ตั้งตรง แก้เอียง",
   layout: "แบ่งหน้าเป็นส่วนเล็ก ๆ จากภาพ (ยังไม่อ่านข้อความ)",
+  comb: "หาช่องหวีตัวเลข (เลขผู้เสียภาษี 13 หลัก) จากภาพแล้วอ่านทั้งแถว ผลป้อนเข้าข้อความเอกสารและขั้นสกัด",
   crops: "ตัดภาพของแต่ละส่วนออกมาเตรียมอ่าน",
   ocr: "อ่านข้อความจากภาพทีละส่วน (ขั้นนี้ช้าที่สุด)",
   text: "นำข้อความทุกส่วนมาต่อกันเป็นเอกสารเดียว",
@@ -593,6 +594,72 @@ RENDER.layoutRegions = d => {
     <div class="grid2"><div>${fig(img(d.images.final), W, H, secRects(d.sections))}</div>
     <div class="tablewrap" style="max-height:620px;overflow:auto"><table><tr><th>ส่วน</th><th>region</th><th>กรอบ x,y,w,h (ภาพเต็ม)</th><th>ท่อน</th></tr>
       ${d.sections.map(s => `<tr data-sec="${s.id}" onclick="selectSec('${s.id}')" style="cursor:pointer"><td>${secChip(s.id, "text")}</td><td>${esc(s.kind)}</td><td class="mono">${s.bbox.join(",")}</td><td>${s.part ? `${s.part}/${s.parts}` : ""}${s.repeat_header ? ` <span class="badge" title="ภาพนี้มีแถวหัวคอลัมน์ต่อไว้ด้านบน">หัวซ้ำ</span>` : ""}</td></tr>`).join("")}</table></div></div>`;
+};
+
+// ขั้นหวีเลขภาษี: ผลอ่านป้อน OCR/สกัด ตัวเลื่อนเรียก /api/job/<งาน>/comb/{json,overlay,crop} หาใหม่เฉพาะส่วนแสดงผล
+const COMB_GROUPS = ["#0050c8", "#00a000", "#dc0000", "#c800c8", "#dc9600"];  // ตรงกับ GROUP_BGR ใน comb_draw.py (สลับ BGR→RGB)
+let combTok = 0;
+function combQ() {
+  return document.getElementById("cb_full").checked ? "full=1" : "";
+}
+function combCells(a, q) {
+  const base = `/api/job/${jobId}/comb/`;
+  if (!a.found) return `<p class="small"><span class="badge b-warn">ไม่พบหวี</span> <span class="muted">contour เจอสี่เหลี่ยมที่เข้าเกณฑ์ ${a.rects.length} อัน (วาดสีเทาในภาพ) แต่ไม่มีแถวใดเป็นช่องขนาดเท่ากัน ระยะห่างสม่ำเสมอ เรียงในแนวเดียวกันตามเกณฑ์หวี</span></p>`
+    + `<div class="fig"><img src="${base}overlay?${q}&t=${Date.now()}" class="zoomable" alt=""></div>`;
+  const c = a.comb;
+  return `<div class="kv small"><div>วิธีที่เจอ</div><div class="mono">${esc(c.method)} (close_k ${c.close_k})</div><div>กรอบหวี</div><div class="mono">${c.bbox.join(",")}</div>
+      <div>ช่องที่เติมเอง (contour หาไม่เจอ)</div><div>${a.cells.filter(x => x.filled).map(x => x.i).join(", ") || "—"}</div></div>
+    <div class="grid2"><div><div class="fig"><img src="${base}overlay?${q}&t=${Date.now()}" class="zoomable" alt=""></div>
+      <p class="small muted">กรอบสีตามกลุ่ม · เลข = ลำดับช่อง · เส้นทึบ = มีตัวเลข · เส้นประ = ช่องว่าง · สีเทา = ช่องที่เติมเอง</p></div>
+    <div class="tablewrap" style="max-height:420px;overflow:auto"><table><tr><th>#</th><th>กลุ่ม</th><th>กล่อง x0,y0,x1,y1</th><th>ตัวเลข</th><th>เติม</th></tr>
+      ${a.cells.map(x => `<tr><td style="color:${COMB_GROUPS[(x.group - 1) % 5]}"><b>${x.i}</b></td><td>${x.group}</td><td class="mono">${x.box.join(",")}</td><td>${x.digit ? "มี (" + x.components + ")" : "ว่าง"}</td><td>${x.filled ? "ใช่" : ""}</td></tr>`).join("")}</table></div></div>
+    <h3>ภาพรายช่อง</h3><div>${a.cells.map(x => `<div class="small" style="display:inline-block;text-align:center;margin:2px"><img src="${base}crop?${q}&i=${x.i}" style="height:90px;border:1px solid var(--border,#bbb)" alt=""><br>#${x.i} g${x.group}${x.digit ? "" : " ว่าง"}</div>`).join("")}</div>`;
+}
+async function combLoad() {
+  const q = combQ(), tok = ++combTok, box = document.getElementById("combOut");
+  if (!box) return;
+  try {
+    const r = await fetch(`/api/job/${jobId}/comb/json?${q}`);
+    const a = await r.json();
+    if (tok !== combTok) return;  // มีคำขอใหม่กว่าแล้ว
+    box.innerHTML = r.ok ? combCells(a, q) : `<div class="error">${esc(a.error || r.status)}</div>`;
+  } catch (e) { if (tok === combTok) box.innerHTML = `<div class="error">${esc(e)}</div>`; }
+}
+// ปุ่มอ่านหวีใหม่: รันการอ่านหวีของงานนี้ซ้ำบน CPU (การอ่านปกติเกิดอัตโนมัติในขั้นนี้) แสดงผลทุกหวี และคำใบ้ที่ส่งไปขั้นตรวจ
+function combReadsHtml(reads) {
+  if (!reads || !reads.length) return `<p class="small muted">ไม่พบหวีให้อ่าน (หรือโหมดปิดอยู่)</p>`;
+  const fld = r => r.field ? `<code>${esc(r.field)}</code>` : `<span class="badge b-warn">ไม่รู้</span>`;
+  return `<table class="small"><tr><th>หวี</th><th>โครงสร้าง</th><th>ข้อความที่อ่านได้</th><th>เลขที่ได้</th><th>checksum 13 หลัก</th><th>ป้ายข้างหวี</th><th>ฟิลด์ (เบื้องต้น)</th><th>เหตุผล</th><th>วินาที</th></tr>${reads.map(r =>
+    `<tr><td>${r.i}</td><td>${esc(r.structure)}</td><td class="mono">${r.empty ? "ว่าง (ทุกช่องไม่มีเลข)" : esc(r.text || "")}</td><td class="mono"><b>${esc(r.digits || "")}</b>${r.bad_cells.length ? " ช่องว่าง: " + r.bad_cells.join(",") : ""}</td><td>${r.checksum === null ? "—" : r.checksum ? "ผ่าน" : "ไม่ผ่าน"}</td><td class="mono">${esc(r.label_text || "")}</td><td>${r.empty ? "—" : fld(r)}</td><td class="small">${esc(r.why || "")}</td><td>${r.seconds}</td></tr>`).join("")}</table>
+    <p class="small muted">ฟิลด์ตรงนี้ตัดสินเบื้องต้นก่อนรู้ชนิดเอกสาร (ป้ายเลขภาษี + รูปเลข) · ตัดสินจริงตอนสกัดตามป้ายของชนิดเอกสาร เหตุผลขึ้นในคำใบ้หน้าตรวจ</p>`;
+}
+function combModeSel(d) {
+  return `<label class="small">โหมดหวี <select id="combMode" onchange="combRead()">${(d.modes || ["auto", "off", "tax_id"]).map(m => `<option value="${m}"${m === d.mode ? " selected" : ""}>${{ auto: "auto (ดูป้ายข้างหวี + รูปเลข)", off: "off (ไม่อ่าน)", tax_id: "tax_id (ทุกหวีคือเลขภาษี)" }[m] || m}</option>`).join("")}</select></label>`;
+}
+async function combRead() {
+  const box = document.getElementById("combReadOut"), btn = document.getElementById("combReadBtn");
+  if (!box) return;
+  btn.disabled = true; box.innerHTML = `<p class="small muted">กำลังอ่านทีละช่องบน CPU …</p>`;
+  try {
+    const r = await fetch(`/api/job/${jobId}/comb/read?${combQ()}&mode=${encodeURIComponent((document.getElementById("combMode") || {}).value || "")}`, { method: "POST" });
+    const a = await r.json();
+    if (!r.ok || a.error) box.innerHTML = `<div class="error">${esc(a.error || r.status)}</div>`;
+    else if (!a.found) box.innerHTML = `<p class="small"><span class="badge b-warn">ไม่พบหวี</span> ไม่มีช่องให้อ่าน</p>`;
+    else {
+      const hs = Object.entries(a.hints || {});
+      box.innerHTML = `<div class="small">อ่านซ้ำบน CPU ใช้ ${a.seconds} วินาที</div>${combReadsHtml(a.reads)}
+        <p class="small muted">${hs.length ? "คำใบ้ที่ส่งไปขั้นตรวจ: " + hs.map(([k, v]) => `<code>${esc(k)}</code> ${esc(v)}`).join(" · ") : "ไม่มีคำใบ้ (ไม่มีหวีให้เทียบ หรือตรงกับค่าที่สกัดได้)"}</p>`;
+    }
+  } catch (e) { box.innerHTML = `<div class="error">${esc(e)}</div>`; }
+  btn.disabled = false;
+}
+RENDER.comb = d => {
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> หาช่องหวีตัวเลข (เช่น เลขผู้เสียภาษี 13 หลัก) จากเส้นกรอบในภาพ แล้วอ่านทั้งแถวของแต่ละหวีบน CPU <b>ผลที่อ่านได้ป้อนเข้าข้อความของเอกสารและขั้นสกัด</b> (ฟิลด์ที่ว่าง/ไม่ผ่าน checksum ถูกเติม ค่าที่ผ่าน checksum แล้วไม่ถูกแทนที่) ด้านล่างคือผลอ่านของงานนี้ ปุ่มอ่านใหม่แค่รันการอ่านซ้ำ</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>ใช้ <code>sections/regions/comb_contour.py → find_combs</code> บนภาพ final ที่ normalize แล้ว (200 dpi เหมือนขั้นผังแบ่งส่วน) บน CPU ไม่ใช้ GPU · หาโครงสร้างกลุ่มจากภาพ (ไม่ผูกกับ 1-4-5-2-1) · ตัวเลื่อนปรับเกณฑ์แล้วหาใหม่เฉพาะส่วนแสดงผล ไม่ทำให้ขั้นอื่นรันซ้ำ · ถ้าเอกสารไม่มีหวีจะขึ้น "ไม่พบหวี" และเอกสารผ่านไปโดยไม่เปลี่ยนอะไร</details></div>
+    ${d.error ? `<div class="error">${esc(d.error)}</div>` : ""}
+    <div class="toolbar"><label class="small"><input type="checkbox" id="cb_full" onchange="combLoad()"> ภาพเต็มหน้า</label></div>
+    <div id="combOut">${combCells(d, "")}</div>
+    <h3>อ่านเลขจากช่องหวี</h3><p class="small muted">อ่านบน CPU ทีละภาพ (กดเองเท่านั้น ทีละงาน) เปลี่ยนโหมดแล้วรันเฉพาะขั้นหวีใหม่ · ผลที่นี่เป็น<b>คำใบ้อย่างเดียว</b> ไม่เปลี่ยน JSON (การเติมฟิลด์เกิดตอนรันงานตามปกติด้วยโหมดที่เลือกไว้)</p>
+    <div class="toolbar">${combModeSel(d)} <button id="combReadBtn" onclick="combRead()">อ่านหวีใหม่ (CPU)</button></div><div id="combReadOut">${combReadsHtml(d.reads)}</div>`;
 };
 
 RENDER.crops = d => `
@@ -822,7 +889,7 @@ RENDER.validate = d => {
   <div class="tablewrap"><table><tr><th>ฟิลด์</th><th>ค่า (จาก <code>data</code>)</th><th>ระดับ</th><th>เหตุผล</th></tr>
     ${lv.filter(([k]) => !k.startsWith("remark[")).map(([k, e]) => `<tr><td>${esc(FIELD_LABEL[k] || k)}<div class="mono muted" style="font-size:11px">${esc(k)}</div></td>
       <td>${esc((((data("extract") || {}).fields || []).find(f => f.key === k) || {}).value ?? "")}</td><td><span class="badge ${LEVEL[e.level][1]}">${LEVEL[e.level][0]}</span></td>
-      <td class="small">${e.reasons.map(esc).join("<br>")}</td></tr>`).join("")}</table></div>
+      <td class="small">${[...e.reasons, ...indReason(e.independent)].map(esc).join("<br>")}${indBadge(e.independent)}</td></tr>`).join("")}</table></div>
   <h3>ตัดสินสถานะ</h3>
   <p class="small">ไล่กฎตามลำดับ (<code>validation/scoring.py → decide_status</code>) กฎแรกที่ไม่ผ่านเป็นตัวตัดสิน ผ่านครบทุกข้อ = <code>ready</code> (ดูเทียบภาพผ่าน ๆ ยังต้องให้คนตรวจ)</p>
   <div class="flow">${d.rules.map((r, i) => `<div class="${i === fired ? "fired" : ""}">${r.ok ? '<span class="badge b-ok">✓</span>' : '<span class="badge b-bad">✗</span>'} ${esc(r.rule)} ${!r.ok ? `<span class="small muted">→ ${STATUS[r.fail_to][0]}</span>` : ""}</div>`).join("")}</div>
@@ -836,6 +903,11 @@ let reviewEdits = {}, reviewData = null, reviewErr = {}, reviewSaved = null, rev
 const LONG_KEYS = new Set(["vendor.name", "vendor.address", "buyer.name", "buyer.address"]);
 const isLong = r => LONG_KEYS.has(r.key) || (r.key.startsWith("document_fields.") && (r.type === "text" || /_text$|words/.test(r.key)));
 const rowsFor = v => Math.min(8, Math.max(2, Math.ceil(String(v || "").length / 60) + (String(v || "").match(/\n/g) || []).length));
+const IND_SRC = { text: "ข้อความ OCR", comb: "หวี", secondary_reader: "ตัวอ่านเสริม", rules: "rules", llm: "LLM" };
+// การอ่านอิสระที่มาเทียบ (review[*].independent): สัญญาณไฮไลต์ ไม่ใช่เฉลย · agree ไม่ได้แปลว่าถูก · none ไม่แสดง
+const indBadge = i => !i || i.status === "none" ? "" : ` <span class="badge ${i.status === "disagree" ? "b-bad" : i.status === "one_sided" ? "b-warn" : ""}" title="${esc(i.reason)}">${
+  { agree: "อ่านอิสระตรงกัน (ไม่ใช่ว่าถูก)", disagree: "อ่านอิสระขัดกัน", one_sided: "อ่านแหล่งเดียว" }[i.status]}: ${(i.sources || []).map(x => IND_SRC[x] || x).join(" / ")}</span>`;
+const indReason = i => i && i.status !== "none" && i.reason ? [i.reason] : [];
 const RV_LEVEL = { conflict: ["ขัดแย้ง ต้องแก้/ยืนยัน", "b-bad"], missing: ["หาไม่เจอ ต้องกรอก", "b-warn"], unverified: ["ไม่มีตัวยืนยัน ดูเทียบภาพ", ""],
                    edited: ["แก้แล้ว", "b-acc"], verified: ["ยืนยันแล้ว", "b-ok"], empty: ["ไม่มีค่า", ""], not_applicable: ["ไม่มีในชนิดนี้", ""] };
 RENDER.review = d => { if (!reviewData) reviewData = d; return `<div id="reviewBox">${reviewHtml()}</div>`; };
@@ -844,14 +916,14 @@ function rvRow(r) {
   const changed = r.key in reviewEdits || r.edited;
   return `<div class="rv-row lv-${r.level}" data-sec="${r.sections[0] || ""}">
     <div><b>${esc(r.label || FIELD_LABEL[r.key] || r.key)}</b><div class="mono muted" style="font-size:11px">${esc(r.key)}</div>
-      <div style="margin-top:4px"><span class="badge ${lv[1]}">${lv[0]}</span>${changed && r.level !== "edited" ? ' <span class="badge b-acc">แก้แล้ว</span>' : ""}${srcBadge(r.source)}</div></div>
+      <div style="margin-top:4px"><span class="badge ${lv[1]}">${lv[0]}</span>${changed && r.level !== "edited" ? ' <span class="badge b-acc">แก้แล้ว</span>' : ""}${srcBadge(r.source)}${indBadge(r.independent)}</div></div>
     <div>${isLong(r)
       ? `<textarea rows="${rowsFor(v)}" class="${changed ? "changed" : ""}" placeholder="${r.level === "missing" ? "กรอกจากภาพ" : "ว่าง"}" onchange="reviewEdit('${r.key}', this.value)">${esc(v)}</textarea>`
       : `<input value="${esc(v)}" class="${changed ? "changed" : ""}" placeholder="${r.level === "missing" ? "กรอกจากภาพ" : "ว่าง"}" onchange="reviewEdit('${r.key}', this.value)">`}
       ${reviewErr[r.key] ? `<div class="rv-err">${esc(reviewErr[r.key])}</div>` : ""}
       <div class="small muted" style="margin-top:3px">${r.edited ? `ระบบอ่านได้: ${esc(r.original || "—")} <a href="#" onclick="reviewReset('${r.key}');return false">คืนค่าเดิม</a>` : ""}
         ${r.sections.length ? ` มาจากส่วน ${r.sections.map(s => secChip(s)).join(" ")}` : ""}</div></div>
-    <ul>${r.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+    <ul>${[...r.reasons, ...indReason(r.independent)].map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
 }
 function rvItems(d) {
   const items = reviewEdits.items || d.items;

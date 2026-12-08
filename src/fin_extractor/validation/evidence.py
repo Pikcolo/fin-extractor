@@ -14,7 +14,10 @@
 - ``handwritten`` เป็น None เว้นแต่ field อยู่ใน ``handwritten_fields`` (ยังไม่มีตัวตรวจลายมือใน pipeline)
 - ``model_conf`` เป็น None เสมอ (confidence ระดับคำของ OCR ยังไม่ถูกส่งต่อมาถึงขั้นสกัด)
 
-ผลที่บันทึก (schema 4.0) คือ ``review_from_evidence``: ระดับ + เหตุผลเป็นคำพูด เรียงตามที่ควรตรวจก่อน หลักฐานละเอียดใช้ภายในเท่านั้น
+สัญญาณการอ่านอิสระ (``independent`` agree/disagree/one_sided/none, draft-14 ขั้น 3) เป็นสัญญาณไฮไลต์: ทำให้เข้มขึ้นได้อย่างเดียว
+(disagree → conflict) ``agree`` ไม่ทำให้ฟิลด์เป็น verified เพราะ engine อ่านภาพเดียวกันพลาดพร้อมกันได้ ค่าที่คนแก้ไม่นับสัญญาณของเครื่อง
+
+ผลที่บันทึก (schema 4.1) คือ ``review_from_evidence``: ระดับ + เหตุผลเป็นคำพูด เรียงตามที่ควรตรวจก่อน หลักฐานละเอียดใช้ภายในเท่านั้น
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from typing import Any
 
 from ..doctypes import DOC_PREFIX, KEY_FIELDS, Profile
 from ..extraction.patterns import find_dates, find_numbers, find_percents, find_tax_ids
-from ..schema import CORE_AMOUNT_KEYS, ITEM_KEYS, MONEY_KEYS, PARTY_KEYS, FieldEvidence, FieldReview, InvoiceData, ValidationCheck
+from ..schema import CORE_AMOUNT_KEYS, ITEM_KEYS, MONEY_KEYS, PARTY_KEYS, FieldEvidence, FieldReview, IndependentEvidence, InvoiceData, ValidationCheck
 from .tax_id import is_valid_thai_tax_id
 
 # check ที่ผ่านแล้วไม่ได้ยืนยันว่าอ่านค่าถูก (ตรวจแค่ความสมเหตุสมผล/รูปแบบ) แต่ถ้าไม่ผ่านยังนับว่าขัดแย้ง
@@ -124,6 +127,39 @@ def field_grounding(data: InvoiceData, text: str, profile: Profile | None = None
             for key, value in flatten(data).items()}
 
 
+SECONDARY_READER = "secondary_reader"
+_MACHINE_SOURCES = (None, "rules", "llm", "human", "comb")
+
+
+def _independent(key: str, source: str | None, agree: bool | None, extra: IndependentEvidence | None, has_check: bool) -> IndependentEvidence:
+    """สถานะการอ่านอิสระของฟิลด์ที่มีค่า: ``disagree`` ชนะ ``agree`` ชนะ ``one_sided`` ชนะ ``none`` (สัญญาณหลายตัวรวมกัน แหล่งและเหตุผลต่อกัน)."""
+    parts: list[IndependentEvidence] = []
+    if agree is not None:
+        parts.append(IndependentEvidence(
+            status="agree" if agree else "disagree", sources=["rules", "llm"],
+            reason="rules กับ LLM ได้ค่าตรงกัน (อ่านจากข้อความชุดเดียวกัน ตรงกันไม่ได้แปลว่าถูก)" if agree else "rules กับ LLM ได้ค่าไม่ตรงกัน"))
+    elif source == "llm":
+        parts.append(IndependentEvidence(status="one_sided", sources=["llm"], reason="ค่านี้มาจาก LLM อย่างเดียว rules หาไม่เจอ"))
+    if source not in _MACHINE_SOURCES:
+        parts.append(IndependentEvidence(status="one_sided", sources=[SECONDARY_READER],
+                                         reason=f"ค่านี้พบเฉพาะในข้อความของตัวอ่านเสริม {source} (ตัวอ่านหลักอ่านส่วนนี้ไม่ครบ)"))
+    if extra is not None and source != "human":
+        parts.append(extra)
+    for status in ("disagree", "agree", "one_sided"):
+        hit = [p for p in parts if p.status == status]
+        if hit:
+            return IndependentEvidence(status=status, sources=list(dict.fromkeys(s for p in hit for s in p.sources)),
+                                       reason="; ".join(dict.fromkeys(p.reason for p in hit if p.reason)))
+    why = "แก้โดยคน ไม่มีการอ่านอิสระของเครื่องมาเทียบ" if source == "human" else "อ่านครั้งเดียว ไม่มีการอ่านอิสระมาเทียบ"
+    return IndependentEvidence(status="none", reason=why + ("" if has_check else " และไม่มี check ที่ใช้กับฟิลด์นี้"))
+
+
+def needs_attention(review: FieldReview) -> bool:
+    """ฟิลด์นี้ถูกไฮไลต์ให้คนดูหรือไม่: conflict / missing / อ่านอิสระแล้วขัดกัน / ค่ามาจากแหล่งเดียวที่ไม่มีข้อความหลักเทียบ
+    (``unverified`` ธรรมดาไม่นับ: ฟิลด์ส่วนใหญ่ไม่มี check จึงเป็น unverified เกือบทั้งหมด) งบจำนวนไฮไลต์ต่อใบยังไม่กำหนด (ต้องถามฝ่ายบัญชี)."""
+    return review.level in ("conflict", "missing") or (review.independent is not None and review.independent.status in ("disagree", "one_sided"))
+
+
 def build_field_evidence(
     data: InvoiceData,
     checks: list[ValidationCheck],
@@ -135,10 +171,12 @@ def build_field_evidence(
     required: Collection[str] = KEY_FIELDS,
     profile: Profile | None = None,
     hints: dict[str, str] | None = None,
+    independent: dict[str, IndependentEvidence] | None = None,
 ) -> dict[str, FieldEvidence]:
     """``required`` และ ``profile`` มาจากโปรไฟล์ชนิดเอกสาร (ไม่ส่ง = กฎเดิมของใบกำกับภาษี) ``hints`` = {คีย์: คำใบ้ให้คนตรวจ} ฟิลด์ที่ไม่มีค่า
-    และไม่บังคับได้ระดับ unverified พร้อมคำใบ้ (ไม่ใช่ missing: ไม่ได้บังคับ ไม่เปลี่ยนสถานะ)."""
-    sources, agree, handwritten = sources or {}, agree or {}, handwritten or []
+    และไม่บังคับได้ระดับ unverified พร้อมคำใบ้ (ไม่ใช่ missing: ไม่ได้บังคับ ไม่เปลี่ยนสถานะ)
+    ``independent`` = {คีย์: สัญญาณจากการอ่านอิสระที่ผู้เรียกรู้ เช่น หวี} รวมกับ ``agree`` (rules/LLM) และ ``sources`` (ตัวอ่านเสริม)."""
+    sources, agree, handwritten, independent = sources or {}, agree or {}, handwritten or [], independent or {}
     kinds = {DOC_PREFIX + f.key: f.type for f in profile.fields} if profile else {}
     passed: dict[str, list[str]] = {}
     failed: dict[str, list[str]] = {}
@@ -164,7 +202,8 @@ def build_field_evidence(
             grounded=grounded, sources_agree=agree.get(key),
             handwritten=True if key in handwritten else None, source=sources.get(key),
         )
-        if fmt is False or ev.checks_failed or grounded is False or ev.sources_agree is False:
+        ev.independent = _independent(key, ev.source, ev.sources_agree, independent.get(key), bool(ev.checks_passed or ev.checks_failed))
+        if fmt is False or ev.checks_failed or grounded is False or ev.sources_agree is False or ev.independent.status == "disagree":
             ev.level = "conflict"
         elif ev.checks_passed:
             ev.level = "verified"
@@ -233,6 +272,6 @@ def review_from_evidence(evidence: dict[str, FieldEvidence], checks: list[Valida
     for i, (key, ev) in enumerate(evidence.items()):
         src = sources.get(key, ev.source)
         level, reasons = _reasons(key, ev, checks, primary_amount, src == "human", src)
-        out[key] = FieldReview(level=level, reasons=reasons, source=None if src in (None, "rules") else src)
+        out[key] = FieldReview(level=level, reasons=reasons, source=None if src in (None, "rules") else src, independent=ev.independent)
     order = list(out)
     return dict(sorted(out.items(), key=lambda kv: (REVIEW_ORDER[kv[1].level], order.index(kv[0]))))

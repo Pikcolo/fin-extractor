@@ -108,14 +108,14 @@ engine ได้โดยไม่ทำให้ฝั่งนั้นพั�
 
 ```
 ExtractionResult                     ผลของ 1 หน้า
-├── schema_version                   "4.0"
+├── schema_version                   "4.1"
 ├── source_file, page, engine
 ├── data: InvoiceData                ข้อมูลที่ระบบบัญชีใช้ (ค่าอยู่ที่นี่ที่เดียว)
 │   ├── vendor / buyer: Party
 │   ├── items: [LineItem]
 │   └── ยอดเงิน, วันที่, เลขที่เอกสาร, เล่มที่
 ├── checks: [ValidationCheck]        ผลการตรวจแต่ละข้อ + ฟิลด์ที่ใช้ตรวจ (fields)
-├── review: {คีย์: FieldReview}      ต่อฟิลด์: level + reasons (+ source ถ้าไม่ใช่ rules) เรียงตามที่ควรตรวจก่อน
+├── review: {คีย์: FieldReview}      ต่อฟิลด์: level + reasons (+ source ถ้าไม่ใช่ rules, + independent ถ้ามีค่า) เรียงตามที่ควรตรวจก่อน
 ├── status
 ├── ocr_confidence                   (มีเฉพาะเมื่อตัวอ่านรายงาน: Paddle / OpenThai Text)
 ├── raw_text                         (เฉพาะเมื่อใส่ --keep-raw) ข้อความดิบไว้ debug
@@ -144,6 +144,13 @@ ExtractionResult                     ผลของ 1 หน้า
 }
 ```
 
+**schema 4.1 (2026-12-08)** เพิ่ม `review[key].independent` แบบ optional (ไม่ใช่ breaking: ไฟล์ 4.0 โหลดและรายงานได้ ไม่มีบล็อก = ไม่เขียนคีย์) = การอ่านอิสระที่มาเทียบค่าของฟิลด์นั้น `{status, sources, reason}`:
+`status` = `agree` (สองแหล่งตรงกัน) · `disagree` (ต่างกัน) · `one_sided` (ค่ามาจากแหล่งเดียวที่ไม่มีข้อความหลักเทียบ) · `none` (ไม่มีการอ่านอิสระมาเทียบ) · `sources` = `text` `comb` `secondary_reader` `rules` `llm`
+ที่มา: rules เทียบ LLM (`agree` ใน `_extract`) · หวีเทียบข้อความ (`apply_combs` → `pipeline.last_comb_signals` → `assess(extra_independent=...)`) · ค่าที่พบเฉพาะในตัวอ่านเสริม (`source` ไม่ใช่ rules/llm/human/comb) · ฟิลด์ที่มี `source: llm` โดยไม่มีค่า rules มาเทียบ (`one_sided`) · ที่เหลือ `none` (เหตุผลบอกว่ามี check ใช้กับฟิลด์นี้หรือไม่)
+กฎ: **สัญญาณทำให้เข้มขึ้นได้อย่างเดียว** `disagree` → ระดับ `conflict` (เหตุผลอยู่ใน `independent.reason`) · `agree` และ `one_sided` ไม่เปลี่ยนระดับ ฟิลด์ที่ไม่มี check ที่ยืนยันจึง **ไม่มีวันเป็น `verified` เพราะแหล่งตรงกัน** (engine อ่านภาพเดียวกันพลาดพร้อมกันได้) ค่าที่คนแก้ไม่นับสัญญาณของเครื่อง (`none`)
+ไฮไลต์ = `validation/evidence.needs_attention`: `conflict` / `missing` / `disagree` / `one_sided` (`unverified` ธรรมดาไม่นับ) งบจำนวนไฮไลต์ต่อใบยังไม่กำหนด หน้า demo ขั้นตรวจแสดงเป็นป้ายบนฟิลด์ + เหตุผล รายงาน `scripts/eval/field_evidence_report.py` ใช้ค่านี้ตรง ๆ (ไฟล์ก่อน 4.1 ยังเป็น `not_recorded`)
+ทดสอบสัญญาณ: `tests/test_evidence_signals.py` ฉีดข้อผิดพลาดที่รู้ล่วงหน้า (เลขภาษีผิดหนึ่งหลัก, ยอดแถว, ยอดรวม, ชื่อ rules≠LLM, หวี≠ข้อความ, ค่าที่เห็นเฉพาะตัวอ่านเสริม) **นี่ทดสอบว่าสัญญาณจับข้อผิดพลาดที่สร้างขึ้นได้ ไม่ใช่ความถูกต้องจริงของระบบบนเอกสารจริง** (precision ต่ำโดยออกแบบ: check ผลรวมชี้กลุ่มฟิลด์ ไม่ชี้ตัวที่ผิด)
+
 **schema 4.0 (2026-11-24)** เทียบ 3.0: `field_evidence` (10 ช่องต่อฟิลด์ ส่วนใหญ่ว่างเสมอ และเก็บค่าซ้ำกับ `data`) → `review` · ตัด `missing_fields` (= `review` ระดับ `missing` ใน Python ยังเรียก `result.missing_fields` ได้) และ `handwritten_fields` (ว่างเสมอ) · `ocr_confidence` `raw_text` `rejected` ไม่ถูกเขียนเมื่อว่าง
 บน 18 ใบ (OpenThai luma rules): ค่า สถานะ check และฟิลด์ที่ขาดเหมือน 3.0 ทุกใบ ระดับรายฟิลด์เหมือนทุกใบ JSON รวมเล็กลง 35% (6,010 → 3,879 บรรทัด)
 **ไฟล์ 2.x/3.x ไม่ถูกแปลงแล้ว** (ตัวโหลดผลเก่าถูกลบ 2026-11-26) ผลเก่าให้สกัดใหม่ด้วย `extract` (CPU อ่านข้อความดิบเดิม)
@@ -154,7 +161,7 @@ ExtractionResult                     ผลของ 1 หน้า
 | `engine` | `<engine>[:<โมเดล>]+<ผู้สกัด>` เช่น `paddle+rules`, `openthai:OpenThai2.0-OCR-Markdown+rules`, `typhoon:scb10x/typhoon-ocr1.5-3b+llm:qwen2.5:3b` (ผลก่อน 2026-11-20 ใช้ `vlm:<โมเดล>`) |
 | `data` | field ที่สกัดได้ (`InvoiceData`) |
 | `checks` | ผลการตรวจทุกข้อพร้อมรายละเอียด |
-| `schema_version` | เวอร์ชันของ schema (ตอนนี้ `"4.0"`) |
+| `schema_version` | เวอร์ชันของ schema (ตอนนี้ `"4.1"`) |
 | `review` | ระดับ + เหตุผลรายฟิลด์ ไว้ไฮไลต์ในหน้าตรวจ (ฟิลด์ที่ขาด = ระดับ `missing`) |
 | `ocr_confidence` | ความมั่นใจเฉลี่ยที่ตัวอ่านรายงาน (มีเฉพาะ Paddle / OpenThai Text ไม่มี = ไม่มีคีย์) |
 | `status` | สถานะจาก 5F |

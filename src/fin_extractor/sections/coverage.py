@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import gc
 import json
 import re
@@ -70,7 +71,9 @@ def missing_values(primary: str, check: str) -> dict[str, list[str]]:
     """ยอดเงิน/วันที่/รหัสยาวที่อยู่ใน ``check`` (ตัวอ่านเสริม) แต่ไม่อยู่ใน ``primary`` (ตัวอ่านหลัก)."""
     a, b = normalize_digits(check), normalize_digits(primary)
     # เทียบเป็นตัวเลข ไม่ใช่สตริง: "106,250" กับ "106,250.00" คือค่าเดียวกัน (ตัวอ่านเสริมตัดทศนิยมได้) ไม่ใช่ค่าที่ตัวอ่านหลักขาด
-    money = sorted(str(x) for x in {m.quantize(_CENT) for m in find_amounts(a)} - {m.quantize(_CENT) for m in find_amounts(b)})
+    # นับจำนวนครั้งด้วย: ยอดที่ตัวอ่านหลักอ่านได้ครั้งเดียวแต่ตัวอ่านเสริมเห็นซ้ำ (เช่น แถวรวมเงินที่ซ้ำยอดแถวรายการ) = ตัวอ่านหลักทำแถวนั้นหาย
+    have, seen = Counter(m.quantize(_CENT) for m in find_amounts(b)), Counter(m.quantize(_CENT) for m in find_amounts(a))
+    money = sorted(str(x) for x, n in seen.items() if n > have[x])
     dates = sorted({d.isoformat() for d in find_dates(a)} - {d.isoformat() for d in find_dates(b)})
     return {"money": money, "dates": dates, "codes": sorted(_codes(check) - _codes(primary))}
 
