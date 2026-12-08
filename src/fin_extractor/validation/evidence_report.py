@@ -98,6 +98,8 @@ def summarize(rows: list[dict[str, Any]]) -> dict[str, Any]:
                 c[r["level"]] += 1
                 c["no_check"] += r["result"] == "n/a"
                 c["check_failed"] += r["result"] == "fail"
+                c["chk_pass"] += r["result"] == "pass"  # ตัวหารของอัตราผ่าน = pass + fail (ไม่นับ n/a)
+                c["chk_fail"] += r["result"] == "fail"
             c["agree"] += r["agreement"] == "agree"
             c["disagree"] += r["agreement"] == "disagree"
             c["one_sided"] += r["agreement"] == "one_sided"
@@ -125,7 +127,24 @@ def _table(cells: dict[str, dict]) -> list[str]:
     return out
 
 
-def render_markdown(summary: dict[str, Any], rows: list[dict[str, Any]]) -> str:
+def _stats_section(by_field: dict[str, dict], edits: dict[str, list[int]] | None, n_edit_docs: int) -> list[str]:
+    from .stats import METHOD_LABEL, NOTE_TH, checksum_false_pass, field_stats, fmt_prop, fmt_rg  # นำเข้าตอนใช้ (stats อ้าง generic_key จากไฟล์นี้)
+    f = checksum_false_pass()
+    L = ["", "## สถิติรายฟิลด์ (ช่วง Wilson 95% แสดง n ทุกช่อง)", "",
+         "| field | ยืนยันแล้ว/มีค่า | อัตราผ่าน check (วิธี) | ประมาณอ่านถูก (Rogan–Gladen) | อัตราที่ถูกนักบัญชีแก้ |", "|---|---|---|---|---|"]
+    for k in sorted(by_field):
+        s = field_stats(k, by_field[k], (edits or {}).get(k), f)
+        chk = s["check"]
+        rg = " · ".join(f"{name}: {fmt_rg(r)}" for name, r in (s.get("rg") or {}).items()) or "—"
+        L.append(f"| {k} | {fmt_prop(s['verified'])} | {METHOD_LABEL[chk['method']] + ' ' + fmt_prop(chk) if chk['n'] else '—'} | {rg} | {fmt_prop(s['edit']) if s['edit'] else 'ยังไม่มีข้อมูลการแก้'} |")
+    pos = ", ".join(f"{i + 1}:{v:.1%}" for i, v in enumerate(f["by_position"]))
+    L += ["", f"f ของ checksum เลขภาษี (วัดด้วยการนับ seed={f['seed']}, {f['n_ids']} เลขสุ่ม): ผิดหลักเดียว {f['single_digit']:.2%} · สายสุ่ม {f['random']:.2%} · "
+          f"ต่อหลัก {pos} (หลัก 3 ตรวจไม่เจอเลย)", "", f"ข้อมูลการแก้: {n_edit_docs} ใบ", "", NOTE_TH]
+    return L
+
+
+def render_markdown(summary: dict[str, Any], rows: list[dict[str, Any]], edits: dict[str, list[int]] | None = None,
+                    n_edit_docs: int = 0) -> str:
     """รายงาน Markdown: สรุปรวม → ต่อชนิดเอกสาร → ต่อหน้า/ฟิลด์ (นับล้วน ๆ n แสดงทุกช่อง ไม่ใช่ตัวชี้วัดความถูกต้อง)."""
     L = [f"# หลักฐานรายฟิลด์ (นับจากไฟล์ผลสกัด n = {summary['n_pages']} หน้า)", "",
          "ตัวเลข `k/n` = จำนวนฟิลด์ที่มีค่าและอยู่ในระดับนั้น / จำนวนฟิลด์ที่มีค่า `verified` = มี check ผ่านที่ยืนยันค่าได้ ไม่ได้บอกว่าค่าถูก "
@@ -133,6 +152,7 @@ def render_markdown(summary: dict[str, Any], rows: list[dict[str, Any]]) -> str:
     L += _table(summary["by_field"])
     for d, cells in sorted(summary["by_doctype"].items()):
         L += ["", f"## ชนิดเอกสาร {d}", ""] + _table(cells)
+    L += _stats_section(summary["by_field"], edits, n_edit_docs)
     L += ["", "## ขัดแย้งระหว่างการอ่านอิสระ (disagree)", ""]
     L += [f"- {x['page']} · {x['field']}" for x in summary["disagreements"]] or ["- ไม่มี"]
     L += ["", "## verified แต่ไม่มี check อิสระ (ควรว่าง)", ""]

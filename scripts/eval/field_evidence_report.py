@@ -13,6 +13,7 @@ import json
 from fin_extractor.config import load_config
 from fin_extractor.paths import DataPaths, slug
 from fin_extractor.validation.evidence_report import load_pages, page_rows, render_markdown, summarize
+from fin_extractor.validation.stats import edit_counts
 
 
 def main() -> None:
@@ -31,9 +32,10 @@ def main() -> None:
     summary = summarize(rows)
     out = paths.root / "etc" / "field_evidence" / slug(args.dataset)
     out.mkdir(parents=True, exist_ok=True)
-    md = render_markdown(summary, rows)
+    n_edit_docs, edits = edit_counts(paths.root / "etc" / "demo")
+    md = render_markdown(summary, rows, edits, n_edit_docs)
     (out / "report.md").write_text(md, encoding="utf-8")
-    (out / "report.json").write_text(json.dumps({"source": str(folder), "summary": summary, "rows": rows}, ensure_ascii=False, indent=1),
+    (out / "report.json").write_text(json.dumps({"source": str(folder), "summary": summary, "rows": rows, "edit_docs": n_edit_docs}, ensure_ascii=False, indent=1),
                                      encoding="utf-8")
     print(md.split("## รายหน้า")[0])
     print(f"เขียน {out / 'report.md'} · {out / 'report.json'}")

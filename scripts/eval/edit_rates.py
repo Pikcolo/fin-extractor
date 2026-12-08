@@ -16,14 +16,13 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 from collections import defaultdict
 from pathlib import Path
 
 from fin_extractor.validation.evidence import NOT_CORROBORATING
+from fin_extractor.validation.stats import wilson  # Wilson 95% z=1.96 ที่เดียว
 
 ROOT = Path(__file__).resolve().parents[2]
-Z95 = 1.959964  # ควอนไทล์ 0.975 ของการแจกแจงปกติ (ช่วงสองข้าง 95%)
 
 
 def group_of(key: str) -> str:
@@ -34,16 +33,6 @@ def group_of(key: str) -> str:
     if key.startswith(("vendor.", "buyer.")):
         return key.split(".", 1)[1] if key.endswith(("tax_id", "name")) else "party_other"
     return {"date": "date", "invoice_no": "invoice_no", "book_no": "invoice_no"}.get(key, "amount")
-
-
-def wilson(k: int, n: int) -> tuple[float, float]:
-    if n == 0:
-        return 0.0, 1.0
-    p = k / n
-    den = 1 + Z95 ** 2 / n
-    mid = (p + Z95 ** 2 / (2 * n)) / den
-    half = Z95 * math.sqrt(p * (1 - p) / n + Z95 ** 2 / (4 * n * n)) / den
-    return max(0.0, mid - half), min(1.0, mid + half)
 
 
 def rate(k: int, n: int) -> str:

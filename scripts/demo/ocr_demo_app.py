@@ -60,6 +60,7 @@ from fin_extractor.sections.read import markdown_of  # noqa: E402
 from fin_extractor.schema import ValidationCheck  # noqa: E402
 from fin_extractor.validation.evidence import flatten  # noqa: E402
 from fin_extractor.validation.field_explain import explain_fields, load_report  # noqa: E402
+from fin_extractor.validation.stats import NOTE_TH, checksum_false_pass, edit_counts  # noqa: E402
 
 import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
@@ -943,7 +944,11 @@ class Handler(BaseHTTPRequestHandler):
             ds = parse_qs(urlparse(self.path).query).get("dataset", ["finance_doc_scan"])[0]
             rp = DataPaths(load_config()).root / "etc" / "field_evidence" / slug(ds) / "report.json"
             rep = load_report(rp)
-            return self.json({"rows": explain_fields(v["evidence"], v["checks"], rep), "report": bool(rep), "dataset": ds,
+            n_edit_docs, edit_by = edit_counts(DataPaths(load_config()).root / "etc" / "demo")  # edits.json ที่ผู้ตรวจบันทึก (ถ้ามี)
+            f = checksum_false_pass()
+            return self.json({"rows": explain_fields(v["evidence"], v["checks"], rep, edit_by, f), "report": bool(rep), "dataset": ds,
+                              "edit_docs": n_edit_docs, "note": NOTE_TH, "f": {k: f[k] for k in ("single_digit", "random", "n_ids", "n_random", "seed")},
+                              "f_by_position": f["by_position"],
                               "n_pages": ((rep or {}).get("summary") or {}).get("n_pages"),
                               "command": f"python -X utf8 scripts/eval/field_evidence_report.py {ds}"})
         if m := re.fullmatch(r"/api/job/([\w-]+)/comb/(json|overlay|crop)", path):  # ตัวเลื่อนของขั้นหวี: หาใหม่จากภาพ final ของงานนี้ (CPU)

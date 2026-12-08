@@ -467,15 +467,34 @@ AFTER.validate = async (el, d) => {
     const r = await (await fetch(`/api/job/${jobId}/field-evidence`)).json();
     if (r.error) { box.innerHTML = `<p class="small muted">${esc(r.error)}</p>`; return; }
     const num = a => a ? `${a.verified}/${a.n_present}` : "—";
+    const pc = x => Math.round(x * 100) + "%";
+    const prop = p => (!p || !p.n) ? "—" : `${pc(p.rate)} <span class="muted">[${pc(p.lo)}–${pc(p.hi)}]</span> n=${p.n}`;
+    const rgOne = (name, g) => `${name}: ` + (g.est === null ? "ประมาณไม่ได้" : `ประมาณ ${pc(g.est)} <span class="muted">[${pc(g.lo)}–${pc(g.hi)}]</span> (f=${(g.f * 100).toFixed(1)}%)`);
+    const METH = { checksum: "checksum ผ่าน", consistency: "อัตราที่ตัวเลขสอดคล้องกัน", range: "วันที่อยู่ในช่วงสมเหตุสมผล" };
+    const statCells = x => {
+      const s = x.stats;
+      if (!s) return '<td colspan="4" class="muted">—</td>';
+      const c = s.check;
+      return `<td class="mono small">${prop(s.verified)}</td><td class="mono small">${c.n ? `<span class="muted">${METH[c.method]}</span><br>${prop(c)}` : "—"}</td>`
+        + `<td class="mono small">${s.rg ? rgOne("ผิดหลักเดียว", s.rg.single_digit) + "<br>" + rgOne("ผิดสุ่ม", s.rg.random) : "—"}</td>`
+        + `<td class="mono small">${s.edit ? prop(s.edit) : "ยังไม่มีข้อมูลการแก้"}</td>`;
+    };
     box.innerHTML = (r.report ? "" : `<p class="small muted">ยังไม่มีรายงานรวม 18 ใบ สร้างด้วย <code>${esc(r.command)}</code> (อ่าน JSON อย่างเดียว ใช้ CPU) ตารางด้านล่างยังแสดงเฉพาะเอกสารนี้</p>`)
-      + `<div class="tablewrap"><table><tr><th>ฟิลด์</th><th>check ที่ใช้กับฟิลด์นี้ได้</th><th>ผลในเอกสารนี้</th><th>ทำไมถึงยืนยันได้/ไม่ได้</th>${r.report ? "<th>ยืนยันแล้ว/มีค่า</th><th>ไม่มี check</th><th>อ่านอิสระขัดกัน</th><th>n</th>" : ""}</tr>`
+      + `<div class="tablewrap"><table><tr><th>ฟิลด์</th><th>check ที่ใช้กับฟิลด์นี้ได้</th><th>ผลในเอกสารนี้</th><th>ทำไมถึงยืนยันได้/ไม่ได้</th>${r.report ? "<th>ยืนยันแล้ว/มีค่า</th><th>ไม่มี check</th><th>อ่านอิสระขัดกัน</th><th>n</th><th>ยืนยันแล้ว/มีค่า [Wilson 95%]</th><th>อัตราผ่าน check [Wilson 95%]</th><th>ประมาณอ่านถูก (Rogan–Gladen) [ช่วง]</th><th>อัตราที่ถูกนักบัญชีแก้ [Wilson 95%]</th>" : ""}</tr>`
       + r.rows.filter(x => !x.key.startsWith("remark[")).map(x => {
         const ks = [...x.kinds, ...x.independent].map(k => EV_KIND[k] || k);
         const a = x.aggregate;
         return `<tr><td>${esc(FIELD_LABEL[x.key] || x.key)}<div class="mono muted" style="font-size:11px">${esc(x.key)}</div></td><td class="small">${ks.length ? ks.map(esc).join(", ") : "ไม่มี"}</td><td>${EV_RESULT[x.result]}</td><td class="small">${esc(x.why)}</td>${
-          r.report ? `<td class="mono">${num(a)}</td><td class="mono">${a ? `${a.no_check}/${a.n_present}` : "—"}</td><td class="mono">${a ? a.disagree : "—"}</td><td class="mono">${a ? a.n : "—"}</td>` : ""}</tr>`;
+          r.report ? `<td class="mono">${num(a)}</td><td class="mono">${a ? `${a.no_check}/${a.n_present}` : "—"}</td><td class="mono">${a ? a.disagree : "—"}</td><td class="mono">${a ? a.n : "—"}</td>${statCells(x)}` : ""}</tr>`;
       }).join("") + "</table></div>"
-      + (r.report ? `<p class="small muted">นับล้วน n เล็ก ไม่ใช่อัตราความแม่นยำ ผลสกัด 18 ใบเกิดก่อนฟีเจอร์หวี (รายงานจาก ${r.n_pages} หน้า ชุด ${esc(r.dataset)})</p>` : "");
+      + (r.report ? `<p class="small"><b>ไม่ใช่ความแม่นยำจริง ยกเว้นคอลัมน์ที่ระบุว่าประมาณจาก Rogan–Gladen</b></p>
+        <details open class="small muted"><summary>ที่มา/ข้อสมมติ</summary>${esc(r.note)}<ul>
+        <li>Wilson, E.B. (1927) Probable inference, the law of succession, and statistical inference. JASA 22(158):209-212</li>
+        <li>Brown, L.D., Cai, T.T., DasGupta, A. (2001) Interval Estimation for a Binomial Proportion. Statistical Science 16(2):101-133, doi:10.1214/ss/1009213286</li>
+        <li>Rogan, W.J. &amp; Gladen, B. (1978) Estimating prevalence from the results of a screening test. Am J Epidemiol 107(1):71-76</li></ul>
+        f ของ checksum (วัดด้วยการนับ seed ${r.f.seed}, ${r.f.n_ids} เลขสุ่ม): ผิดหลักเดียว ${(r.f.single_digit * 100).toFixed(2)}% · สายสุ่ม ${(r.f.random * 100).toFixed(2)}% · หลัก 3 ตรวจไม่เจอเลย ·
+        ข้อมูลการแก้: ${r.edit_docs} ใบ</details>
+        <p class="small muted">นับล้วน n เล็ก ผลสกัด 18 ใบเกิดก่อนฟีเจอร์หวี (รายงานจาก ${r.n_pages} หน้า ชุด ${esc(r.dataset)})</p>` : "");
   } catch (e) { box.innerHTML = '<p class="small muted">โหลดหลักฐานรายฟิลด์ไม่ได้</p>'; }
 };
 

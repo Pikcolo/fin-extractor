@@ -11,9 +11,10 @@ from typing import Any
 
 from .evidence import NOT_CORROBORATING
 from .evidence_report import CHECK_KIND, generic_key
+from .stats import field_stats
 
 COMB_FIELDS = {"vendor.tax_id", "buyer.tax_id"}  # ฟิลด์ที่ตัวตรวจหวีเติม/เทียบได้ (pipeline.apply_combs)
-AGG_KEYS = ("n", "n_present", "verified", "no_check", "disagree")
+AGG_KEYS = ("n", "n_present", "verified", "no_check", "disagree", "chk_pass", "chk_fail")
 
 
 def load_report(path: Path) -> dict | None:
@@ -36,7 +37,8 @@ def _why(kinds: list[str], verifying: list[str], key: str) -> str:
     return "ไม่มีตัวตรวจข้ามในระบบ (เช่น ชื่อ ที่อยู่ วันที่ เลขที่) จึงไม่มีวันเป็น 'ยืนยันแล้ว' ต้องดูเทียบภาพ"
 
 
-def explain_fields(evidence: dict[str, dict], checks: list[dict], report: dict | None) -> list[dict[str, Any]]:
+def explain_fields(evidence: dict[str, dict], checks: list[dict], report: dict | None, edits: dict[str, list[int]] | None = None,
+                   f: dict | None = None) -> list[dict[str, Any]]:
     """หนึ่งแถวต่อฟิลด์ใน ``review``: check ที่อ้างฟิลด์นี้ (``fields`` ของ check) · ผลในเอกสารนี้ · เหตุผล · ยอดรวมจากรายงาน."""
     by_field: dict[str, list[dict]] = {}
     for c in checks:
@@ -57,5 +59,6 @@ def explain_fields(evidence: dict[str, dict], checks: list[dict], report: dict |
             "key": key, "level": rv["level"], "kinds": kinds, "can_verify": bool(verifying), "independent": possible,
             "result": "fail" if failed else "pass" if ran else "n/a", "why": _why(kinds, verifying, key),
             "aggregate": {k: a.get(k, 0) for k in AGG_KEYS} if a else None,
+            "stats": field_stats(key, a, (edits or {}).get(generic_key(key)), f) if a else None,
         })
     return out

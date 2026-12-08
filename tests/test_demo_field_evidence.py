@@ -43,7 +43,7 @@ def test_field_without_check():
 
 def test_aggregate_joined_by_generic_key():
     r = rows()
-    assert r["items[0].amount"]["aggregate"] == {"n": 40, "n_present": 40, "verified": 30, "no_check": 10, "disagree": 0}
+    assert r["items[0].amount"]["aggregate"] == {"n": 40, "n_present": 40, "verified": 30, "no_check": 10, "disagree": 0, "chk_pass": 0, "chk_fail": 0}
     assert r["vendor.name"]["aggregate"]["disagree"] == 1 and r["subtotal"]["aggregate"] is None
 
 
