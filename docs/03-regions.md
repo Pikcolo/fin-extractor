@@ -255,7 +255,7 @@ OCR ทั้งชุด 3.8 นาที VRAM 1.4 GB
 
 ### ยังไม่ทำ: ต่อหวีเข้า `run_page` (เหลือจากแผน TDD เดิม ร่าง 2026-12-03)
 
-แผนเดิม (draft-13) ใช้ projection ของเส้นคั่น (`comb.py`, `combs.*` ใน `pipeline.yaml`) ที่ถูกแทนด้วย contour แล้ว ส่วนนั้นเลิกใช้ ที่ยังเป็นงานค้างและยังต้องการ:
+แผนเดิม (draft-13 ลบแล้ว ดูใน git history ก่อนคอมมิต ลบไฟล์) ใช้ projection ของเส้นคั่น (`comb.py`, `combs.*` ใน `pipeline.yaml`) ที่ถูกแทนด้วย contour แล้ว ส่วนนั้นเลิกใช้ ที่ยังเป็นงานค้างและยังต้องการ:
 
 - **เขียนผลหวีใน `run_page`:** ตรวจหวีหลังขั้น tables บนสำเนา normalize (อ่าน `img` อย่างเดียว ไม่เขียนกลับ `sections.json`, `crops/index.json`, `06_pieces` ต้องเหมือนทุกไบต์ ลายนิ้วมือผัง `sections/read.py::fingerprint` จึงไม่เปลี่ยน ผล OCR เดิมใช้ได้ต่อ) แล้วเขียน `crops/combs/c<ID>_cell<KK>__<variant>.png` (เฉพาะช่องที่ไม่ว่าง) + `c<ID>__<variant>.png` (ทั้งหวีลบเส้นคั่นแล้ว `row_image`/`strip_dividers`) + `07_combs.png` (เมื่อพบหวี) + `m["stages"]["combs"] = {enabled, combs[], rejected[]}` ใน manifest (ปิด = `{enabled: false, combs: [], rejected: []}`)
 - ไฟล์หวีต้องไม่มีคีย์ `region` ใน meta (ตัวกรองของ `write_ocr_index` ใช้ `"region" in f`) · `save_image` สร้างโฟลเดอร์ให้เอง · ไฟล์ `[0-9][0-9]_*.png` เก่าถูกล้างโดย glob เดิมอยู่แล้ว

@@ -27,7 +27,6 @@
 | Decision engine (Jev / Laya / OpenThai-SystemOne): พักไว้ ไม่มีโค้ดบน main (อยู่บน branch `exp/decision-engine`) | [08-decision-engine.md](08-decision-engine.md) |
 | เอกสารการเงินไทยมีข้อมูลอะไรบ้าง: ค้นคว้าและเทียบกับระบบ | [12-document-fields-research.md](12-document-fields-research.md) |
 | **draft** แผนวัดความถูกต้องรายฟิลด์โดยไม่มีเฉลยทำมือ (หลักฐาน 4 ชั้น · ขั้น 2 มีสคริปต์รายงานแล้ว · ไฟล์ยังไม่ถูก track ใน git) | [draft-14-field-accuracy-no-labels-plan.md](draft-14-field-accuracy-no-labels-plan.md) |
-| ประวัติ: แผน TDD หวีช่องตัวเลขเดิม (ถูกแทนที่ด้วย [03-regions](03-regions.md) หัวข้อหวี ควรลบเมื่อผู้ใช้อนุมัติ) | [draft-13-comb-detector-tdd-plan.md](draft-13-comb-detector-tdd-plan.md) |
 
 OXR ลองแล้วอ่านภาษาไทยไม่ได้ จึงลบออก (โค้ดและบันทึกผลอยู่ในประวัติ git ถึง commit f6cc6eb)
 
