@@ -456,6 +456,28 @@ function secKind(id) { const l = data("layout"); const s = l && l.sections.find(
 // ------------------------------------------------------------------ แต่ละขั้น
 const RENDER = {};
 const AFTER = {};
+// หลักฐานรายฟิลด์: ตารางว่าฟิลด์ไหนตรวจข้ามด้วยอะไรได้ + ยอดนับรวมจากรายงาน 18 ใบ (อ่าน JSON อย่างเดียว ไม่ OCR)
+const EV_RESULT = { pass: '<span class="badge b-ok">✓ ผ่าน</span>', fail: '<span class="badge b-bad">✗ ไม่ผ่าน</span>', "n/a": '<span class="badge">· ไม่มี/ตรวจไม่ได้</span>' };
+const EV_KIND = { checksum: "checksum", row_sum: "ผลรวมแถว", totals_arithmetic: "ยอดรวม/ส่วนลด/VAT", amount_in_words: "ยอดเป็นตัวอักษร", range_only: "ช่วงวันที่",
+                  comb: "หวี", secondary_reader: "ตัวอ่านเสริม", llm: "rules เทียบ LLM", text: "ข้อความ OCR" };
+AFTER.validate = async (el, d) => {
+  const box = el.querySelector("#fieldEvBox");
+  if (!box || !job) return;
+  try {
+    const r = await (await fetch(`/api/job/${jobId}/field-evidence`)).json();
+    if (r.error) { box.innerHTML = `<p class="small muted">${esc(r.error)}</p>`; return; }
+    const num = a => a ? `${a.verified}/${a.n_present}` : "—";
+    box.innerHTML = (r.report ? "" : `<p class="small muted">ยังไม่มีรายงานรวม 18 ใบ สร้างด้วย <code>${esc(r.command)}</code> (อ่าน JSON อย่างเดียว ใช้ CPU) ตารางด้านล่างยังแสดงเฉพาะเอกสารนี้</p>`)
+      + `<div class="tablewrap"><table><tr><th>ฟิลด์</th><th>check ที่ใช้กับฟิลด์นี้ได้</th><th>ผลในเอกสารนี้</th><th>ทำไมถึงยืนยันได้/ไม่ได้</th>${r.report ? "<th>ยืนยันแล้ว/มีค่า</th><th>ไม่มี check</th><th>อ่านอิสระขัดกัน</th><th>n</th>" : ""}</tr>`
+      + r.rows.filter(x => !x.key.startsWith("remark[")).map(x => {
+        const ks = [...x.kinds, ...x.independent].map(k => EV_KIND[k] || k);
+        const a = x.aggregate;
+        return `<tr><td>${esc(FIELD_LABEL[x.key] || x.key)}<div class="mono muted" style="font-size:11px">${esc(x.key)}</div></td><td class="small">${ks.length ? ks.map(esc).join(", ") : "ไม่มี"}</td><td>${EV_RESULT[x.result]}</td><td class="small">${esc(x.why)}</td>${
+          r.report ? `<td class="mono">${num(a)}</td><td class="mono">${a ? `${a.no_check}/${a.n_present}` : "—"}</td><td class="mono">${a ? a.disagree : "—"}</td><td class="mono">${a ? a.n : "—"}</td>` : ""}</tr>`;
+      }).join("") + "</table></div>"
+      + (r.report ? `<p class="small muted">นับล้วน n เล็ก ไม่ใช่อัตราความแม่นยำ ผลสกัด 18 ใบเกิดก่อนฟีเจอร์หวี (รายงานจาก ${r.n_pages} หน้า ชุด ${esc(r.dataset)})</p>` : "");
+  } catch (e) { box.innerHTML = '<p class="small muted">โหลดหลักฐานรายฟิลด์ไม่ได้</p>'; }
+};
 
 RENDER.input = d => `
   <div class="explain"><p class="lead"><b>ขั้นนี้:</b> เปิดไฟล์ที่เลือกเป็นภาพ ถ้าเป็น PDF จะใช้เฉพาะหน้าแรก</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary>อ่านไฟล์เป็นภาพสี BGR (ใช้ <code>np.fromfile + cv2.imdecode</code> เพราะ <code>cv2.imread</code> บน Windows อ่านพาธภาษาไทยไม่ได้) · PDF ถูก render ด้วย pypdfium2 ที่ ${d.dpi || 300} dpi ทีละหน้า — <b>demo นี้ใช้หน้าแรก</b> (<code>io/loader.py</code>)</details></div>
@@ -890,6 +912,9 @@ RENDER.validate = d => {
     ${lv.filter(([k]) => !k.startsWith("remark[")).map(([k, e]) => `<tr><td>${esc(FIELD_LABEL[k] || k)}<div class="mono muted" style="font-size:11px">${esc(k)}</div></td>
       <td>${esc((((data("extract") || {}).fields || []).find(f => f.key === k) || {}).value ?? "")}</td><td><span class="badge ${LEVEL[e.level][1]}">${LEVEL[e.level][0]}</span></td>
       <td class="small">${[...e.reasons, ...indReason(e.independent)].map(esc).join("<br>")}${indBadge(e.independent)}</td></tr>`).join("")}</table></div>
+  <h3>หลักฐานรายฟิลด์ (ความแม่นยำวัดจากหลักฐาน ไม่ใช่ป้ายเฉลย)</h3>
+  <p class="small">แต่ละฟิลด์ตรวจข้ามด้วยอะไรได้บ้าง ผลในเอกสารนี้ และยอดนับจากผลสกัด 18 ใบจริง (<code>validation/field_explain.py</code>) ไม่ใช่ความน่าจะเป็น</p>
+  <div id="fieldEvBox"><p class="small muted">กำลังโหลด…</p></div>
   <h3>ตัดสินสถานะ</h3>
   <p class="small">ไล่กฎตามลำดับ (<code>validation/scoring.py → decide_status</code>) กฎแรกที่ไม่ผ่านเป็นตัวตัดสิน ผ่านครบทุกข้อ = <code>ready</code> (ดูเทียบภาพผ่าน ๆ ยังต้องให้คนตรวจ)</p>
   <div class="flow">${d.rules.map((r, i) => `<div class="${i === fired ? "fired" : ""}">${r.ok ? '<span class="badge b-ok">✓</span>' : '<span class="badge b-bad">✗</span>'} ${esc(r.rule)} ${!r.ok ? `<span class="small muted">→ ${STATUS[r.fail_to][0]}</span>` : ""}</div>`).join("")}</div>

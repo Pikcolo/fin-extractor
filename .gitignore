@@ -15,3 +15,6 @@ models/**
 !models/**/
 !models/.gitkeep
 
+
+# รายงานส่วนตัว ห้าม commit/push
+docs/report/

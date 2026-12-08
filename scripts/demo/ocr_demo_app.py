@@ -46,7 +46,7 @@ from fin_extractor.extraction.rule_extractor import chunk_lines  # noqa: E402
 from fin_extractor.extraction.patterns import find_dates, find_numbers, find_percents  # noqa: E402
 from fin_extractor.io import load_pages, read_image, save_image  # noqa: E402
 from fin_extractor.io.loader import SUPPORTED_EXTS  # noqa: E402
-from fin_extractor.paths import DataPaths  # noqa: E402
+from fin_extractor.paths import DataPaths, slug  # noqa: E402
 from fin_extractor.pipeline import FinanceOCRPipeline, comb_min_cells, comb_mode  # noqa: E402
 from fin_extractor.preprocessing import binarize as bin_ops  # noqa: E402
 from fin_extractor.preprocessing import enhance  # noqa: E402
@@ -59,6 +59,7 @@ from fin_extractor.sections.regions.run import RegionConfig  # noqa: E402
 from fin_extractor.sections.read import markdown_of  # noqa: E402
 from fin_extractor.schema import ValidationCheck  # noqa: E402
 from fin_extractor.validation.evidence import flatten  # noqa: E402
+from fin_extractor.validation.field_explain import explain_fields, load_report  # noqa: E402
 
 import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
@@ -930,6 +931,21 @@ class Handler(BaseHTTPRequestHandler):
             with state_lock:
                 body = json.dumps(public(job), ensure_ascii=False, default=str)
             return self.send(200, body.encode("utf-8"), "application/json; charset=utf-8")
+        if m := re.fullmatch(r"/api/job/([\w-]+)/field-evidence", path):  # อ่าน JSON อย่างเดียว (CPU ไม่ OCR ไม่ใช้ล็อกงาน)
+            job = JOBS.get(m.group(1))
+            if not job:
+                return self.json({"error": "ไม่พบงาน"}, 404)
+            with state_lock:
+                v = job_stage(job, "validate").get("data")
+                v = json.loads(json.dumps(v, default=str)) if v else None
+            if not v:
+                return self.json({"error": "ยังไม่มีขั้นตรวจ"}, 404)
+            ds = parse_qs(urlparse(self.path).query).get("dataset", ["finance_doc_scan"])[0]
+            rp = DataPaths(load_config()).root / "etc" / "field_evidence" / slug(ds) / "report.json"
+            rep = load_report(rp)
+            return self.json({"rows": explain_fields(v["evidence"], v["checks"], rep), "report": bool(rep), "dataset": ds,
+                              "n_pages": ((rep or {}).get("summary") or {}).get("n_pages"),
+                              "command": f"python -X utf8 scripts/eval/field_evidence_report.py {ds}"})
         if m := re.fullmatch(r"/api/job/([\w-]+)/comb/(json|overlay|crop)", path):  # ตัวเลื่อนของขั้นหวี: หาใหม่จากภาพ final ของงานนี้ (CPU)
             job = JOBS.get(m.group(1))
             if not job or not (Path(job["dir"]) / "final.png").is_file():
