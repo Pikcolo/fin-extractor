@@ -83,6 +83,28 @@ def test_field_rules_already_have_is_never_overwritten_and_agreement_is_reported
     assert agree["total_amount"] is True and agree["vat_amount"] is False
 
 
+def test_branch_suffix_left_in_the_name_by_llm_is_not_a_disagreement_1311():
+    """rules แยก "(สำนักงานใหญ่)" ไปช่อง branch (split_branch) LLM ทิ้งไว้ในชื่อ: ชื่อเดียวกัน ไม่ใช่สองแหล่งขัดกัน."""
+    rules = InvoiceData(vendor={"name": "บริษัท ตัวอย่าง จำกัด", "branch": "สำนักงานใหญ่"})
+    llm = InvoiceData(vendor={"name": "บริษัท ตัวอย่าง จำกัด (สำนักงานใหญ่)", "branch": "สำนักงานใหญ่"})
+    _, _, rejected, agree = merge(rules, llm, ["vendor.address"], asked={"vendor"})
+    assert agree["vendor.name"] is True and agree["vendor.branch"] is True and rejected == []
+    other = InvoiceData(vendor={"name": "บริษัท อื่น จำกัด (สำนักงานใหญ่)"})
+    assert merge(rules, other, ["vendor.address"], asked={"vendor"})[3]["vendor.name"] is False  # ชื่อต่างกันจริงยังขัดกัน
+
+
+def test_tax_id_the_llm_put_in_the_branch_field_is_rejected_and_not_counted_as_disagreement_1311():
+    rules = InvoiceData(vendor={"name": "บริษัท ตัวอย่าง จำกัด", "branch": "สำนักงานใหญ่"})
+    llm = InvoiceData(vendor={"name": "บริษัท ตัวอย่าง จำกัด", "branch": "905564002794"})
+    merged, _, _, agree = merge(rules, llm, ["vendor.address"], asked={"vendor"})
+    assert "vendor.branch" not in agree and merged.vendor.branch == "สำนักงานใหญ่"
+    empty = InvoiceData(vendor={"name": "บริษัท ตัวอย่าง จำกัด"})  # rules ไม่มีสาขา: ค่าที่ไม่ใช่รูปสาขาไม่ถูกรับเข้า
+    merged, _, rejected, _ = merge(empty, llm, ["vendor.branch"], asked={"vendor"})
+    assert ("vendor.branch", "รูปแบบสาขาไม่ถูก") in rejected and merged.vendor.branch is None
+    ok = InvoiceData(vendor={"name": "บริษัท ตัวอย่าง จำกัด", "branch": "00001"})  # เลขสาขา 5 หลักที่ต่างจาก rules ยังเป็นความขัดแย้งจริง
+    assert merge(rules, ok, ["vendor.address"], asked={"vendor"})[3]["vendor.branch"] is False
+
+
 def test_remark_from_llm_is_ignored():
     llm = InvoiceData(remark=[{"label": "หมายเหตุ", "value": "อื่น ๆ"}])
     merged, accepted, _, _ = merge(rules_data(), llm, ["vendor.name"], asked={"remark", "vendor"})

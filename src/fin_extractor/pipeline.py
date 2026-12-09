@@ -41,7 +41,7 @@ from .readers.lines import normalize_thai
 from .schema import ExtractionResult, IndependentEvidence, InvoiceData, RejectedValue, ValidationCheck
 from .validation import decide_status, run_checks
 from .validation.checks import NOT_APPLICABLE_DETAIL, income_rows_sum
-from .validation.evidence import build_field_evidence, comparable, field_grounding, flatten, review_from_evidence
+from .validation.evidence import agree_value, build_field_evidence, field_grounding, flatten, review_from_evidence
 from .validation.script_check import lookalike_hints
 
 log = logging.getLogger(__name__)
@@ -234,7 +234,7 @@ class FinanceOCRPipeline:
                 continue
             sources[key] = best_name if (getattr(best, list_name) if is_list else key in flat_best) else other_name
             if not is_list and key in flat_best and key in flat_other:
-                agree[key] = comparable(flat_best[key]) == comparable(flat_other[key])
+                agree[key] = agree_value(key, flat_best[key]) == agree_value(key, flat_other[key])
         if rules.document_type:
             sources["document_type"] = "rules"
             agree.pop("document_type", None)

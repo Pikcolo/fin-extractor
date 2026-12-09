@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fin_extractor.validation.script_check import scan
 
-KINDS = ("alien", "thai_orphan", "thai_latin_mix")
+KINDS = ("alien", "thai_orphan", "latin_in_thai", "thai_latin_mix")
 
 
 def main() -> None:

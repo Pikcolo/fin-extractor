@@ -16,7 +16,7 @@ from datetime import date
 
 from ..doctypes import DOC_PREFIX, Profile
 from ..schema import CORE_AMOUNT_KEYS, InvoiceData, ValidationCheck
-from ..validation.evidence import comparable, field_grounding, flatten
+from ..validation.evidence import agree_value, comparable, field_grounding, flatten, valid_branch
 from ..validation.scoring import _get, missing_fields
 from ..validation.tax_id import is_valid_thai_tax_id
 
@@ -82,16 +82,19 @@ def merge_llm(
     rules_flat, llm_flat = flatten(rules), flatten(llm)
     grounded = field_grounding(llm, text, profile)
     cand = {k: v for k, v in llm_flat.items() if top_level(k) in asked and not k.startswith(SKIP_PREFIXES)}
-    agree = {k: comparable(v) == comparable(rules_flat[k]) for k, v in cand.items()
-             if k in rules_flat and not k.startswith("items[")}
+    # สาขาที่ LLM ตอบมาไม่ใช่รูปสาขา (เลขภาษีลงช่องสาขา 1311): ไม่ใช่ข้อมูลที่ขัดกับ rules จึงไม่นับเป็นสองแหล่งขัดกัน
+    agree = {k: agree_value(k, v) == agree_value(k, rules_flat[k]) for k, v in cand.items()
+             if k in rules_flat and not k.startswith("items[") and not (k.endswith(".branch") and not valid_branch(v))}
 
     rejected: list[tuple[str, str]] = []
     scalar: dict[str, object] = {}
     for k, v in cand.items():
-        if k.startswith("items[") or (k in rules_flat and k not in unresolved) or comparable(v) == comparable(rules_flat.get(k)):
+        if k.startswith("items[") or (k in rules_flat and k not in unresolved) or agree_value(k, v) == agree_value(k, rules_flat.get(k)):
             continue
         if grounded.get(k) is False:
             rejected.append((k, "ไม่พบในข้อความ"))
+        elif k.endswith(".branch") and not valid_branch(v):
+            rejected.append((k, "รูปแบบสาขาไม่ถูก"))
         elif k.endswith("tax_id") and not is_valid_thai_tax_id(v):
             rejected.append((k, "เลขภาษีไม่ผ่าน checksum"))
         elif k.split(".")[-1] in ("name", "tax_id", "address") and k.startswith(("vendor.", "buyer.")) and _other_party_has(k, v, rules_flat, cand):

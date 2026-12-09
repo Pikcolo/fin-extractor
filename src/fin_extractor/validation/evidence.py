@@ -22,12 +22,14 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 from ..doctypes import DOC_PREFIX, KEY_FIELDS, Profile
+from ..extraction.core_labels import split_branch
 from ..extraction.patterns import find_dates, find_numbers, find_percents, find_tax_ids
 from ..schema import CORE_AMOUNT_KEYS, ITEM_KEYS, MONEY_KEYS, PARTY_KEYS, FieldEvidence, FieldReview, IndependentEvidence, InvoiceData, ValidationCheck
 from .tax_id import is_valid_thai_tax_id
@@ -70,6 +72,23 @@ def flatten(d: InvoiceData) -> dict[str, Any]:
 def comparable(v: Any) -> Any:
     """รูปที่ใช้เทียบว่าสองแหล่งได้ค่าเดียวกัน — ข้อความตัดช่องว่าง ที่เหลือเทียบตรง ๆ (ไม่มีเกณฑ์ความคล้าย)."""
     return "".join(v.split()) if isinstance(v, str) else v
+
+
+def agree_value(key: str, v: Any) -> Any:
+    """``comparable`` ของค่าที่ใช้เทียบสองแหล่ง: ชื่อฝ่ายตัด ``(สำนักงานใหญ่)`` ท้ายชื่อออกก่อน (rules แยกไปใส่ช่อง branch ด้วย ``split_branch`` ตัวเดียวกัน
+    LLM มักทิ้งไว้ในชื่อ: ชื่อเดียวกันไม่ควรนับเป็นสองแหล่งขัดกัน) ช่องอื่นเทียบตรง ๆ."""
+    if key.endswith(".name") and isinstance(v, str):
+        v = split_branch(v)[0]
+    return comparable(v)
+
+
+_BRANCH_NO = re.compile(r"\d{5}")
+
+
+def valid_branch(v: Any) -> bool:
+    """ช่อง branch ที่ใช้ได้: สำนักงานใหญ่ / head office หรือเลขสาขา 5 หลัก (รูปเดียวกับที่ rules สกัด)."""
+    t = str(v).strip()
+    return bool(_BRANCH_NO.fullmatch(t)) or split_branch(f"x ({t})")[1] is not None
 
 
 def _squash(text: str) -> str:

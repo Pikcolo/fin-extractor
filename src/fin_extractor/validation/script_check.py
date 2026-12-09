@@ -3,7 +3,8 @@
 ทุกชนิดเป็นกฎเชิงโครงสร้าง จริง/เท็จต่อโทเคน ไม่มีคะแนน:
 - ``alien``          อักษรที่ไม่ใช่ไทย/ละติน/ตัวเลข/เครื่องหมายทั่วไป (จีน ซีริลลิก กรีก อาหรับ ตัวแทน U+FFFD ฯลฯ) → เอกสารไทยไม่ควรมี
 - ``thai_orphan``    สระบน/ล่าง วรรณยุกต์ หรือไม้ไต่คู้ ที่ไม่มีพยัญชนะนำหน้า (ต้นโทเคน ต่อจากตัวที่ไม่ใช่พยัญชนะ) หรือวรรณยุกต์ซ้อนกัน → สะกดไทยเป็นไปไม่ได้
-- ``thai_latin_mix`` โทเคนเดียวที่มีทั้งอักษรไทยและอักษรละติน (ไม่มีช่องว่างคั่น) → มักเป็นตัวหนึ่งอ่านผิดเป็นอีกตัว
+- ``latin_in_thai``  อักษรละตินที่ **มีอักษรไทยล้อมทั้งสองด้าน** ในโทเคนเดียว (เช่น ``การชำsะเงิน`` = ร อ่านเป็น s) → ตัวอ่านผิดแน่ ป้ายสองภาษาที่ติดกันไม่เข้ากฎนี้ (ละตินอยู่ปลายคำ)
+- ``thai_latin_mix`` โทเคนเดียวที่มีทั้งอักษรไทยและอักษรละติน (ไม่มีช่องว่างคั่น) แต่ไม่เข้า ``latin_in_thai`` → ส่วนใหญ่เป็นป้ายสองภาษาที่ตัวอ่านไม่ใส่ช่องว่าง (Paddle: ``วันที่Issue``) เป็นข้อสังเกตไม่ใช่ความผิด
 - ``lookalike_digits`` ใช้กับช่องที่ *ควรเป็นตัวเลข* เท่านั้น: มีตัวอักษรที่ OCR สับสนกับตัวเลข (O I l S Z B E) ปนกับตัวเลข เช่น ``81-SO-EZOZ`` แทน ``2023-05-18``
 
 ชนิดที่ legit ได้ในเอกสารจริง (``thai_latin_mix``) ถูกแยกชนิดไว้ ให้ผู้เรียกตัดสินเองว่าจะนับอย่างไร ฟังก์ชันนี้แค่รายงาน
@@ -22,6 +23,7 @@ from ..extraction.patterns import AMOUNT_RE, find_dates, normalize_tax_id
 from ..schema import MONEY_KEYS
 
 _TAG = re.compile(r"<[^>]+>")
+_LATIN_IN_THAI = re.compile(r"[฀-๿][A-Za-z]+[฀-๿]")
 THAI_CONSONANTS = {chr(c) for c in range(0x0E01, 0x0E2F)}  # ก-ฮ (ไม่รวมฯ)
 THAI_MARKS = {chr(c) for c in (0x0E31, *range(0x0E34, 0x0E3B), *range(0x0E47, 0x0E4F))}  # ั ิ-ฺ ็-๎
 THAI_TONES = {chr(c) for c in range(0x0E48, 0x0E4C)}  # ่ ้ ๊ ๋
@@ -75,7 +77,9 @@ def token_anomalies(tok: str) -> list[str]:
         kinds.append("alien")
     if any(_is_thai(c) for c in tok) and _thai_orphan(tok):
         kinds.append("thai_orphan")
-    if any(_is_thai(c) for c in tok) and any(_is_latin_letter(c) for c in tok):
+    if _LATIN_IN_THAI.search(tok):
+        kinds.append("latin_in_thai")
+    elif any(_is_thai(c) for c in tok) and any(_is_latin_letter(c) for c in tok):
         kinds.append("thai_latin_mix")
     return kinds
 

@@ -33,6 +33,12 @@ def test_thai_and_latin_letters_glued_in_one_token():
     assert token_anomalies("ปTS") == ["thai_latin_mix"]
     assert token_anomalies("ต้นฉบับ/Original") == ["thai_latin_mix"]  # รายงานไว้ ผู้เรียกตัดสินเองว่านับหรือไม่
     assert token_anomalies("สงขลา90110") == []  # ตัวเลขติดไทยไม่นับ
+    assert token_anomalies("วันที่Issue") == ["thai_latin_mix"]  # ป้ายสองภาษาที่ Paddle ไม่ใส่ช่องว่าง: ละตินอยู่ปลายคำ
+
+
+def test_latin_letter_sandwiched_between_thai_letters_is_a_misread():
+    assert token_anomalies("การชำsะเงิน") == ["latin_in_thai"]  # ผล Paddle จริง: ร อ่านเป็น s
+    assert token_anomalies("Totalยอดชำระ") == ["thai_latin_mix"]
 
 
 def test_upside_down_date_is_a_lookalike_number():
