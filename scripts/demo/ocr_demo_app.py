@@ -59,6 +59,7 @@ from fin_extractor.sections.regions.run import RegionConfig  # noqa: E402
 from fin_extractor.sections.read import markdown_of  # noqa: E402
 from fin_extractor.schema import ValidationCheck  # noqa: E402
 from fin_extractor.validation.evidence import flatten  # noqa: E402
+from fin_extractor.validation.script_check import script_report  # noqa: E402
 from fin_extractor.validation.field_explain import explain_fields, load_report  # noqa: E402
 from fin_extractor.validation.stats import NOTE_TH, checksum_false_pass, edit_counts  # noqa: E402
 
@@ -437,7 +438,7 @@ def stage_text(job: dict, d: Path, cfg: dict) -> dict:
     md = markdown_of(doc)
     (d / "page.md").write_text(md, encoding="utf-8")
     return {"markdown": md, "lines": [{"text": t, "section": c, **({"supplement": s} if s else {})} for t, c, s in chunk_lines(md)],
-            "coverage": coverage, "comb_merged": comb_merged}
+            "coverage": coverage, "comb_merged": comb_merged, "script_check": script_report(doc["sections"])}
 
 
 _check_reader = None

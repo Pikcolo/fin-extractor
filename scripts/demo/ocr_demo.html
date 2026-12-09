@@ -47,6 +47,8 @@ table { border-collapse:collapse; width:100%; font-size:13.5px; }
 th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
 th { color:var(--muted); font-weight:600; font-size:12.5px; }
 .tablewrap { overflow-x:auto; }
+mark.tok-bad { background:var(--bad-soft, #fde2e2); color:inherit; border-bottom:2px solid var(--bad, #c0392b); border-radius:2px; padding:0 1px; }
+mark.tok-warn { background:var(--warn-soft); color:inherit; border-radius:2px; padding:0 1px; }
 .badge { display:inline-block; padding:0 8px; border-radius:10px; font-size:12px; line-height:20px; white-space:nowrap; background:var(--na-soft); color:var(--na); }
 .b-ok { background:var(--ok-soft); color:var(--ok); } .b-bad { background:var(--bad-soft); color:var(--bad); }
 .b-warn { background:var(--warn-soft); color:var(--warn); } .b-acc { background:var(--accent-soft); color:var(--accent); }
@@ -762,10 +764,40 @@ RENDER.text = d => {
   return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> นำข้อความของทุกส่วนมาต่อกันเป็นเอกสารเดียว (ซ้าย) แล้วจัดเป็นบรรทัดสะอาดสำหรับหาค่า (ขวา) คลิกบรรทัดเพื่อดูว่ามาจากส่วนไหนของภาพ</p><details class="tech"><summary>รายละเอียดทางเทคนิค</summary><b>(ซ้าย)</b> ต่อข้อความทุกส่วนตามลำดับอ่าน คั่นด้วยบรรทัดว่าง และใส่คอมเมนต์ <code>&lt;!-- sNN ชนิด --&gt;</code> นำหน้าแต่ละท่อน เพื่อให้รู้ว่าบรรทัดไหนมาจากส่วนไหน = ไฟล์ <code>.md</code> ที่ขั้นสกัดอ่าน (<code>sections/read.py → markdown_of</code>)
     <br><b>(ขวา)</b> แปลงเป็นบรรทัดล้วนสำหรับ rules (<code>markdown_to_lines</code>): แถวตาราง HTML 1 แถว = 1 บรรทัด ช่องคั่นด้วย <code> | </code> · ตัด <code>**ตัวหนา**</code> · แก้ "ำ" ที่ OpenThai พิมพ์เป็นนิคหิต+า · ต่อ "106,250 .00" เป็น "106,250.00" · ตัดบรรทัดว่าง และจำว่าแต่ละบรรทัดอยู่ใต้คอมเมนต์ส่วนไหน</details></div>
   ${coverageHtml(d.coverage)}
+  ${scriptCheckHtml(d.script_check)}
   <div class="grid2"><div><h3 style="margin-top:0">ข้อความรวม (.md) · ${mdLines.length} บรรทัด</h3><div class="scrollbox mono small">${md}</div></div>
   <div><h3 style="margin-top:0">บรรทัดสำหรับสกัด · ${d.lines.length} บรรทัด</h3><div class="scrollbox" style="background:var(--panel)"><table class="lines small" id="lineTable">
-    ${d.lines.map((l, i) => `<tr id="ln-${i}" data-sec="${l.section || ""}"><td>${i}</td><td>${secChip(l.section)}${l.supplement ? ` <span class="badge b-warn" title="ข้อความเสริมจาก ${esc(l.supplement)}">เสริม</span>` : ""}</td><td>${esc(l.text)}</td></tr>`).join("")}</table></div></div></div>`;
+    ${d.lines.map((l, i) => `<tr id="ln-${i}" data-sec="${l.section || ""}"><td>${i}</td><td>${secChip(l.section)}${l.supplement ? ` <span class="badge b-warn" title="ข้อความเสริมจาก ${esc(l.supplement)}">เสริม</span>` : ""}</td><td>${markToks(l.text, d.script_check)}</td></tr>`).join("")}</table></div></div></div>`;
 };
+
+// ตรวจรูปอักษรของข้อความที่ตัวอ่านตอบ (validation/script_check.py): ไม่ใช่การเลือกภาษา ตัวอ่านอ่านทุกภาษาในโมเดลเดียว นี่คือการดูผลว่าหน้าตาเหมือนอักษรที่ถูกต้องไหม
+const ANOM_LABEL = { alien: "อักษรแปลก (ไม่ใช่ไทย/ละติน/ตัวเลข)", thai_orphan: "สระ/วรรณยุกต์ไทยไม่มีพยัญชนะรองรับ", thai_latin_mix: "ไทยติดละตินในคำเดียว" };
+const KIND_LABEL = { tax_id: "เลขภาษี", date: "วันที่", money: "ยอดเงิน" };
+function scriptTokens(sc) {
+  const m = new Map();
+  (sc.anomalies || []).forEach(a => m.set(a.token, { cls: a.kind === "thai_latin_mix" ? "tok-warn" : "tok-bad", tip: ANOM_LABEL[a.kind] || a.kind }));
+  (sc.lookalikes || []).forEach(l => { if (!m.has(l.token)) m.set(l.token, { cls: l.kinds.length ? "tok-bad" : "tok-warn", tip: `ตัวอักษรปนเลข → ${l.repaired}${l.kinds.length ? " (รูปแบบ" + l.kinds.map(k => KIND_LABEL[k]).join("/") + ")" : " (ไม่ตรงชนิดตัวเลข: อาจเป็นเลขที่เอกสาร)"}` }); });
+  return m;
+}
+function markToks(text, sc) {
+  const m = sc ? scriptTokens(sc) : new Map();
+  return (text || "").split(/(\s+)/).map(p => { const t = m.get(p); return t ? `<mark class="${t.cls}" title="${esc(t.tip)}">${esc(p)}</mark>` : esc(p); }).join("");
+}
+function scriptCheckHtml(sc) {
+  if (!sc) return "";
+  const an = sc.anomalies || [], lk = sc.lookalikes || [], hit = lk.filter(l => l.kinds.length), other = lk.length - hit.length;
+  const soft = an.filter(a => a.kind === "thai_latin_mix").length, hard = an.length - soft;  // ไทยติดละติน = ป้ายสองภาษาที่ถูกต้องก็ติด: แสดงแต่ไม่นับเป็นจุดน่าสงสัย
+  const row = (sec, what, tok, note, cls = "tok-bad") => `<tr><td>${secChip(sec)}</td><td>${what}</td><td class="mono"><mark class="${cls}">${esc(tok)}</mark></td><td>${note}</td></tr>`;
+  const body = [...an.map(a => a.kind === "thai_latin_mix" ? row(a.section, esc(ANOM_LABEL[a.kind]), a.token, "ป้ายสองภาษา (เช่น วันที่/Date) มักเป็นปกติ", "tok-warn") : row(a.section, esc(ANOM_LABEL[a.kind] || a.kind), a.token, "")),
+    ...hit.map(l => row(l.section, "ตัวเลขที่อ่านเพี้ยนเป็นตัวอักษร", l.token, `ถ้าแก้เป็นเลข: <b class="mono">${esc(l.repaired)}</b> · รูปแบบ${l.kinds.map(k => KIND_LABEL[k]).join("/")}`))].join("");
+  return `<div class="explain small"><p class="lead"><b>ตรวจรูปอักษร:</b> ดูว่าข้อความที่ตัวอ่านตอบหน้าตาเหมือนอักษรที่ถูกต้องไหม (ไม่ได้เลือกภาษา OpenThai อ่านทุกภาษาในโมเดลเดียว)
+    ${hard || hit.length ? `เจอ <b>${hard + hit.length}</b> จุดที่น่าสงสัย` : '<span class="badge b-ok">ไม่เจอจุดผิดปกติ</span>'}${soft ? ` · ไทยติดละติน ${soft} (ดูหมายเหตุ)` : ""}</p>
+    ${body ? `<table class="lines small"><tr><th>ส่วน</th><th>แบบที่เจอ</th><th>โทเคน</th><th>หมายเหตุ</th></tr>${body}</table>` : ""}
+    <details class="tech"><summary>รายละเอียดทางเทคนิค</summary>กฎเชิงโครงสร้าง ไม่มีคะแนนหรือ threshold (<code>validation/script_check.py</code>) · อักษรแปลก = ไม่ใช่ไทย/ละติน/ตัวเลข หรือตัวแทน U+FFFD · สระ/วรรณยุกต์ไทยไม่มีพยัญชนะรองรับ · ไทยติดละตินในโทเคนเดียว
+    (ป้ายสองภาษาอย่าง <code>วันที่/Date</code> ก็ติดข้อนี้ ถือเป็นข้อสังเกตไม่ใช่ความผิด) · ตัวเลขที่อ่านเพี้ยน = โทเคนที่มีตัวอักษรคล้ายเลข (O I l S Z B E) ปนเลข และแก้แล้วเป็นตัวเลขล้วน
+    ตารางนี้แสดงเฉพาะที่รูปแบบตรงเลขภาษี/วันที่/ยอดเงิน${other ? ` · อีก ${other} โทเคนเป็นตัวเลขปนอักษรที่ไม่ตรงชนิดใด (ไฮไลต์สีเหลืองในตารางบรรทัด เช่น เลขที่เอกสาร ถือว่าปกติ)` : ""}
+    · ฟิลด์เลขภาษี/วันที่/ยอดเงินที่ไม่มีค่าหรือค่าไม่ปรากฏในข้อความ จะได้เหตุผลเดียวกันในขั้นตรวจและหน้าตรวจ (ไม่เปลี่ยนระดับ ไม่แก้ค่าให้)</details></div>`;
+}
 
 function coverageHtml(c) {
   if (!c) return "";

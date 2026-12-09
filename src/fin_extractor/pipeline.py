@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any, Literal
 
 from .doctypes import (
+    DOC_PREFIX,
     GENERIC_PROFILE,
     Profile,
     classify,
@@ -41,6 +42,7 @@ from .schema import ExtractionResult, IndependentEvidence, InvoiceData, Rejected
 from .validation import decide_status, run_checks
 from .validation.checks import NOT_APPLICABLE_DETAIL, income_rows_sum
 from .validation.evidence import build_field_evidence, comparable, field_grounding, flatten, review_from_evidence
+from .validation.script_check import lookalike_hints
 
 log = logging.getLogger(__name__)
 
@@ -426,7 +428,12 @@ class FinanceOCRPipeline:
                                         primary_amount=profile.primary_amount)
         hints = tax_id_hints(lines, data, profile.party_blocks) if profile.party_blocks else {}  # ทำใหม่ทุกครั้ง: แก้เลขแล้วคำใบ้หาย
         hints = {**hints, **(extra_hints or {})}  # คำใบ้จากหวีเลขภาษี (apply_comb_tax_id) ผู้เรียกส่งมาเอง
-        evidence = build_field_evidence(data, checks, "\n".join(lines), sources, agree, not_applicable=na,
+        text = "\n".join(lines)
+        flat = flatten(data)
+        kinds = {DOC_PREFIX + f.key: f.type for f in profile.fields}
+        for key, hint in lookalike_hints(text, flat, field_grounding(data, text, profile), {*profile.required, *flat}, kinds).items():
+            hints[key] = f"{hints[key]}; {hint}" if key in hints else hint  # เลขที่อ่านเพี้ยนเป็นตัวอักษร: ต่อท้ายคำใบ้เดิม ไม่เปลี่ยนระดับ
+        evidence = build_field_evidence(data, checks, text, sources, agree, not_applicable=na,
                                         required=profile.required, profile=profile, hints=hints, independent=extra_independent)
         return checks, missing, status, evidence
 
