@@ -14,6 +14,7 @@ from fin_extractor.io.loader import SUPPORTED_EXTS
 
 from fin_extractor.config import load_config
 
+from .models import ExtractAccepted, TaskStatus
 from .runner import make_cli_runner
 from .store import TaskStore
 
@@ -26,7 +27,7 @@ def create_app(store=None, runner=None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/v1/ocr/extract", status_code=202)
+    @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted)
     async def extract(file: UploadFile = File(...)) -> dict[str, str]:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in SUPPORTED_EXTS:
@@ -37,7 +38,7 @@ def create_app(store=None, runner=None) -> FastAPI:
         task_id = store.submit(file.filename or "", content)
         return {"task_id": task_id}
 
-    @app.get("/api/v1/ocr/tasks/{task_id}")
+    @app.get("/api/v1/ocr/tasks/{task_id}", response_model=TaskStatus)
     def get_task(task_id: str) -> dict[str, Any]:
         task = store.get(task_id)
         if task is None:

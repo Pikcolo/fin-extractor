@@ -211,3 +211,53 @@ def test_cli_app_post_then_poll_returns_results_from_fake_cli_output(tmp_path):
     assert body["status"] == "done"
     assert body["results"][0]["engine"] == "openthai+rules"
     assert body["results"][0]["source_file"] == "doc.png"
+
+
+def test_openapi_declares_extraction_result_and_task_status_response_schema():
+    client = TestClient(create_app())
+
+    spec = client.get("/openapi.json").json()
+
+    schemas = spec["components"]["schemas"]
+    assert "ExtractionResult" in schemas
+    ref = spec["paths"]["/api/v1/ocr/tasks/{task_id}"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+    assert "results" in schemas[ref.split("/")[-1]]["properties"]
+
+
+def test_task_body_keys_are_exactly_those_present_per_status():
+    release = threading.Event()
+
+    def ok_runner(path):
+        assert release.wait(timeout=10)
+        return [dict(_VALID_RESULT)]
+
+    client = TestClient(create_app(runner=ok_runner))
+    task_id = _submit(client)
+    queued_or_running = client.get(TASKS + task_id).json()
+    assert queued_or_running["status"] in {"queued", "running"}
+    assert set(queued_or_running) == {"task_id", "status"}
+    release.set()
+    done = _wait_for(client, task_id, {"done"})
+    assert set(done) == {"task_id", "status", "results"}
+    assert done["results"][0]["source_file"] == "doc.png"
+    assert done["results"][0]["engine"] == "paddle+rules"
+    assert done["results"][0]["status"] == "ready"
+
+    def bad_runner(path):
+        raise RuntimeError("boom")
+
+    client2 = TestClient(create_app(runner=bad_runner))
+    failed = _wait_for(client2, _submit(client2), {"failed"})
+    assert set(failed) == {"task_id", "status", "error"}
+
+
+def test_done_result_serializes_money_as_string_and_keeps_null_fields_as_null():
+    result = {"source_file": "doc.png", "engine": "paddle+rules", "status": "ready", "data": {"total_amount": "47.56"}}
+    client = TestClient(create_app(runner=lambda path: [dict(result)]))
+
+    body = _wait_for(client, _submit(client), {"done"})
+
+    data = body["results"][0]["data"]
+    assert data["total_amount"] == "47.56"
+    assert "vat_amount" in data and data["vat_amount"] is None
+    assert data["vendor"]["tax_id"] is None
