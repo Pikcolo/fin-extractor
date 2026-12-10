@@ -1,0 +1,63 @@
+# แผน TDD: FastAPI service (เฟส 3)
+
+> สถานะ: แผน ยังไม่มีโค้ด seams และการเลือกคิวงานผ่านการยืนยันของผู้ใช้แล้ว (branch `feature/fastapi-service`)
+
+## เป้าหมาย
+
+ห่อ flow หลัก (`python -m fin_extractor sections …`) เป็น service ที่รับไฟล์ ตอบ `task_id` ทันที แล้วให้ถามสถานะ/รับผลเป็น `ExtractionResult`
+OCR ใช้ 10–30 วินาทีต่อหน้า ([10-project-status-and-plan.md](10-project-status-and-plan.md) §2 เฟส 1) จึงเป็น async
+
+| endpoint | หน้าที่ |
+|---|---|
+| `POST /api/v1/ocr/extract` | รับไฟล์ → 202 + `task_id` |
+| `GET /api/v1/ocr/tasks/{task_id}` | สถานะ `queued` / `running` / `done` / `failed` + ผล |
+| `GET /health` | ตรวจว่า service ทำงาน |
+
+## การตัดสินใจ
+
+- **คิวในโปรเซส + subprocess** ทำทีละงาน (เครื่องเดียว GPU เดียว) เปลี่ยนเป็น Redis ภายหลังได้ที่ seam B โดยไม่แตะ API
+- **Runner เรียก CLI เป็น subprocess** (`cmd_sections` แยก process อยู่แล้ว) จึงไม่ต้องแก้ปัญหา Paddle กับ torch อยู่ process เดียวกันไม่ได้ใหม่
+- **ไฟล์ชั่วคราว** อยู่ใต้ชุดข้อมูลชื่อ `task_id` และถูกลบเมื่อเกิน TTL (ไฟล์เอกสารการเงิน ไม่เก็บถาวร)
+
+## Seams ที่เทสต์
+
+| Seam | เทสต์ผ่าน | จับอะไรได้ |
+|---|---|---|
+| A. HTTP | `TestClient` + runner ปลอม | รูป request/response, 202/404/422, สถานะงาน |
+| B. TaskStore | `submit` / `get` / `expire` + clock ปลอม | วงจรสถานะ, ลบไฟล์เมื่อหมดอายุ, ทำทีละงาน |
+| C. Runner | คำสั่ง subprocess ปลอม (`python -c`) | แยก process จริง, ล้ม/timeout → `failed`, อ่าน JSON ผล |
+| D. integration (ไม่บังคับ) | CLI จริง บนชุดสังเคราะห์ 1 ใบ ติดป้าย `slow` | ต่อกันครบ ไม่รันเริ่มต้น (ใช้ GPU) |
+
+ไม่เทสต์ภายในของ OCR/สกัด (มีเทสต์ของตัวเองแล้ว) และไม่ mock โมดูลภายในของ `fin_extractor`
+
+## Slices (หนึ่งเทสต์ → หนึ่งโค้ด ตามลำดับ)
+
+1. `GET /health` → 200 `{"status":"ok"}` (tracer bullet)
+2. `POST /extract` ไฟล์ถูกต้อง → 202 + `task_id`
+3. ชนิดไฟล์ไม่รองรับหรือไฟล์ว่าง → 422
+4. `GET /tasks/{id}` ที่ไม่มี → 404
+5. งานใหม่ → `queued`; runner ปลอมคืนผล → `done` + ผลตรง schema `ExtractionResult`
+6. runner ล้ม → `failed` + ข้อความ error (ไม่หลุด stack trace)
+7. Runner จริง: subprocess `sections` ต่อไฟล์ ผ่านคำสั่งปลอม อ่านผลจาก `05_extract/<task_id>/…`
+8. เกินเวลา → kill process → `failed`
+9. TTL: เสร็จแล้วเกินเวลา → ลบไฟล์และผล (clock ปลอม)
+10. ส่ง 2 งานติดกัน → งานที่ 2 ยัง `queued` จนงานแรกจบ
+
+Refactor ไม่อยู่ในลูป ทำที่ขั้น review
+
+## การแบ่งงานให้ sub-agent (ลด token)
+
+| งาน | โมเดล |
+|---|---|
+| ตัดสินใจ seam, review ทุก slice | Opus 5.5 (orchestrator ผู้ใช้สลับด้วย `/model`) |
+| เขียนเทสต์และโค้ด slice 5–10 | sonnet |
+| scaffold แพ็กเกจ, เพิ่ม dependency (`fastapi`, `uvicorn`, `python-multipart`) ใน `pyproject.toml`, slice 1–4, เอกสาร | haiku |
+
+## Dependency ที่จะเพิ่ม (extra `api`)
+
+`fastapi`, `uvicorn`, `python-multipart` (รับไฟล์อัปโหลด) และ `httpx` สำหรับ `TestClient` (มีใน extra `vlm` แล้ว) — ยังไม่ pin รุ่น ต้องเลือกรุ่นตอนติดตั้งจริง
+
+## ยังไม่ตัดสิน
+
+- ขนาดไฟล์สูงสุด และ TTL เป็นกี่นาที (ต้องมีที่มา ไม่เดา) — ถามผู้ใช้ตอนถึง slice 2 และ 9
+- รับหลายหน้า (PDF หลายหน้า) ตอบเป็นรายการ `ExtractionResult` ต่อหน้า — ตัดสินตอน slice 5
