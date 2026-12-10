@@ -12,6 +12,9 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from fin_extractor.io.loader import SUPPORTED_EXTS
 
+from fin_extractor.config import load_config
+
+from .runner import make_cli_runner
 from .store import TaskStore
 
 
@@ -47,3 +50,9 @@ def create_app(store=None, runner=None) -> FastAPI:
         return body
 
     return app
+
+
+def create_cli_app(cfg: dict | None = None, engine: str = "openthai", **runner_kwargs) -> FastAPI:
+    """app ที่รัน ``fin_extractor sections`` จริงต่อหนึ่งงาน (``runner_kwargs`` ส่งต่อให้ make_cli_runner)."""
+    cfg = cfg if cfg is not None else load_config()
+    return create_app(runner=make_cli_runner(cfg, engine, **runner_kwargs))

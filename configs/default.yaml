@@ -235,3 +235,7 @@ document_types:
     checks: [vendor_tax_id_checksum, buyer_tax_id_checksum, items_sum, date_range, amount_in_words]
     fields:
       - {key: amount_in_words, label: จำนวนเงินตัวอักษร, type: text, aliases: ["ตัวอักษร"], source: "001320, 001322", words_of: total_amount}
+
+# บริการ FastAPI (src/fin_extractor/api/)
+api:
+  timeout_s: 120          # วินาทีต่อหนึ่งงาน: ผู้ใช้เลือกเองเมื่อ 2026-12-10 (OCR ใช้ 10-30 วินาทีต่อหน้า ดู docs/10)

@@ -9,7 +9,7 @@ import psutil
 import numpy as np
 from fastapi.testclient import TestClient
 
-from fin_extractor.api.app import create_app
+from fin_extractor.api.app import create_app, create_cli_app
 from fin_extractor.api.runner import SubprocessRunner
 from fin_extractor.api.store import TaskStore
 
@@ -192,3 +192,22 @@ def test_second_task_stays_queued_until_first_finishes():
     release.set()
     _wait_for(client, first, {"done"})
     assert _wait_for(client, second, {"done"})["status"] == "done"
+
+
+def test_cli_app_post_then_poll_returns_results_from_fake_cli_output(tmp_path):
+    code = (
+        "import json, pathlib, sys;"
+        "d = pathlib.Path(sys.argv[1]);"
+        f"out = pathlib.Path({str(tmp_path / 'data')!r}, '05_extract', d.name, sys.argv[3], 'regions-luma', 'rules');"
+        "out.mkdir(parents=True);"
+        "(out / 'doc_p1.json').write_text(json.dumps({'source_file': 'doc.png', 'engine': 'openthai+rules', 'data': {}, 'status': 'ready'}))"
+    )
+    cfg = {"api": {"timeout_s": 120}, "paths": {"data_dir": str(tmp_path / "data")}}
+    client = TestClient(create_cli_app(cfg, base_argv=[sys.executable, "-c", code]))
+    task_id = _submit(client)
+
+    body = _wait_for(client, task_id, {"done", "failed"})
+
+    assert body["status"] == "done"
+    assert body["results"][0]["engine"] == "openthai+rules"
+    assert body["results"][0]["source_file"] == "doc.png"

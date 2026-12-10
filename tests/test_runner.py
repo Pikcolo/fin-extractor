@@ -3,6 +3,7 @@
 import json
 import sys
 
+import psutil
 import pytest
 
 from fin_extractor.api.runner import SubprocessRunner
@@ -39,3 +40,30 @@ def test_runner_raises_runtime_error_with_stderr_tail_on_nonzero_exit(tmp_path):
 
     with pytest.raises(RuntimeError, match="boom reason"):
         runner(doc)
+
+
+def test_timeout_kills_grandchild_process_too(tmp_path):
+    grandchild = "import time; time.sleep(60)"
+    parent = (
+        "import subprocess, sys, time, pathlib;"
+        f"p = subprocess.Popen([sys.executable, '-c', {grandchild!r}], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL);"
+        "pathlib.Path(sys.argv[1], 'gc.pid').write_text(str(p.pid));"
+        "time.sleep(60)"
+    )
+    runner = SubprocessRunner(
+        argv_factory=lambda input_path, out_dir: [sys.executable, "-c", parent, str(out_dir)],
+        timeout_s=1.5,
+        collect=_collect,
+    )
+    doc = tmp_path / "doc.png"
+    doc.write_bytes(b"x")
+
+    with pytest.raises(Exception, match="timed out"):
+        runner(doc)
+
+    gc_pid = int((tmp_path / "out" / "gc.pid").read_text())
+    try:
+        assert not psutil.pid_exists(gc_pid)
+    finally:
+        if psutil.pid_exists(gc_pid):
+            psutil.Process(gc_pid).kill()

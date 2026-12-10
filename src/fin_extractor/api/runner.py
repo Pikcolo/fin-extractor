@@ -6,9 +6,36 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Callable
+
+import psutil
+
+from fin_extractor.paths import DataPaths, dataset_of, iter_results
+from fin_extractor.sections.read import REGIONS_VARIANT
+
+INPUT_FOLDER = "01_input"  # paths.py ไม่มี accessor ของโฟลเดอร์อินพุต (ดูโครงใน docstring ของ paths.py)
+
+
+def _kill_tree(pid: int) -> None:
+    """ฆ่า process ลูกหลานทั้งหมดแล้วฆ่าตัวมันเอง (Windows: subprocess ฆ่าได้แค่ลูกตรง)."""
+    try:
+        parent = psutil.Process(pid)
+    except psutil.NoSuchProcess:
+        return
+    for child in parent.children(recursive=True):
+        try:
+            child.kill()
+        except psutil.NoSuchProcess:
+            pass
+    try:
+        parent.kill()
+    except psutil.NoSuchProcess:
+        pass
 
 
 class SubprocessRunner:
@@ -17,22 +44,91 @@ class SubprocessRunner:
         argv_factory: Callable[[Path, Path], list[str]],
         timeout_s: float,
         collect: Callable[[Path], list[dict]],
+        cleanup: Callable[[Path], None] | None = None,
     ) -> None:
+        self._cleanup = cleanup
         self._argv_factory = argv_factory
         self._timeout_s = timeout_s
         self._collect = collect
 
+    @property
+    def argv_factory(self) -> Callable[[Path, Path], list[str]]:
+        return self._argv_factory
+
+    @property
+    def timeout_s(self) -> float:
+        return self._timeout_s
+
     def __call__(self, input_path: Path) -> list[dict]:
         out_dir = input_path.parent / "out"
         out_dir.mkdir(exist_ok=True)
-        proc = subprocess.run(
-            self._argv_factory(input_path, out_dir),
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=self._timeout_s,
-        )
-        if proc.returncode != 0:
-            tail = (proc.stderr or "").strip()[-300:]
-            raise RuntimeError(f"child exit {proc.returncode}: {tail}")
-        return self._collect(out_dir)
+        try:
+            proc = subprocess.Popen(
+                self._argv_factory(input_path, out_dir),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                errors="replace",
+            )
+            try:
+                stdout, stderr = proc.communicate(timeout=self._timeout_s)
+            except subprocess.TimeoutExpired:
+                _kill_tree(proc.pid)
+                proc.communicate()
+                raise RuntimeError(f"child timed out after {self._timeout_s} seconds") from None
+            if proc.returncode != 0:
+                tail = (stderr or "").strip()[-300:]
+                raise RuntimeError(f"child exit {proc.returncode}: {tail}")
+            return self._collect(out_dir)
+        finally:
+            if self._cleanup is not None:
+                self._cleanup(input_path)
+
+
+def _page_key(p: Path) -> tuple[str, int]:
+    """``<ไฟล์>_p<หน้า>.json`` เรียงตามเลขหน้า (p2 ก่อน p10)."""
+    stem, _, page = p.stem.rpartition("_p")
+    return (stem, int(page)) if page.isdigit() else (p.stem, 0)
+
+
+DEFAULT_BASE_ARGV = [sys.executable, "-X", "utf8", "-m", "fin_extractor", "sections"]
+
+
+def make_cli_runner(
+    cfg: dict,
+    engine: str = "openthai",
+    timeout_s: float | None = None,
+    base_argv: list[str] | None = None,
+) -> SubprocessRunner:
+    """Runner ที่เรียก ``fin_extractor sections`` จริง (``base_argv`` ไว้ให้เทสต์ใส่คำสั่งปลอมแทน).
+
+    งานแต่ละงานเป็น dataset ของตัวเอง: ``01_input/<task_id>/`` (ชื่อ = ชื่อโฟลเดอร์งาน)
+    """
+    if timeout_s is None:
+        timeout_s = cfg["api"]["timeout_s"]
+    if base_argv is None:
+        base_argv = DEFAULT_BASE_ARGV
+    paths = DataPaths(cfg)
+
+    def argv_factory(input_path: Path, out_dir: Path) -> list[str]:
+        input_dir = paths.root / INPUT_FOLDER / dataset_of(input_path)
+        input_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(input_path, input_dir / input_path.name)
+        return [*base_argv, str(input_dir), "--engine", engine]
+
+    def collect(out_dir: Path) -> list[dict]:
+        base = paths.final(engine, dataset_of(out_dir.parent), "rules", REGIONS_VARIANT)
+        return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(iter_results(base, "*.json"), key=_page_key)]
+
+    def cleanup(input_path: Path) -> None:
+        ds = dataset_of(input_path)
+        for d in (
+            paths.root / INPUT_FOLDER / ds,
+            paths.preprocess(ds).parent,
+            paths.sections(ds).parent,
+            paths.ocr_engine(engine, ds).parent,
+            paths.final(engine, ds, "rules", REGIONS_VARIANT).parents[2],
+        ):
+            shutil.rmtree(d, ignore_errors=True)
+
+    return SubprocessRunner(argv_factory=argv_factory, timeout_s=timeout_s, collect=collect, cleanup=cleanup)
