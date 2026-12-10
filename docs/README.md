@@ -23,6 +23,7 @@
 
 | เรื่อง | เอกสาร |
 |---|---|
+| **ภาพรวมระบบแบบอ่านจบในไฟล์เดียว** (ปัญหา workflow ทุกขั้น หลักการ เครื่องมือ ผลวัด สถานะ ภาคผนวก) เขียนจากโค้ดถึง 2026-12-09 | [13-system-overview.md](13-system-overview.md) |
 | ลายมือและ confidence รายฟิลด์ (ทำแล้ว: กฎ corroboration · ยังไม่ทำ: ตัวตรวจลายมือ, `model_conf`) | [07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md) |
 | Decision engine (Jev / Laya / OpenThai-SystemOne): พักไว้ ไม่มีโค้ดบน main (อยู่บน branch `exp/decision-engine`) | [08-decision-engine.md](08-decision-engine.md) |
 | เอกสารการเงินไทยมีข้อมูลอะไรบ้าง: ค้นคว้าและเทียบกับระบบ | [12-document-fields-research.md](12-document-fields-research.md) |
