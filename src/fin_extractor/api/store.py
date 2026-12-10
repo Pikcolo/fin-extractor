@@ -1,19 +1,75 @@
-"""ที่เก็บงาน OCR ในหน่วยความจำ (ยังไม่มีการประมวลผลจริง)."""
+"""ที่เก็บงาน OCR ในหน่วยความจำ + worker thread เดียว (ทีละงาน เพราะ GPU เดียว).
+
+runner: ``runner(input_path: Path) -> list[dict]`` คืน dict รูป ExtractionResult ต่อหน้า
+"""
 
 from __future__ import annotations
 
+import queue
+import shutil
+import tempfile
+import threading
+import time
 import uuid
-from typing import Any
+from pathlib import Path
+from typing import Any, Callable
+
+from fin_extractor.schema import ExtractionResult
 
 
 class TaskStore:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        runner: Callable[[Path], list[dict]] | None = None,
+        root: Path | None = None,
+        ttl_seconds: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        # ttl_seconds=None = ไม่หมดอายุเลย (ตัวเลข TTL ยังไม่ตัดสินใจ ผู้ใช้ต้องกำหนดเอง)
+        self._ttl = ttl_seconds
+        self._clock = clock
         self.tasks: dict[str, dict[str, Any]] = {}
+        self._runner = runner
+        self._root = Path(root) if root is not None else Path(tempfile.mkdtemp(prefix="fin_extractor_"))
+        self._queue: queue.Queue[str] = queue.Queue()
+        if runner is not None:
+            threading.Thread(target=self._work, daemon=True).start()
 
     def submit(self, filename: str, content: bytes) -> str:
         task_id = uuid.uuid4().hex
-        self.tasks[task_id] = {"status": "queued", "filename": filename, "content": content}
+        task_dir = self._root / task_id
+        task_dir.mkdir(parents=True)
+        path = task_dir / (Path(filename).name or "upload")
+        path.write_bytes(content)
+        self.tasks[task_id] = {"status": "queued", "path": path}
+        self._queue.put(task_id)
         return task_id
 
     def get(self, task_id: str) -> dict[str, Any] | None:
         return self.tasks.get(task_id)
+
+    def expire(self) -> None:
+        """ลบงานที่จบแล้ว (done/failed) นานเกิน TTL พร้อมโฟลเดอร์ชั่วคราว."""
+        if self._ttl is None:
+            return
+        now = self._clock()
+        for task_id, task in list(self.tasks.items()):
+            finished = task.get("finished_at")
+            if finished is not None and now - finished > self._ttl:
+                del self.tasks[task_id]
+                shutil.rmtree(self._root / task_id, ignore_errors=True)
+
+    def _work(self) -> None:
+        while True:
+            task_id = self._queue.get()
+            task = self.tasks[task_id]
+            task["status"] = "running"
+            try:
+                raw = self._runner(task["path"])
+                task["results"] = [ExtractionResult.model_validate(r).model_dump(mode="json") for r in raw]
+                task["finished_at"] = self._clock()
+                task["status"] = "done"
+            except Exception as exc:  # noqa: BLE001 - งานล้มต้องไม่ฆ่า worker
+                task["error"] = str(exc) or type(exc).__name__
+                task["finished_at"] = self._clock()
+                task["status"] = "failed"

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 
@@ -14,9 +15,9 @@ from fin_extractor.io.loader import SUPPORTED_EXTS
 from .store import TaskStore
 
 
-def create_app(store=None) -> FastAPI:
+def create_app(store=None, runner=None) -> FastAPI:
     app = FastAPI()
-    store = store if store is not None else TaskStore()
+    store = store if store is not None else TaskStore(runner=runner)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -34,10 +35,15 @@ def create_app(store=None) -> FastAPI:
         return {"task_id": task_id}
 
     @app.get("/api/v1/ocr/tasks/{task_id}")
-    def get_task(task_id: str) -> dict[str, str]:
+    def get_task(task_id: str) -> dict[str, Any]:
         task = store.get(task_id)
         if task is None:
             raise HTTPException(status_code=404, detail="ไม่พบงาน")
-        return {"task_id": task_id, "status": task["status"]}
+        body: dict[str, Any] = {"task_id": task_id, "status": task["status"]}
+        if "results" in task:
+            body["results"] = task["results"]
+        if "error" in task:
+            body["error"] = task["error"]
+        return body
 
     return app

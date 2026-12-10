@@ -1,10 +1,17 @@
 """เทสต์ HTTP ของ service ผ่าน TestClient เท่านั้น."""
 
+import sys
+import threading
+import time
+
 import cv2
+import psutil
 import numpy as np
 from fastapi.testclient import TestClient
 
 from fin_extractor.api.app import create_app
+from fin_extractor.api.runner import SubprocessRunner
+from fin_extractor.api.store import TaskStore
 
 
 def _png_bytes() -> bytes:
@@ -66,3 +73,122 @@ def test_get_unknown_task_returns_404():
     resp = client.get("/api/v1/ocr/tasks/does-not-exist")
 
     assert resp.status_code == 404
+
+
+URL = "/api/v1/ocr/extract"
+TASKS = "/api/v1/ocr/tasks/"
+
+
+def _submit(client) -> str:
+    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
+    assert resp.status_code == 202
+    return resp.json()["task_id"]
+
+
+def _wait_for(client, task_id, statuses, timeout_s=5.0):
+    """โพลผ่าน HTTP จน status อยู่ใน statuses หรือหมดเวลา (ไม่ sleep ตายตัว)."""
+    deadline = time.monotonic() + timeout_s
+    body = None
+    while time.monotonic() < deadline:
+        body = client.get(TASKS + task_id).json()
+        if body["status"] in statuses:
+            return body
+        time.sleep(0.01)
+    raise AssertionError(f"หมดเวลารอ {statuses}; ล่าสุด={body}")
+
+
+_VALID_RESULT = {"source_file": "doc.png", "engine": "paddle+rules", "data": {}, "status": "ready"}
+
+
+def test_task_becomes_done_with_runner_results():
+    runner = lambda path: [dict(_VALID_RESULT)]  # noqa: E731
+    client = TestClient(create_app(runner=runner))
+    task_id = _submit(client)
+
+    body = _wait_for(client, task_id, {"done", "failed"})
+
+    assert body["status"] == "done"
+    assert body["results"][0]["status"] == "ready"
+    assert body["results"][0]["engine"] == "paddle+rules"
+    assert body["results"][0]["source_file"] == "doc.png"
+
+
+def test_task_fails_without_traceback_when_runner_raises():
+    def runner(path):
+        raise RuntimeError("OCR engine crashed")
+
+    client = TestClient(create_app(runner=runner))
+    task_id = _submit(client)
+
+    body = _wait_for(client, task_id, {"done", "failed"})
+
+    assert body["status"] == "failed"
+    assert "OCR engine crashed" in body["error"]
+    assert "Traceback" not in resp_text(body)
+
+
+def resp_text(body) -> str:
+    return str(body)
+
+
+def test_task_fails_and_child_is_killed_when_subprocess_exceeds_timeout(tmp_path):
+    code = "import os, sys, time, pathlib; pathlib.Path(sys.argv[1], 'pid.txt').write_text(str(os.getpid())); time.sleep(60)"
+    runner = SubprocessRunner(
+        argv_factory=lambda input_path, out_dir: [sys.executable, "-c", code, str(out_dir)],
+        timeout_s=0.5,
+        collect=lambda out_dir: [],
+    )
+    client = TestClient(create_app(store=TaskStore(runner=runner, root=tmp_path)))
+    task_id = _submit(client)
+
+    body = _wait_for(client, task_id, {"done", "failed"})
+
+    assert body["status"] == "failed"
+    assert "timed out" in body["error"]
+    pid = int((tmp_path / task_id / "out" / "pid.txt").read_text())
+    assert not psutil.pid_exists(pid)
+
+
+class _FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def test_expire_removes_finished_task_and_its_temp_dir_after_ttl(tmp_path):
+    clock = _FakeClock()
+    store = TaskStore(runner=lambda path: [dict(_VALID_RESULT)], root=tmp_path, ttl_seconds=60, clock=clock)
+    client = TestClient(create_app(store=store))
+    task_id = _submit(client)
+    _wait_for(client, task_id, {"done"})
+    assert (tmp_path / task_id).exists()
+
+    clock.now += 61
+    store.expire()
+
+    assert client.get(TASKS + task_id).status_code == 404
+    assert not (tmp_path / task_id).exists()
+
+
+def test_second_task_stays_queued_until_first_finishes():
+    release = threading.Event()
+    started = threading.Event()
+
+    def runner(path):
+        started.set()
+        assert release.wait(timeout=10)
+        return [dict(_VALID_RESULT)]
+
+    client = TestClient(create_app(runner=runner))
+    first = _submit(client)
+    second = _submit(client)
+    _wait_for(client, first, {"running"})
+    assert started.is_set()
+
+    assert client.get(TASKS + second).json()["status"] == "queued"
+
+    release.set()
+    _wait_for(client, first, {"done"})
+    assert _wait_for(client, second, {"done"})["status"] == "done"
