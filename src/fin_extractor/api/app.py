@@ -1,0 +1,43 @@
+"""FastAPI app: รับไฟล์ → คิวงาน OCR → ถามสถานะ/ผล.
+
+``create_app(store=None)`` รับ store จากภายนอกได้ เทสต์ใช้ของปลอมแทนได้
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
+
+from fin_extractor.io.loader import SUPPORTED_EXTS
+
+from .store import TaskStore
+
+
+def create_app(store=None) -> FastAPI:
+    app = FastAPI()
+    store = store if store is not None else TaskStore()
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/api/v1/ocr/extract", status_code=202)
+    async def extract(file: UploadFile = File(...)) -> dict[str, str]:
+        ext = Path(file.filename or "").suffix.lower()
+        if ext not in SUPPORTED_EXTS:
+            raise HTTPException(status_code=422, detail=f"ไม่รองรับไฟล์ {ext}")
+        content = await file.read()
+        if not content:
+            raise HTTPException(status_code=422, detail="ไฟล์ว่าง")
+        task_id = store.submit(file.filename or "", content)
+        return {"task_id": task_id}
+
+    @app.get("/api/v1/ocr/tasks/{task_id}")
+    def get_task(task_id: str) -> dict[str, str]:
+        task = store.get(task_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="ไม่พบงาน")
+        return {"task_id": task_id, "status": task["status"]}
+
+    return app
