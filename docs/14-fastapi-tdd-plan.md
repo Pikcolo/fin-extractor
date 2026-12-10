@@ -1,6 +1,6 @@
 # แผน TDD: FastAPI service (เฟส 3)
 
-> สถานะ: แผน ยังไม่มีโค้ด seams และการเลือกคิวงานผ่านการยืนยันของผู้ใช้แล้ว (branch `feature/fastapi-service`)
+> สถานะ: ดู "สถานะ" ท้ายไฟล์ seams และการเลือกคิวงานผ่านการยืนยันของผู้ใช้แล้ว (branch `feature/fastapi-service`)
 
 ## เป้าหมาย
 
@@ -68,3 +68,16 @@ Refactor ไม่อยู่ในลูป ทำที่ขั้น review
 
 - ขนาดไฟล์สูงสุด และ TTL เป็นกี่นาที (ต้องมีที่มา ไม่เดา) — ถามผู้ใช้ตอนถึง slice 2 และ 9
 - รับหลายหน้า (PDF หลายหน้า) ตอบเป็นรายการ `ExtractionResult` ต่อหน้า — ตัดสินตอน slice 5
+
+## สถานะ (2026-12-10)
+
+| รายการ | สถานะ |
+|---|---|
+| slice 1–10 (health, upload/422, task status, worker, runner, timeout, TTL, ทีละงาน) | ทำแล้ว slice 8 และ 10 ผ่านตั้งแต่แรกไม่ใช่ red จริง |
+| kill process tree เมื่อ timeout (`psutil`) | ทำแล้ว red จริง |
+| runner เรียก `sections` จริง + ลบข้อมูลของงานใต้ `data/` | ทำแล้ว (timeout 120 วินาที ผู้ใช้เลือก) |
+| response model (`ExtractionResult` ใน OpenAPI) | ทำแล้ว ไม่ใช้ `exclude_none` เพราะลบ null ใน `data` ด้วย |
+| รันจริง 1 ใบ (`BITKUB-001.jpg`) ผ่าน API | ผ่าน: `done` ใน 48 วินาที 1 หน้า status `check` ข้อมูลของงานใต้ `data/` ถูกลบ |
+| ไฟล์อัปโหลดใน temp ถูกลบ | **ยังไม่** ค้างจนกว่าจะมีตัวกวาด TTL (`expire()` ยังไม่มีใครเรียก) |
+| ขนาดไฟล์สูงสุด, ค่า TTL | รอผู้ใช้กำหนดตัวเลข |
+| RQ + Redis (slice 11–12) | ยังไม่ทำ รอคำตอบเรื่อง WSL/Docker |

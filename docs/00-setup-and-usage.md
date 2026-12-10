@@ -230,3 +230,17 @@ python scripts/eval/compare_file.py 001312                                      
   ตัวเลขและเหตุผลอยู่ใน [05-extraction.md](05-extraction.md) เกณฑ์สถานะใน [05-validation-output.md](05-validation-output.md) และผล preprocess ใน [02-preprocessing.md](02-preprocessing.md#ผลวัดบนสแกนจริง)
 - **LLM ขนาด 3B** ยังสลับ field ยอดเงินได้ ใช้รุ่นใหญ่ขึ้นจะเสถียรกว่า
 - **วันที่:** ถ้าช่องวันที่ถูกบังหรือว่าง ระบบจะหยิบวันที่แรกในเอกสาร ซึ่งอาจไม่ใช่วันที่ออกเอกสาร
+
+## รัน service (FastAPI) และ Swagger UI
+
+ต้องลง extra `api` ก่อน (`pip install -e ".[api]"`) สถานะและแผน: [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md)
+
+```powershell
+.venv\Scripts\python.exe -X utf8 -m uvicorn fin_extractor.api.app:create_cli_app --factory   # http://127.0.0.1:8000
+```
+
+เปิด `http://127.0.0.1:8000/docs` (Swagger UI) ลองตามลำดับ: `GET /health` → `POST /api/v1/ocr/extract` (ไฟล์ใน field `file`) ได้ `task_id` → `GET /api/v1/ocr/tasks/{task_id}` ถามซ้ำจน `done` หรือ `failed`
+
+- `create_cli_app` เรียก `fin_extractor sections` จริงเป็น subprocess ต่อหนึ่งงาน (โหลดโมเดล ใช้ GPU) timeout ต่องานอยู่ที่ `api.timeout_s` ใน `configs/default.yaml` (120 วินาที ผู้ใช้เลือก)
+- ผลของแต่ละงานใต้ `data/01_input … 05_extract` ถูกลบหลังอ่านผล แต่ไฟล์อัปโหลดใน temp ยังค้างจนกว่าจะมีตัวกวาด TTL (ยังไม่ทำ)
+- ฟังที่ `127.0.0.1` เท่านั้น ไม่มี login ห้ามเปิดออกเครือข่าย

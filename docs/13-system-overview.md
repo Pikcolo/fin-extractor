@@ -16,7 +16,7 @@ fin-extractor อ่านภาพหรือ PDF ของเอกสาร�
 | --- | --- | --- |
 | 1 | สถาปัตยกรรมและ data contract | ทำแล้ว: JSON Schema 4.0 สร้างจาก Pydantic · Sync/Async API ยังไม่ออกแบบจริง |
 | 2 | Core OCR และ extraction engine | ทำแล้ว ลึกที่สุด เป็นแกนของโปรเจกต์ |
-| 3 | FastAPI microservice | ยังไม่ทำ (มีแต่ CLI) |
+| 3 | FastAPI microservice | ทำบางส่วน (อัปเดต 2026-12-10): มี 3 endpoint + คิวงาน + runner เรียก CLI จริง ยังขาด TTL อัตโนมัติ ขนาดไฟล์ RQ ดู `docs/14` |
 | 4 | เชื่อมระบบบัญชี + human-in-the-loop | ยังไม่ทำ มีต้นแบบหน้าตรวจ/แก้รายฟิลด์ในเว็บเดโมในเครื่อง |
 | 5 | Deployment, testing, documentation | บางส่วน: มี unit tests และ docs · Docker ยังไม่ทำ · field accuracy มีเครื่องมือ รอ ground truth |
 
@@ -347,12 +347,12 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 
 ## 9. สถานะโปรเจกต์และ roadmap
 
-แกนของระบบ (เฟส 2: preprocess → OCR → สกัด → ตรวจ) เสร็จและมีผลวัดประกอบทุกการตัดสินใจ ส่วน service (FastAPI) การเชื่อมบัญชี และ Docker **ยังไม่มีเลย** ตอนนี้ใช้ผ่าน CLI และเว็บเดโมในเครื่องเท่านั้น
+แกนของระบบ (เฟส 2: preprocess → OCR → สกัด → ตรวจ) เสร็จและมีผลวัดประกอบทุกการตัดสินใจ ส่วน service (FastAPI) ทำบางส่วนแล้ว (อัปเดต 2026-12-10, ดู `docs/14`) การเชื่อมบัญชี และ Docker **ยังไม่มีเลย** ใช้ผ่าน CLI เว็บเดโมในเครื่อง หรือ service ที่รันในเครื่อง
 
 | สถานะ | รายการ |
 | --- | --- |
 | ทำแล้ว | JSON Schema 4.1 · preprocess (ทิศ + เอียง) · ผัง regions + ระบาย QR/บาร์โค้ด · OCR 5 engine ผ่านอินเทอร์เฟซเดียว · ชั้นตรวจความครบ · rules + 3 โปรไฟล์เอกสาร · LLM / hybrid (ปิดไว้) · check 9 ข้อ + status + review + `independent` · หวีช่องเลขภาษี (ใช้ผ่านเว็บเดโม) · `script_check` + lookalike hints · Wilson / Rogan–Gladen · รายงานหลักฐานรายฟิลด์ · เว็บเดโม + เครื่องมือกรอก ground truth |
-| ยังไม่ทำ | กรอก ground truth 18 ใบและวัด field accuracy · ต่อหวีเข้า `run_page` / CLI · FastAPI + คิวงาน + worker แยกต่อ engine (เฟส 3) · หน้าตรวจในระบบจริง + ReviewRecord + export Excel/CSV + เชื่อมบัญชี (เฟส 4) · Dockerfile / docker-compose (เฟส 5) · ตัวตรวจลายมือ · `model_conf` · escalation (อ่านซ้ำด้วย engine ที่สอง) · งบไฮไลต์ต่อใบ · โปรไฟล์ใบลดหนี้/ใบเพิ่มหนี้ · 50 ทวิแยกประเภทเงินได้รายแถว |
+| ยังไม่ทำ | กรอก ground truth 18 ใบและวัด field accuracy · ต่อหวีเข้า `run_page` / CLI · ส่วนที่เหลือของเฟส 3 (TTL/ขนาดไฟล์/RQ ดู `docs/14`) · หน้าตรวจในระบบจริง + ReviewRecord + export Excel/CSV + เชื่อมบัญชี (เฟส 4) · Dockerfile / docker-compose (เฟส 5) · ตัวตรวจลายมือ · `model_conf` · escalation (อ่านซ้ำด้วย engine ที่สอง) · งบไฮไลต์ต่อใบ · โปรไฟล์ใบลดหนี้/ใบเพิ่มหนี้ · 50 ทวิแยกประเภทเงินได้รายแถว |
 | พักไว้ | Decision engine (Jev / Laya / OpenThai-SystemOne) อยู่บน branch `exp/decision-engine` ไม่มีโค้ดบน main (`docs/08`) |
 | ลบแล้ว (ประวัติ) | อ่านทั้งหน้า · คำสั่ง `ocr` · OXR · template รายชนิดเอกสาร · สคริปต์ CER ทั้งหน้า (อยู่ใน git ถึง commit f6cc6eb) |
 

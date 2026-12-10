@@ -10,7 +10,8 @@
 
 - **ทำไปแล้วลึกที่สุดคือเฟส 2** (preprocess, OCR, สกัด, ตรวจ) ซึ่งเป็นแกนของโปรเจกต์ มีผลวัดประกอบทุกการตัดสินใจ
 - **Data contract (เฟส 1) มีแล้ว** เป็น JSON Schema 4.0 ที่สร้างจาก Pydantic
-- **ยังไม่มีเลย:** FastAPI service (เฟส 3), การเชื่อมระบบบัญชีและหน้าตรวจ (เฟส 4), Docker (เฟส 5)
+- **เฟส 3 เริ่มแล้ว (branch `feature/fastapi-service`):** FastAPI service มี 3 endpoint, คิวงานทีละงาน, runner ที่เรียก `sections` เป็น subprocess (timeout 120 วินาที) รันจริงกับ `BITKUB-001.jpg` ได้ผล `done` ใน 48 วินาที ยังไม่มี: ตัวเลข TTL/ขนาดไฟล์ + ตัวกวาดไฟล์ชั่วคราว, RQ/Redis ดู [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md)
+- **ยังไม่มีเลย:** การเชื่อมระบบบัญชีและหน้าตรวจ (เฟส 4), Docker (เฟส 5)
 - **วัดผล (เฟส 5):** มีเครื่องมือ field accuracy ด้วย ground truth ที่กรอกในเครื่อง (สคริปต์ CER บนชุดสังเคราะห์ถูกลบ 2026-11-26) แต่ยังไม่มีคนกรอก ground truth ของสแกนจริง
 - **ลำดับที่แนะนำ:** กรอก ground truth ก่อน แล้วใช้มันปรับ preprocess → OCR → post-process ทีละตัวแปร จากนั้นค่อยห่อเป็น service
 
@@ -37,7 +38,7 @@
 | Cross-check ตัวเลข | **ทำแล้ว** | checksum เลขภาษี, ผลรวมรายการ, ส่วนลด, ก่อน VAT + VAT = รวม, อัตรา VAT, ช่วงวันที่ ([05-validation-output](05-validation-output.md)) |
 | LLM ช่วยสกัด | **ทำแล้ว ปิดเป็นค่าตั้งต้น** | `--llm on/hybrid` ใช้ Ollama ในเครื่อง (`qwen2.5:3b`) วัดบนผัง regions 2026-11-26: winner แต่งค่า 33 ค่า (หลังเลิก template) · hybrid auto 5 → 6 (failed เท่า rules: 1311, 1312) ไม่มีค่าที่ไม่อยู่ในข้อความ ([05-extraction](05-extraction.md) §5D) ยังให้ rules นำ |
 
-### เฟส 3: FastAPI Microservice — **ยังไม่ทำ**
+### เฟส 3: FastAPI Microservice — **ทำบางส่วน** (ดู [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md) หัวข้อ "สถานะ")
 
 ตอนนี้มีแต่ CLI (`python -m fin_extractor sections …`) ไม่มี `POST /api/v1/ocr/extract`, `GET /tasks/{id}`, `/health`
 ส่วนที่นำไปใช้ได้ทันที: Pydantic model ของผลลัพธ์ (`ExtractionResult`), โครงเก็บไฟล์ใต้ `data/` แยกขั้น
