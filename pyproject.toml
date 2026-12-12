@@ -40,4 +40,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: รันของจริง (OCR/GPU) เปิดด้วย env เท่านั้น"]
 pythonpath = ["src"]

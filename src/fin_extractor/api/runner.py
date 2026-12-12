@@ -1,6 +1,6 @@
 """Runner: รันคำสั่งใน child process แล้วอ่านไฟล์ JSON ผลที่ child เขียนไว้.
 
-``argv_factory(input_path, out_dir) -> list[str]`` สร้างคำสั่ง, ``collect(out_dir) -> list[dict]`` อ่านผล
+``argv_factory(input_path, out_dir, engine) -> list[str]`` สร้างคำสั่ง, ``collect(out_dir, engine) -> list[dict]`` อ่านผล
 ``timeout_s`` ไม่มีค่าเริ่มต้น (ยังไม่ตัดสินใจ ผู้ใช้ต้องกำหนดเอง)
 """
 
@@ -63,30 +63,33 @@ def _kill_tree(pid: int) -> None:
 class SubprocessRunner:
     def __init__(
         self,
-        argv_factory: Callable[[Path, Path], list[str]],
+        argv_factory: Callable[[Path, Path, str], list[str]],
         timeout_s: float,
-        collect: Callable[[Path], list[dict]],
-        cleanup: Callable[[Path], None] | None = None,
+        collect: Callable[[Path, str], list[dict]],
+        cleanup: Callable[[Path, str], None] | None = None,
+        default_engine: str | None = None,
     ) -> None:
+        self._default_engine = default_engine
         self._cleanup = cleanup
         self._argv_factory = argv_factory
         self._timeout_s = timeout_s
         self._collect = collect
 
     @property
-    def argv_factory(self) -> Callable[[Path, Path], list[str]]:
+    def argv_factory(self) -> Callable[[Path, Path, str], list[str]]:
         return self._argv_factory
 
     @property
     def timeout_s(self) -> float:
         return self._timeout_s
 
-    def __call__(self, input_path: Path) -> list[dict]:
+    def __call__(self, input_path: Path, engine: str | None = None) -> list[dict]:
+        engine = engine if engine is not None else self._default_engine
         out_dir = input_path.parent / "out"
         out_dir.mkdir(exist_ok=True)
         try:
             proc = subprocess.Popen(
-                self._argv_factory(input_path, out_dir),
+                self._argv_factory(input_path, out_dir, engine),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
@@ -101,10 +104,10 @@ class SubprocessRunner:
             if proc.returncode != 0:
                 tail = (stderr or "").strip()[-300:]
                 raise RuntimeError(f"child exit {proc.returncode}: {tail}")
-            return self._collect(out_dir)
+            return self._collect(out_dir, engine)
         finally:
             if self._cleanup is not None:
-                self._cleanup(input_path)
+                self._cleanup(input_path, engine)
 
 
 def _page_key(p: Path) -> tuple[str, int]:
@@ -118,9 +121,10 @@ DEFAULT_BASE_ARGV = [sys.executable, "-X", "utf8", "-m", "fin_extractor", "secti
 
 def make_cli_runner(
     cfg: dict,
-    engine: str = "openthai",
+    engine: str = "openthai",  # engine ตั้งต้น (งานที่ไม่ระบุ engine ใช้ตัวนี้)
     timeout_s: float | None = None,
     base_argv: list[str] | None = None,
+    config_path: str | None = None,
 ) -> SubprocessRunner:
     """Runner ที่เรียก ``fin_extractor sections`` จริง (``base_argv`` ไว้ให้เทสต์ใส่คำสั่งปลอมแทน).
 
@@ -130,19 +134,25 @@ def make_cli_runner(
         timeout_s = cfg["api"]["timeout_s"]
     if base_argv is None:
         base_argv = DEFAULT_BASE_ARGV
+    if config_path is not None:
+        # --config เป็น flag global ของ CLI ต้องมาก่อนชื่อคำสั่งย่อย (เหมือน `common` ใน cli.py); base_argv ลงท้ายด้วยคำสั่งย่อย
+        if base_argv and base_argv[-1] == "sections":
+            base_argv = [*base_argv[:-1], "--config", str(config_path), "sections"]
+        else:
+            base_argv = [*base_argv, "--config", str(config_path)]
     paths = DataPaths(cfg)
 
-    def argv_factory(input_path: Path, out_dir: Path) -> list[str]:
+    def argv_factory(input_path: Path, out_dir: Path, engine: str) -> list[str]:
         input_dir = paths.root / INPUT_FOLDER / dataset_of(input_path)
         input_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(input_path, input_dir / input_path.name)
         return [*base_argv, str(input_dir), "--engine", engine]
 
-    def collect(out_dir: Path) -> list[dict]:
+    def collect(out_dir: Path, engine: str) -> list[dict]:
         base = paths.final(engine, dataset_of(out_dir.parent), "rules", REGIONS_VARIANT)
         return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(iter_results(base, "*.json"), key=_page_key)]
 
-    def cleanup(input_path: Path) -> None:
+    def cleanup(input_path: Path, engine: str) -> None:
         ds = dataset_of(input_path)
         for d in (
             paths.root / INPUT_FOLDER / ds,
@@ -153,4 +163,4 @@ def make_cli_runner(
         ):
             shutil.rmtree(d, ignore_errors=True)
 
-    return SubprocessRunner(argv_factory=argv_factory, timeout_s=timeout_s, collect=collect, cleanup=cleanup)
+    return SubprocessRunner(argv_factory=argv_factory, timeout_s=timeout_s, collect=collect, cleanup=cleanup, default_engine=engine)

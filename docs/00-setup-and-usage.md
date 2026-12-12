@@ -239,6 +239,10 @@ python scripts/eval/compare_file.py 001312                                      
 .venv\Scripts\python.exe -X utf8 -m uvicorn fin_extractor.api.app:create_cli_app --factory   # http://127.0.0.1:8000
 ```
 
+หรือแบบสั้น (ฟังที่ `127.0.0.1` เท่านั้น เปลี่ยน host ไม่ได้โดยตั้งใจ): `python -m fin_extractor.api [--port 8000] [--config my.yaml]`
+
+`POST /api/v1/ocr/extract` รับ field `engine` เพิ่มได้ (ค่าตั้งต้น `openthai` ค่าอื่นที่ไม่รู้จักได้ 422)
+
 เปิด `http://127.0.0.1:8000/docs` (Swagger UI) ลองตามลำดับ: `GET /health` → `POST /api/v1/ocr/extract` (ไฟล์ใน field `file`) ได้ `task_id` → `GET /api/v1/ocr/tasks/{task_id}` ถามซ้ำจน `done` หรือ `failed`
 
 - `create_cli_app` เรียก `fin_extractor sections` จริงเป็น subprocess ต่อหนึ่งงาน (โหลดโมเดล ใช้ GPU) timeout ต่องานอยู่ที่ `api.timeout_s` ใน `configs/default.yaml` (120 วินาที ผู้ใช้เลือก)

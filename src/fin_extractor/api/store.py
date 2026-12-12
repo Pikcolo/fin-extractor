@@ -1,6 +1,6 @@
 """ที่เก็บงาน OCR ในหน่วยความจำ + worker thread เดียว (ทีละงาน เพราะ GPU เดียว).
 
-runner: ``runner(input_path: Path) -> list[dict]`` คืน dict รูป ExtractionResult ต่อหน้า
+runner: ``runner(input_path: Path, engine: str) -> list[dict]`` คืน dict รูป ExtractionResult ต่อหน้า
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ DEFAULT_ROOT = Path(tempfile.gettempdir()) / "fin_extractor_api"  # ที่เ
 class TaskStore:
     def __init__(
         self,
-        runner: Callable[[Path], list[dict]] | None = None,
+        runner: Callable[[Path, str], list[dict]] | None = None,
         root: Path | None = None,
         ttl_seconds: float | None = None,
         clock: Callable[[], float] = time.monotonic,
@@ -35,7 +35,8 @@ class TaskStore:
         self._runner = runner
         self._root = Path(root) if root is not None else DEFAULT_ROOT
         # งานอยู่ในหน่วยความจำ ของเหลือจากรอบก่อน/โปรเซสที่ถูกฆ่าจึงไม่มีใครเข้าถึงได้อีก: ล้างทิ้งตอนเริ่ม
-        if self._root.exists():
+        # เฉพาะ root ตั้งต้นที่ store เป็นเจ้าของ; root ที่ผู้เรียกส่งมาเองไม่เคยถูกล้าง (อาจมีของคนอื่นอยู่)
+        if root is None and self._root.exists():
             for leftover in self._root.iterdir():
                 if leftover.is_dir() and not leftover.is_symlink():
                     shutil.rmtree(leftover, ignore_errors=True)
@@ -45,13 +46,13 @@ class TaskStore:
         if runner is not None:
             threading.Thread(target=self._work, daemon=True).start()
 
-    def submit(self, filename: str, content: bytes) -> str:
+    def submit(self, filename: str, content: bytes, engine: str = "openthai") -> str:
         task_id = uuid.uuid4().hex
         task_dir = self._root / task_id
         task_dir.mkdir(parents=True)
         path = task_dir / (Path(filename).name or "upload")
         path.write_bytes(content)
-        self.tasks[task_id] = {"status": "queued", "path": path}
+        self.tasks[task_id] = {"status": "queued", "path": path, "engine": engine}
         self._queue.put(task_id)
         return task_id
 
@@ -75,7 +76,7 @@ class TaskStore:
             task = self.tasks[task_id]
             task["status"] = "running"
             try:
-                raw = self._runner(task["path"])
+                raw = self._runner(task["path"], task["engine"])
                 task["results"] = [ExtractionResult.model_validate(r).model_dump(mode="json") for r in raw]
                 task["finished_at"] = self._clock()
                 task["status"] = "done"

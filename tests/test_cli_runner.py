@@ -29,7 +29,7 @@ def test_default_argv_runs_sections_on_dataset_named_after_task_dir(tmp_path):
     runner = make_cli_runner(_cfg(tmp_path))
     doc = _upload(tmp_path)
 
-    argv = runner.argv_factory(doc, doc.parent / "out")
+    argv = runner.argv_factory(doc, doc.parent / "out", "openthai")
 
     assert argv == [
         sys.executable, "-X", "utf8", "-m", "fin_extractor", "sections",
@@ -118,3 +118,26 @@ def test_sweep_orphan_datasets_removes_only_task_id_named_dirs_in_all_five_folde
 
     for top in ("01_input", "02_preprocess", "03_sections", "04_ocr", "05_extract"):
         assert sorted(p.name for p in (data / top).iterdir()) == sorted(keep)
+
+
+def test_requested_engine_goes_into_argv_and_results_come_from_that_engines_folder(tmp_path):
+    runner = make_cli_runner(_cfg(tmp_path), base_argv=_fake_cli(tmp_path / "data"))
+    doc = _upload(tmp_path)
+
+    argv = runner.argv_factory(doc, doc.parent / "out", "typhoon")
+    results = runner(doc, "typhoon")
+
+    assert argv[-2:] == ["--engine", "typhoon"]
+    assert results == [{"page": "doc_p1", "inputs": ["doc.png"], "engine": "typhoon"}]
+
+
+def test_config_path_goes_before_the_subcommand_as_global_flag(tmp_path):
+    runner = make_cli_runner(_cfg(tmp_path), config_path="my.yaml")
+    doc = _upload(tmp_path)
+
+    argv = runner.argv_factory(doc, doc.parent / "out", "openthai")
+
+    assert argv == [
+        sys.executable, "-X", "utf8", "-m", "fin_extractor", "--config", "my.yaml", "sections",
+        str(tmp_path / "data" / "01_input" / "abc123"), "--engine", "openthai",
+    ]

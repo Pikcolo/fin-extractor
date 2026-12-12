@@ -9,14 +9,14 @@ import pytest
 from fin_extractor.api.runner import SubprocessRunner
 
 
-def _collect(out_dir):
+def _collect(out_dir, engine):
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(out_dir.glob("*.json"))]
 
 
 def test_runner_returns_json_written_by_child(tmp_path):
     code = "import sys, pathlib; pathlib.Path(sys.argv[1], 'p1.json').write_text('{\"page\": 1}')"
     runner = SubprocessRunner(
-        argv_factory=lambda input_path, out_dir: [sys.executable, "-c", code, str(out_dir)],
+        argv_factory=lambda input_path, out_dir, engine: [sys.executable, "-c", code, str(out_dir)],
         timeout_s=10,
         collect=_collect,
     )
@@ -31,7 +31,7 @@ def test_runner_returns_json_written_by_child(tmp_path):
 def test_runner_raises_runtime_error_with_stderr_tail_on_nonzero_exit(tmp_path):
     code = "import sys; sys.stderr.write('boom reason'); sys.exit(3)"
     runner = SubprocessRunner(
-        argv_factory=lambda input_path, out_dir: [sys.executable, "-c", code],
+        argv_factory=lambda input_path, out_dir, engine: [sys.executable, "-c", code],
         timeout_s=10,
         collect=_collect,
     )
@@ -51,7 +51,7 @@ def test_timeout_kills_grandchild_process_too(tmp_path):
         "time.sleep(60)"
     )
     runner = SubprocessRunner(
-        argv_factory=lambda input_path, out_dir: [sys.executable, "-c", parent, str(out_dir)],
+        argv_factory=lambda input_path, out_dir, engine: [sys.executable, "-c", parent, str(out_dir)],
         timeout_s=1.5,
         collect=_collect,
     )
