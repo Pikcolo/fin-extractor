@@ -17,6 +17,9 @@ from typing import Any, Callable
 from fin_extractor.schema import ExtractionResult
 
 
+DEFAULT_ROOT = Path(tempfile.gettempdir()) / "fin_extractor_api"  # ที่เก็บไฟล์งานตั้งต้น (คงที่ ล้างตอนเริ่ม store)
+
+
 class TaskStore:
     def __init__(
         self,
@@ -30,7 +33,14 @@ class TaskStore:
         self._clock = clock
         self.tasks: dict[str, dict[str, Any]] = {}
         self._runner = runner
-        self._root = Path(root) if root is not None else Path(tempfile.mkdtemp(prefix="fin_extractor_"))
+        self._root = Path(root) if root is not None else DEFAULT_ROOT
+        # งานอยู่ในหน่วยความจำ ของเหลือจากรอบก่อน/โปรเซสที่ถูกฆ่าจึงไม่มีใครเข้าถึงได้อีก: ล้างทิ้งตอนเริ่ม
+        if self._root.exists():
+            for leftover in self._root.iterdir():
+                if leftover.is_dir() and not leftover.is_symlink():
+                    shutil.rmtree(leftover, ignore_errors=True)
+                else:
+                    leftover.unlink(missing_ok=True)
         self._queue: queue.Queue[str] = queue.Queue()
         if runner is not None:
             threading.Thread(target=self._work, daemon=True).start()

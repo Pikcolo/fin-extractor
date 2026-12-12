@@ -202,7 +202,7 @@ def test_cli_app_post_then_poll_returns_results_from_fake_cli_output(tmp_path):
         "out.mkdir(parents=True);"
         "(out / 'doc_p1.json').write_text(json.dumps({'source_file': 'doc.png', 'engine': 'openthai+rules', 'data': {}, 'status': 'ready'}))"
     )
-    cfg = {"api": {"timeout_s": 120}, "paths": {"data_dir": str(tmp_path / "data")}}
+    cfg = {"api": {"timeout_s": 120, "max_upload_mb": 10, "ttl_seconds": 1800}, "paths": {"data_dir": str(tmp_path / "data")}}
     client = TestClient(create_cli_app(cfg, base_argv=[sys.executable, "-c", code]))
     task_id = _submit(client)
 
@@ -261,3 +261,100 @@ def test_done_result_serializes_money_as_string_and_keeps_null_fields_as_null():
     assert data["total_amount"] == "47.56"
     assert "vat_amount" in data and data["vat_amount"] is None
     assert data["vendor"]["tax_id"] is None
+
+
+def test_upload_over_limit_gets_413_and_creates_no_task(tmp_path):
+    store = TaskStore(root=tmp_path)
+    client = TestClient(create_app(store=store, max_upload_bytes=10))
+
+    resp = client.post(URL, files={"file": ("doc.png", b"x" * 11, "image/png")})
+
+    assert resp.status_code == 413
+    assert client.get(TASKS + "0" * 32).status_code == 404
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_upload_exactly_at_limit_is_accepted():
+    client = TestClient(create_app(max_upload_bytes=10))
+
+    resp = client.post(URL, files={"file": ("doc.png", b"x" * 10, "image/png")})
+
+    assert resp.status_code == 202
+
+
+def test_cli_app_takes_upload_limit_from_config_in_megabytes(tmp_path):
+    cfg = {"api": {"timeout_s": 120, "max_upload_mb": 1, "ttl_seconds": 1800}, "paths": {"data_dir": str(tmp_path / "data")}}
+    client = TestClient(create_cli_app(cfg, base_argv=[sys.executable, "-c", "pass"]))
+
+    at_limit = client.post(URL, files={"file": ("doc.png", b"x" * 1024 * 1024, "image/png")})
+    over = client.post(URL, files={"file": ("doc.png", b"x" * (1024 * 1024 + 1), "image/png")})
+
+    assert at_limit.status_code == 202
+    assert over.status_code == 413
+
+
+def _wait_until(predicate, timeout_s=5.0):
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_background_sweeper_removes_expired_task_and_dir_without_manual_expire(tmp_path):
+    clock = _FakeClock()
+    store = TaskStore(runner=lambda path: [dict(_VALID_RESULT)], root=tmp_path, ttl_seconds=60, clock=clock)
+    with TestClient(create_app(store=store, sweep_interval_s=0.01)) as client:
+        task_id = _submit(client)
+        _wait_for(client, task_id, {"done"})
+        assert (tmp_path / task_id).exists()
+
+        clock.now += 61
+
+        assert _wait_until(lambda: client.get(TASKS + task_id).status_code == 404)
+        assert _wait_until(lambda: not (tmp_path / task_id).exists())
+
+
+def test_cli_app_expires_finished_task_after_ttl_from_config(tmp_path):
+    code = (
+        "import json, pathlib, sys;"
+        "d = pathlib.Path(sys.argv[1]);"
+        f"out = pathlib.Path({str(tmp_path / 'data')!r}, '05_extract', d.name, sys.argv[3], 'regions-luma', 'rules');"
+        "out.mkdir(parents=True);"
+        "(out / 'doc_p1.json').write_text(json.dumps({'source_file': 'doc.png', 'engine': 'openthai+rules', 'data': {}, 'status': 'ready'}))"
+    )
+    cfg = {"api": {"timeout_s": 120, "max_upload_mb": 10, "ttl_seconds": 60}, "paths": {"data_dir": str(tmp_path / "data")}}
+    clock = _FakeClock()
+    app = create_cli_app(cfg, base_argv=[sys.executable, "-c", code], clock=clock, sweep_interval_s=0.01)
+    with TestClient(app) as client:
+        task_id = _submit(client)
+        _wait_for(client, task_id, {"done"})
+
+        clock.now += 61
+
+        assert _wait_until(lambda: client.get(TASKS + task_id).status_code == 404)
+
+
+def test_store_startup_removes_leftovers_from_earlier_runs(tmp_path):
+    stale = tmp_path / ("a" * 32)
+    stale.mkdir()
+    (stale / "doc.png").write_bytes(b"x")
+    (tmp_path / "stray.txt").write_bytes(b"x")
+
+    TaskStore(root=tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_cli_app_creation_sweeps_orphan_task_datasets_but_keeps_named_datasets(tmp_path):
+    orphan = tmp_path / "data" / "04_ocr" / ("b" * 32) / "openthai"
+    named = tmp_path / "data" / "04_ocr" / "finance_doc_scan"
+    orphan.mkdir(parents=True)
+    named.mkdir(parents=True)
+    cfg = {"api": {"timeout_s": 120, "max_upload_mb": 10, "ttl_seconds": 1800}, "paths": {"data_dir": str(tmp_path / "data")}}
+
+    create_cli_app(cfg, base_argv=[sys.executable, "-c", "pass"])
+
+    assert not orphan.parent.exists()
+    assert named.exists()

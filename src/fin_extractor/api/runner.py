@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,27 @@ from fin_extractor.paths import DataPaths, dataset_of, iter_results
 from fin_extractor.sections.read import REGIONS_VARIANT
 
 INPUT_FOLDER = "01_input"  # paths.py ไม่มี accessor ของโฟลเดอร์อินพุต (ดูโครงใน docstring ของ paths.py)
+
+TASK_ID_RE = re.compile(r"[0-9a-f]{32}")  # รูปแบบ task id (uuid4().hex) = ชื่อ dataset ของงาน API
+
+
+def sweep_orphan_datasets(cfg: dict) -> None:
+    """ลบโฟลเดอร์ dataset ที่ชื่อเป็น task id (hex 32 ตัวพิมพ์เล็กเป๊ะ) ใต้ 5 โฟลเดอร์ข้อมูล ที่ค้างจากโปรเซสที่ถูกฆ่า; อย่างอื่นไม่แตะ."""
+    paths = DataPaths(cfg)
+    probe, engine = "x", "e"
+    tops = (
+        paths.root / INPUT_FOLDER,
+        paths.preprocess(probe).parents[1],
+        paths.sections(probe).parents[1],
+        paths.ocr_engine(engine, probe).parents[1],
+        paths.final(engine, probe, "rules", REGIONS_VARIANT).parents[3],
+    )
+    for top in tops:
+        if not top.is_dir():
+            continue
+        for d in top.iterdir():
+            if d.is_dir() and TASK_ID_RE.fullmatch(d.name):
+                shutil.rmtree(d, ignore_errors=True)
 
 
 def _kill_tree(pid: int) -> None:

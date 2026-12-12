@@ -102,3 +102,19 @@ def test_results_come_back_in_numeric_page_order(tmp_path):
     results = runner(doc)
 
     assert [r["page"] for r in results] == ["doc_p1", "doc_p2", "doc_p10"]
+
+
+def test_sweep_orphan_datasets_removes_only_task_id_named_dirs_in_all_five_folders(tmp_path):
+    from fin_extractor.api.runner import sweep_orphan_datasets
+
+    data = tmp_path / "data"
+    task_id = "0123456789abcdef0123456789abcdef"
+    keep = ["finance_doc_scan", task_id[:31], task_id[:31] + "g"]
+    for top in ("01_input", "02_preprocess", "03_sections", "04_ocr", "05_extract"):
+        for name in [task_id, *keep]:
+            (data / top / name / "x").mkdir(parents=True)
+
+    sweep_orphan_datasets(_cfg(tmp_path))
+
+    for top in ("01_input", "02_preprocess", "03_sections", "04_ocr", "05_extract"):
+        assert sorted(p.name for p in (data / top).iterdir()) == sorted(keep)
