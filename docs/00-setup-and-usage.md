@@ -241,7 +241,7 @@ python scripts/eval/compare_file.py 001312                                      
 
 หรือแบบสั้น (ฟังที่ `127.0.0.1` เท่านั้น เปลี่ยน host ไม่ได้โดยตั้งใจ): `python -m fin_extractor.api [--port 8000] [--config my.yaml]`
 
-`POST /api/v1/ocr/extract` รับ field `engine` เพิ่มได้ (ค่าตั้งต้น `openthai` ค่าอื่นที่ไม่รู้จักได้ 422)
+service ใช้ engine `openthai` เสมอ (ไม่มีช่อง `engine` ใน request) และสกัดแบบ **hybrid** เป็นค่าตั้งต้น (rules นำ LLM เติมเฉพาะช่องที่ค้าง) จึงต้องเปิด **Ollama** และมีโมเดล `qwen2.5:3b` (`ollama pull qwen2.5:3b`) ถ้า Ollama ไม่ขึ้นงานยังจบ `done` ด้วยผล rules ล้วน (เห็นแค่ warning ใน log ของ child) · เปลี่ยนเป็น rules ล้วนโดยตั้ง `api.extractor: rules` ใน `configs/default.yaml` หรือไฟล์ที่ส่งด้วย `--config`
 
 เปิด `http://127.0.0.1:8000/docs` (Swagger UI) ลองตามลำดับ: `GET /health` → `POST /api/v1/ocr/extract` (ไฟล์ใน field `file`) ได้ `task_id` → `GET /api/v1/ocr/tasks/{task_id}` ถามซ้ำจน `done` หรือ `failed`
 

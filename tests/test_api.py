@@ -493,3 +493,26 @@ def test_extract_form_offers_only_the_file_field():
     schema = client.get("/openapi.json").json()["components"]["schemas"]["Body_extract_api_v1_ocr_extract_post"]
 
     assert set(schema["properties"]) == {"file"}
+
+
+def test_default_config_makes_the_cli_app_run_the_hybrid_extractor(tmp_path):
+    import copy
+
+    from fin_extractor.config import load_config
+
+    cfg = copy.deepcopy(load_config())
+    cfg["paths"]["data_dir"] = str(tmp_path / "data")
+    code = (
+        "import json, pathlib, sys;"
+        "d = pathlib.Path(sys.argv[1]);"
+        f"out = pathlib.Path({str(tmp_path / 'data')!r}, '05_extract', d.name, sys.argv[3], 'regions-luma', 'hybrid');"
+        "out.mkdir(parents=True);"
+        "(out / 'doc_p1.json').write_text(json.dumps({'source_file': 'doc.png', 'engine': ' '.join(sys.argv[2:]).split(' ', 1)[1], 'data': {}, 'status': 'ready'}))"
+    )
+    client = TestClient(create_cli_app(cfg, base_argv=[sys.executable, "-c", code]))
+    task_id = _submit(client)
+
+    body = _wait_for(client, task_id, {"done", "failed"})
+
+    assert body["status"] == "done"
+    assert body["results"][0]["engine"] == "openthai --llm hybrid"

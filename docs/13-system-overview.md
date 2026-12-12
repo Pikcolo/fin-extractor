@@ -16,7 +16,7 @@ fin-extractor อ่านภาพหรือ PDF ของเอกสาร�
 | --- | --- | --- |
 | 1 | สถาปัตยกรรมและ data contract | ทำแล้ว: JSON Schema 4.0 สร้างจาก Pydantic · Sync/Async API ยังไม่ออกแบบจริง |
 | 2 | Core OCR และ extraction engine | ทำแล้ว ลึกที่สุด เป็นแกนของโปรเจกต์ |
-| 3 | FastAPI microservice | ทำบางส่วน (อัปเดต 2026-12-10): มี 3 endpoint + คิวงาน + runner เรียก CLI จริง ยังขาด TTL อัตโนมัติ ขนาดไฟล์ RQ ดู `docs/14` |
+| 3 | FastAPI microservice | ทำบางส่วน (อัปเดต 2026-12-10): มี 3 endpoint + คิวงาน + runner เรียก CLI จริง ยังขาด TTL อัตโนมัติ ขนาดไฟล์ RQ ดู `docs/14` · service สกัดแบบ hybrid (`api.extractor`, ต้องมี Ollama) ต่างจาก CLI ที่ค่าตั้งต้นเป็น `--llm off` |
 | 4 | เชื่อมระบบบัญชี + human-in-the-loop | ยังไม่ทำ มีต้นแบบหน้าตรวจ/แก้รายฟิลด์ในเว็บเดโมในเครื่อง |
 | 5 | Deployment, testing, documentation | บางส่วน: มี unit tests และ docs · Docker ยังไม่ทำ · field accuracy มีเครื่องมือ รอ ground truth |
 

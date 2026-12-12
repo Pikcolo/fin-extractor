@@ -150,3 +150,18 @@ def test_extract_only_selects_files_by_name_suffix_but_keeps_the_per_file_layout
     assert [f["output"] for f in m["files"]] == ["b/b_p1.json"]
     assert not (ex / "a").exists() and not (ex / "c").exists()
     capsys.readouterr()
+
+
+def test_sections_accepts_llm_hybrid_and_defaults_to_off(env):
+    parse = cli.build_parser().parse_args
+    assert parse(["sections", str(env.src), "--llm", "hybrid"]).llm == "hybrid"
+    assert parse(["sections", str(env.src)]).llm == "off"
+
+
+def test_extract_stage_argv_passes_the_llm_choice_through(env):
+    args = cli.build_parser().parse_args(["--config", "my.yaml", "sections", "in_dir", "--llm", "hybrid", "--only", "1309"])
+    args.variant = "regions-luma"
+    assert cli.extract_stage_argv(args) == [
+        "--config", "my.yaml", "extract", "in_dir", "--engine", "openthai", "--llm", "hybrid",
+        "--variant", "regions-luma", "--profile", "default", "--only", "1309",
+    ]

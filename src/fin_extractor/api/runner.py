@@ -125,6 +125,7 @@ def make_cli_runner(
     timeout_s: float | None = None,
     base_argv: list[str] | None = None,
     config_path: str | None = None,
+    extractor: str | None = None,
 ) -> SubprocessRunner:
     """Runner ที่เรียก ``fin_extractor sections`` จริง (``base_argv`` ไว้ให้เทสต์ใส่คำสั่งปลอมแทน).
 
@@ -140,16 +141,20 @@ def make_cli_runner(
             base_argv = [*base_argv[:-1], "--config", str(config_path), "sections"]
         else:
             base_argv = [*base_argv, "--config", str(config_path)]
+    if extractor is None:
+        extractor = cfg.get("api", {}).get("extractor", "rules")
+    if extractor not in ("rules", "hybrid"):
+        raise ValueError(f"extractor ต้องเป็น rules หรือ hybrid ไม่ใช่ {extractor!r}")
     paths = DataPaths(cfg)
 
     def argv_factory(input_path: Path, out_dir: Path, engine: str) -> list[str]:
         input_dir = paths.root / INPUT_FOLDER / dataset_of(input_path)
         input_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(input_path, input_dir / input_path.name)
-        return [*base_argv, str(input_dir), "--engine", engine]
+        return [*base_argv, str(input_dir), "--engine", engine, *(["--llm", "hybrid"] if extractor == "hybrid" else [])]
 
     def collect(out_dir: Path, engine: str) -> list[dict]:
-        base = paths.final(engine, dataset_of(out_dir.parent), "rules", REGIONS_VARIANT)
+        base = paths.final(engine, dataset_of(out_dir.parent), "hybrid" if extractor == "hybrid" else "rules", REGIONS_VARIANT)
         return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(iter_results(base, "*.json"), key=_page_key)]
 
     def cleanup(input_path: Path, engine: str) -> None:

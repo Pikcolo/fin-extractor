@@ -99,6 +99,12 @@ def cmd_extract(args, cfg) -> None:
     print(f"manifest: {run.dir / 'manifest.json'}")
 
 
+def extract_stage_argv(args) -> list[str]:
+    """argv ของขั้น extract ที่ cmd_sections เรียก (ส่ง --llm ต่อจาก args)."""
+    return [*(["--config", args.config] if args.config else []), "extract", args.input, "--engine", args.engine, "--llm", args.llm,
+            "--variant", args.variant, "--profile", args.profile, *(["--only", *args.only] if args.only else [])]
+
+
 def cmd_sections(args, cfg) -> None:
     """flow หลักห้าขั้น: preprocess → layout → images → ocr → extract (ขั้นที่ผลยังใช้ได้ถูกข้าม ดู sections/flow.py)."""
     from .sections.build import build_images, build_layouts
@@ -171,8 +177,7 @@ def cmd_sections(args, cfg) -> None:
                 print(f"ชั้นตรวจความครบ: {sum(bool(c['flagged']) for c in checked)}/{len(checked)} ไฟล์มีส่วนที่อ่านไม่ครบ (แนบข้อความเสริมใน .md)")
     if "extract" in todo:
         banner("extract")
-        a = parser.parse_args([*common, "extract", args.input, "--engine", args.engine, "--llm", "off",
-                               "--variant", args.variant, "--profile", args.profile, *(["--only", *args.only] if args.only else [])])
+        a = parser.parse_args(extract_stage_argv(args))
         a.func(a, cfg)
     flags = orientation_flags(paths, dataset, stems, args.profile)
     if flags:
@@ -277,6 +282,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="[--layout sections] หดกรอบแต่ละส่วนให้เหลือแค่ข้อความ ตัดพื้นว่างทิ้งก่อนส่ง OCR (trim_box ของโหมด regions ดู sections/graphics.py) "
                         "all = ทุกส่วนทั้งสี่ด้าน · text-lr = เฉพาะส่วนข้อความ หดแค่ซ้าย/ขวา ไม่ใส่ = ไม่หด (ค่าตั้งต้น ผลวัดดู docs/03-sections.md)")
     s.add_argument("--drop-empty-rows", action="store_true", help="[--layout sections] แบบ bin เท่านั้น: ลบแถวตารางที่ช่องตัวเลขว่าง (ดู docs/03-sections.md)")
+    s.add_argument("--llm", choices=["auto", "on", "off", "hybrid"], default="off",
+                   help="ส่งต่อให้ขั้น extract (ความหมายเดียวกับ `extract --llm`) off = rules อย่างเดียว | hybrid = rules นำ LLM เติมช่องที่ยังไม่เสร็จ")
     profile_arg(s)
     s.set_defaults(func=cmd_sections)
 
