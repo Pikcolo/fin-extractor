@@ -370,32 +370,6 @@ def test_cli_app_creation_sweeps_orphan_task_datasets_but_keeps_named_datasets(t
     assert named.exists()
 
 
-def test_runner_receives_engine_requested_in_form_field():
-    seen = []
-
-    def runner(path, engine):
-        seen.append(engine)
-        return [dict(_VALID_RESULT)]
-
-    client = TestClient(create_app(runner=runner))
-    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")}, data={"engine": "typhoon"})
-    assert resp.status_code == 202
-
-    body = _wait_for(client, resp.json()["task_id"], {"done", "failed"})
-
-    assert body["status"] == "done"
-    assert seen == ["typhoon"]
-
-
-def test_unknown_engine_is_rejected_with_422_and_creates_no_task(tmp_path):
-    client = TestClient(create_app(store=TaskStore(root=tmp_path)))
-
-    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")}, data={"engine": "nope"})
-
-    assert resp.status_code == 422
-    assert list(tmp_path.iterdir()) == []
-
-
 def test_cli_app_loads_config_from_config_path(tmp_path):
     conf = tmp_path / "my.yaml"
     conf.write_text(f"api:\n  max_upload_mb: 1\npaths:\n  data_dir: {str(tmp_path / 'data')!r}\n", encoding="utf-8")
@@ -442,8 +416,8 @@ def test_many_threads_submitting_and_polling_while_sweeper_runs_lose_no_task(tmp
             client = TestClient(app)
             for i in range(per_thread):
                 name = f"{'bad' if i % 4 == 0 else 'ok'}_{n}_{i}.png"
-                engine = "typhoon" if i % 2 else "openthai"
-                resp = client.post(URL, files={"file": (name, _png_bytes(), "image/png")}, data={"engine": engine})
+                engine = "openthai"
+                resp = client.post(URL, files={"file": (name, _png_bytes(), "image/png")})
                 assert resp.status_code == 202
                 task_id = resp.json()["task_id"]
                 submitted[task_id] = (name, engine)
@@ -511,3 +485,11 @@ def test_cli_app_default_engine_comes_from_create_cli_app_argument(tmp_path):
 
     assert body["status"] == "done"
     assert body["results"][0]["engine"] == "typhoon"
+
+
+def test_extract_form_offers_only_the_file_field():
+    client = TestClient(create_app())
+
+    schema = client.get("/openapi.json").json()["components"]["schemas"]["Body_extract_api_v1_ocr_extract_post"]
+
+    assert set(schema["properties"]) == {"file"}

@@ -82,7 +82,7 @@ Refactor ไม่อยู่ในลูป ทำที่ขั้น review
 | จำกัดขนาดไฟล์ (413) | ทำแล้ว อ่านเป็นก้อน 64 KiB แต่ Starlette พัก body ไว้ก่อนถึง handler จึงกันหน่วยความจำของ handler ไม่ใช่การรับข้อมูล |
 | ตัวกวาด TTL (thread เรียก `expire()`) และลบไฟล์ temp | ทำแล้ว ช่วงกวาด = TTL จึงงานที่จบแล้วอยู่ได้นานสุดราว 2 เท่าของ TTL |
 | ล้างซากตอนเริ่ม service (temp root ตั้งต้น, dataset ที่ชื่อเป็น 32 ตัวฐานสิบหก) | ทำแล้ว ล้างเฉพาะ root ตั้งต้น ไม่ล้าง root ที่ส่งเข้ามาเอง |
-| เลือก engine ทาง HTTP (`engine` ในฟอร์ม, 422 ถ้าไม่รู้จัก) และ `--config` | ทำแล้ว |
+| engine | ใช้ `openthai` เสมอ ผู้ใช้เลือกไม่ให้เลือก engine ทาง HTTP (2026-12-12; เคยทำเป็นช่อง `engine` แล้วถอดออก) เปลี่ยนค่าตั้งต้นของ service ได้ที่ `create_cli_app(engine=…)` · ส่ง `--config` ให้ CLI ได้ (`config_path`) |
 | `python -m fin_extractor.api [--port N] [--config PATH]` | ทำแล้ว ฟังที่ 127.0.0.1 เท่านั้น |
 | ทดสอบหลาย thread | ทำแล้ว ไม่พบความล้มเหลวจริง จึงไม่ได้เพิ่ม lock |
 | ทดสอบ integration จริงบน `BITKUB-001.jpg` (`FIN_API_INTEGRATION=1`, ติดป้าย `slow`) | ผ่าน: `done` ใน ~52 วินาที ไม่มี dataset ค้างใต้ `data/` |

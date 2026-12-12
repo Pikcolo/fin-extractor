@@ -11,10 +11,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 
 from fin_extractor.io.loader import SUPPORTED_EXTS
-from fin_extractor.readers import ENGINES
 
 from fin_extractor.config import load_config
 
@@ -33,7 +32,7 @@ def create_app(
     sweep_interval_s: float | None = None,
     default_engine: str = "openthai",
 ) -> FastAPI:
-    """``default_engine`` = engine ที่ใช้เมื่อคำขอไม่ระบุ ``engine``
+    """``default_engine`` = engine ที่ใช้กับทุกงาน (ผู้ใช้เลือกไม่ให้ผู้เรียกเลือก engine ทาง HTTP: ใช้ openthai เสมอ)
     ``sweep_interval_s=None`` = ไม่มี sweeper (ไม่มีการลบงานหมดอายุเอง); มีค่า = thread เรียก store.expire() ทุกกี่วินาที."""
     store = store if store is not None else TaskStore(runner=runner)
 
@@ -62,10 +61,7 @@ def create_app(
         return {"status": "ok"}
 
     @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted)
-    async def extract(file: UploadFile = File(...), engine: str | None = Form(None)) -> dict[str, str]:
-        engine = engine or default_engine
-        if engine not in ENGINES:
-            raise HTTPException(status_code=422, detail=f"ไม่รู้จัก engine {engine}: เลือกจาก {list(ENGINES)}")
+    async def extract(file: UploadFile = File(...)) -> dict[str, str]:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in SUPPORTED_EXTS:
             raise HTTPException(status_code=422, detail=f"ไม่รองรับไฟล์ {ext}")
@@ -79,7 +75,7 @@ def create_app(
         content = b"".join(chunks)
         if not content:
             raise HTTPException(status_code=422, detail="ไฟล์ว่าง")
-        task_id = store.submit(file.filename or "", content, engine)
+        task_id = store.submit(file.filename or "", content, default_engine)
         return {"task_id": task_id}
 
     @app.get("/api/v1/ocr/tasks/{task_id}", response_model=TaskStatus)
