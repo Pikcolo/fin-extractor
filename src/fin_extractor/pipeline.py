@@ -88,6 +88,7 @@ def comb_mode(cfg: dict) -> str:
 class FinanceOCRPipeline:
     strategy: str = "winner"  # ค่าตั้งต้นระดับ class (พฤติกรรมเดิม) ``__init__`` ตั้งทับตาม config / --llm hybrid
     last_rejected: list = []
+    llm_failed: bool = False  # LLM ล่มในหน้าล่าสุด (ผลใช้ rules ล้วน) ตั้งใหม่ทุกหน้าใน _extract
 
     def __init__(
         self,
@@ -119,9 +120,10 @@ class FinanceOCRPipeline:
 
     @property
     def engine_name(self) -> str:
+        llm_name = self.llm.name.replace("llm:", "llm-failed:", 1) if self.llm and self.llm_failed else getattr(self.llm, "name", "")
         if self.llm and self.strategy == "hybrid":
-            return f"{self.reader.name}+rules+{self.llm.name}"
-        return self.reader.name + ("+" + self.llm.name if self.llm else "+rules")
+            return f"{self.reader.name}+rules+{llm_name}"
+        return self.reader.name + ("+" + llm_name if self.llm else "+rules")
 
     @staticmethod
     def _incomplete_check() -> ValidationCheck:
@@ -201,6 +203,7 @@ class FinanceOCRPipeline:
         derive_total(rules, Decimal(str(self.cfg["validation"]["amount_tolerance"])))
         chunks = self._chunks_of(lines, raw_text)
         rules.remark = [*extract_remark(lines, profile, rules, chunks), *extract_unmapped(lines, rules, chunks)]
+        self.llm_failed = False
         if not self.llm:
             return rules, dict.fromkeys(flatten(rules), "rules"), {}
         if self.strategy == "hybrid":
@@ -209,6 +212,7 @@ class FinanceOCRPipeline:
             llm = self.llm.extract(normalize_thai(raw_text), profile)  # เหมือน hybrid: LLM ลอก "ํา" (นิคหิต+า) ของ OpenThai มา ค่าจึงไม่ตรงกับบรรทัดที่ normalize แล้ว (ถูกนับว่าไม่พบในข้อความ)
         except Exception as e:  # noqa: BLE001 — LLM ล่ม/ตอบผิด schema → ใช้ rules
             log.warning("LLM extraction failed, falling back to rules: %s", e)
+            self.llm_failed = True
             return rules, dict.fromkeys(flatten(rules), "rules"), {}
         if self._consistency(llm) >= self._consistency(rules):
             (best, best_name), (other, other_name) = (llm, "llm"), (rules, "rules")
@@ -263,6 +267,7 @@ class FinanceOCRPipeline:
                                     focus=unresolved)
         except Exception as e:  # noqa: BLE001 — LLM ล่ม/ตอบผิด schema → ใช้ rules
             log.warning("LLM extraction failed, falling back to rules: %s", e)
+            self.llm_failed = True
             return rules, sources, {}
         merged, accepted, self.last_rejected, agree = merge_llm(
             rules, llm, asked, unresolved, "\n".join(lines), profile, lambda d: self._score(d, profile))

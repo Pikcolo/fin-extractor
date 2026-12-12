@@ -85,6 +85,7 @@ Refactor ไม่อยู่ในลูป ทำที่ขั้น review
 | engine | ใช้ `openthai` เสมอ ผู้ใช้เลือกไม่ให้เลือก engine ทาง HTTP (2026-12-12; เคยทำเป็นช่อง `engine` แล้วถอดออก) เปลี่ยนค่าตั้งต้นของ service ได้ที่ `create_cli_app(engine=…)` · ส่ง `--config` ให้ CLI ได้ (`config_path`) |
 | `python -m fin_extractor.api [--port N] [--config PATH]` | ทำแล้ว ฟังที่ 127.0.0.1 เท่านั้น |
 | สกัดแบบ hybrid (rules นำ + LLM `qwen2.5:3b` ผ่าน Ollama) | ทำแล้ว ผู้ใช้เลือกเมื่อ 2026-12-12: `sections --llm`, `make_cli_runner(extractor=…)`, `api.extractor: hybrid` ใน config (ตั้ง `rules` เพื่อปิด) ผลอ่านจาก `…/regions-luma/hybrid/` · Ollama ไม่ขึ้น = ตกกลับเป็นผล rules (งานยัง `done`) |
+| บอกในผลว่า LLM ล่ม (`engine` ลงท้าย `+llm-failed:<โมเดล>` ต่อหน้า; `status`/`review`/`checks`/schema ไม่เปลี่ยน) | ทำแล้ว `tests/test_llm_failed_engine.py` (4 เทสต์; สองเทสต์ผ่านตั้งแต่แรก พิสูจน์ด้วย mutation) |
 | ทดสอบหลาย thread | ทำแล้ว ไม่พบความล้มเหลวจริง จึงไม่ได้เพิ่ม lock |
 | ทดสอบ integration จริงบน `BITKUB-001.jpg` (`FIN_API_INTEGRATION=1`, ติดป้าย `slow`) | ผ่าน: `done` ใน ~52 วินาที ไม่มี dataset ค้างใต้ `data/` |
 | RQ + Redis (slice 11–12) | ไม่ทำตอนนี้ (ผู้ใช้เลือก) |
