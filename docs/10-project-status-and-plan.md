@@ -10,7 +10,7 @@
 
 - **ทำไปแล้วลึกที่สุดคือเฟส 2** (preprocess, OCR, สกัด, ตรวจ) ซึ่งเป็นแกนของโปรเจกต์ มีผลวัดประกอบทุกการตัดสินใจ
 - **Data contract (เฟส 1) มีแล้ว** เป็น JSON Schema 4.0 ที่สร้างจาก Pydantic
-- **เฟส 3 เริ่มแล้ว (branch `feature/fastapi-service`):** FastAPI service มี 3 endpoint, คิวงานทีละงาน, runner ที่เรียก `sections` เป็น subprocess (timeout 120 วินาที) รันจริงกับ `BITKUB-001.jpg` ได้ผล `done` ใน 48 วินาที ยังไม่มี: ตัวเลข TTL/ขนาดไฟล์ + ตัวกวาดไฟล์ชั่วคราว, RQ/Redis ดู [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md)
+- **เฟส 3 เริ่มแล้ว (branch `feature/fastapi-service`):** FastAPI service มี 3 endpoint, คิวงานทีละงาน, runner ที่เรียก `sections` เป็น subprocess (timeout 120 วินาที) รันจริงกับ `BITKUB-001.jpg` ได้ผล `done` ใน ~52 วินาที (เทสต์ integration) มีจำกัดขนาดไฟล์ 10 MB, TTL 30 นาที พร้อมตัวกวาด, เลือก engine ได้ ยังไม่ทำ RQ/Redis (ผู้ใช้เลือกเลื่อน) ดู [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md)
 - **ยังไม่มีเลย:** การเชื่อมระบบบัญชีและหน้าตรวจ (เฟส 4), Docker (เฟส 5)
 - **วัดผล (เฟส 5):** มีเครื่องมือ field accuracy ด้วย ground truth ที่กรอกในเครื่อง (สคริปต์ CER บนชุดสังเคราะห์ถูกลบ 2026-11-26) แต่ยังไม่มีคนกรอก ground truth ของสแกนจริง
 - **ลำดับที่แนะนำ:** กรอก ground truth ก่อน แล้วใช้มันปรับ preprocess → OCR → post-process ทีละตัวแปร จากนั้นค่อยห่อเป็น service
