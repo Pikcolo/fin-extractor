@@ -243,20 +243,21 @@ python scripts/eval/compare_file.py 001312                                      
 
 service ใช้ engine `openthai` เสมอ (ไม่มีช่อง `engine` ใน request) และสกัดแบบ **hybrid** เป็นค่าตั้งต้น (rules นำ LLM เติมเฉพาะช่องที่ค้าง) จึงต้องเปิด **Ollama** และมีโมเดล `qwen2.5:3b` (`ollama pull qwen2.5:3b`) ถ้า Ollama ไม่ขึ้นงานยังจบ `done` ด้วยผล rules ล้วน (เห็นแค่ warning ใน log ของ child) · ดูว่า LLM ทำงานหรือไม่ได้จาก `engine` ในผลของแต่ละหน้า: `…+llm:<โมเดล>` = ทำงาน, `…+llm-failed:<โมเดล>` = ล่มในหน้านั้น (ผลเป็น rules ล้วน) · เปลี่ยนเป็น rules ล้วนโดยตั้ง `api.extractor: rules` ใน `configs/default.yaml` หรือไฟล์ที่ส่งด้วย `--config`
 
-เปิด `http://127.0.0.1:8000/docs` (Swagger UI) ลองตามลำดับ: `GET /health` → `POST /api/v1/ocr/extract` (ไฟล์ใน field `file`) ได้ `task_id` → `GET /api/v1/ocr/tasks/{task_id}` ถามซ้ำจน `done` หรือ `failed`
+เปิด `http://127.0.0.1:8000/docs` (Swagger UI) ลองตามลำดับ: `GET /health` → `POST /api/v1/ocr/extract` (ไฟล์ใน field `file`) รอจนได้ผลในคำขอเดียว (ดูหัวข้อถัดไป)
 
 - `create_cli_app` เรียก `fin_extractor sections` จริงเป็น subprocess ต่อหนึ่งงาน (โหลดโมเดล ใช้ GPU) timeout ต่องานอยู่ที่ `api.timeout_s` ใน `configs/default.yaml` (120 วินาที ผู้ใช้เลือก)
 - ผลของแต่ละงานใต้ `data/01_input … 05_extract` ถูกลบหลังอ่านผล แต่ไฟล์อัปโหลดใน temp ยังค้างจนกว่าจะมีตัวกวาด TTL (ยังไม่ทำ)
 - ฟังที่ `127.0.0.1` เท่านั้น ไม่มี login ห้ามเปิดออกเครือข่าย
 
-### รอผลในคำขอเดียว (`wait=true`)
+### service รอผลให้เสมอ (คำขอเดียว)
 
-ไม่อยากถามซ้ำ ให้ใส่ query `wait=true` (Swagger: ช่อง `wait` ของ `POST /api/v1/ocr/extract` เลือก `true`) service จะถือการเชื่อมต่อไว้จนงานจบแล้วตอบ body แบบเดียวกับ `GET /tasks/{id}` (`{"task_id", "status": "done", "results": [...]}` หรือ `{"task_id", "status": "failed", "error": ...}`) ด้วย HTTP 200 ทั้งสองกรณี (ผลของงานดูที่ `status`)
+ผู้ใช้เลือกเมื่อ 2026-12-12: `POST /api/v1/ocr/extract` ถือการเชื่อมต่อไว้จนงานจบแล้วตอบ body แบบเดียวกับ `GET /tasks/{id}` (`{"task_id", "status": "done", "results": [...]}` หรือ `{"task_id", "status": "failed", "error": ...}`) ด้วย HTTP 200 ทั้งสองกรณี (ผลของงานดูที่ `status`) ไม่มีพารามิเตอร์ `wait` ผู้เรียกเลือกไม่ได้
 
 ```powershell
-curl.exe -F "file=@x.pdf" "http://127.0.0.1:8000/api/v1/ocr/extract?wait=true"
+curl.exe -F "file=@x.pdf" "http://127.0.0.1:8000/api/v1/ocr/extract"
 ```
 
-- ถือการเชื่อมต่อไว้นาน: ที่วัดบนเครื่องนี้ราว 1 นาทีต่อหน้า (`BITKUB-001.jpg` ~52 วินาที) งานที่เข้าคิวหลังงานอื่นต้องรองานก่อนหน้าจบก่อน ไม่มี timeout เพิ่ม (ใช้ `api.timeout_s` ต่องานเดิม)
+- การเชื่อมต่อเปิดค้างนาน: ที่วัดบนเครื่องนี้ราว 1 นาทีต่อหน้า (`BITKUB-001.jpg` ~52 วินาที) งานที่เข้าคิวหลังงานอื่นต้องรองานก่อนหน้าจบก่อน ไม่มี timeout เพิ่ม (ใช้ `api.timeout_s` ต่องานเดิม) · client ต้องตั้ง timeout ของตัวเองให้ยาวพอ
 - ตรวจไฟล์ (422/413) ก่อนรอเหมือนเดิม · ถ้า client ตัดการเชื่อมต่อ งานยังรันต่อ
-- แบบเดิมไม่เปลี่ยน: ไม่ใส่ `wait` (หรือ `wait=false`) ได้ 202 + `task_id` แล้วถามผลด้วย `GET /tasks/{id}`
+- `GET /api/v1/ocr/tasks/{task_id}` ยังใช้อ่านผลซ้ำได้ภายใน TTL (`api.ttl_seconds`) หลังนั้น 404
+- โหมด 202 + `task_id` (ถามผลทีหลัง) มีเฉพาะใน `create_app` ที่ไม่ได้ส่ง `always_wait=True` (ใช้ในเทสต์/ผู้เรียกอื่น) service จริง (`create_cli_app`) ไม่มีโหมดนี้

@@ -42,6 +42,7 @@ def create_app(
     max_upload_bytes: int | None = None,
     sweep_interval_s: float | None = None,
     default_engine: str = "openthai",
+    always_wait: bool = False,
 ) -> FastAPI:
     """``default_engine`` = engine ที่ใช้กับทุกงาน (ผู้ใช้เลือกไม่ให้ผู้เรียกเลือก engine ทาง HTTP: ใช้ openthai เสมอ)
     ``sweep_interval_s=None`` = ไม่มี sweeper (ไม่มีการลบงานหมดอายุเอง); มีค่า = thread เรียก store.expire() ทุกกี่วินาที."""
@@ -71,8 +72,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted | TaskStatus, responses={200: {"model": TaskStatus, "description": "wait=true: งานจบแล้ว (done หรือ failed ดูที่ status)"}})
-    async def extract(response: Response, file: UploadFile = File(...), wait: bool = False) -> dict[str, Any]:
+    async def _extract(response: Response, file: UploadFile, wait: bool) -> dict[str, Any]:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in SUPPORTED_EXTS:
             raise HTTPException(status_code=422, detail=f"ไม่รองรับไฟล์ {ext}")
@@ -93,6 +93,16 @@ def create_app(
             response.status_code = 200
             return _task_body(task_id, store.get(task_id))
         return {"task_id": task_id}
+
+    if always_wait:
+        # ไม่มีพารามิเตอร์ wait: รอจนงานจบเสมอ คืน 200 + TaskStatus (done/failed)
+        @app.post("/api/v1/ocr/extract", status_code=200, response_model=TaskStatus)
+        async def extract_waiting(response: Response, file: UploadFile = File(...)) -> dict[str, Any]:
+            return await _extract(response, file, True)
+    else:
+        @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted | TaskStatus, responses={200: {"model": TaskStatus, "description": "wait=true: งานจบแล้ว (done หรือ failed ดูที่ status)"}})
+        async def extract(response: Response, file: UploadFile = File(...), wait: bool = False) -> dict[str, Any]:
+            return await _extract(response, file, wait)
 
     @app.get("/api/v1/ocr/tasks/{task_id}", response_model=TaskStatus)
     def get_task(task_id: str) -> dict[str, Any]:
@@ -126,4 +136,5 @@ def create_cli_app(
         max_upload_bytes=max_upload_bytes,
         sweep_interval_s=sweep_interval_s if sweep_interval_s is not None else ttl,
         default_engine=engine,
+        always_wait=True,  # ผู้ใช้เลือกเมื่อ 2026-12-12: service จริงรอจนงานจบเสมอ; โหมด 202 แบบ async ยังอยู่ใน create_app สำหรับเทสต์/ผู้เรียกอื่น
     )

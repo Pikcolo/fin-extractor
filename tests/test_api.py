@@ -194,7 +194,7 @@ def test_second_task_stays_queued_until_first_finishes():
     assert _wait_for(client, second, {"done"})["status"] == "done"
 
 
-def test_cli_app_post_then_poll_returns_results_from_fake_cli_output(tmp_path):
+def test_cli_app_post_returns_final_body_with_results_from_fake_cli_output(tmp_path):
     code = (
         "import json, pathlib, sys;"
         "d = pathlib.Path(sys.argv[1]);"
@@ -204,10 +204,11 @@ def test_cli_app_post_then_poll_returns_results_from_fake_cli_output(tmp_path):
     )
     cfg = {"api": {"timeout_s": 120, "max_upload_mb": 10, "ttl_seconds": 1800}, "paths": {"data_dir": str(tmp_path / "data")}}
     client = TestClient(create_cli_app(cfg, base_argv=[sys.executable, "-c", code]))
-    task_id = _submit(client)
 
-    body = _wait_for(client, task_id, {"done", "failed"})
+    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
 
+    assert resp.status_code == 200
+    body = resp.json()
     assert body["status"] == "done"
     assert body["results"][0]["engine"] == "openthai+rules"
     assert body["results"][0]["source_file"] == "doc.png"
@@ -289,7 +290,7 @@ def test_cli_app_takes_upload_limit_from_config_in_megabytes(tmp_path):
     at_limit = client.post(URL, files={"file": ("doc.png", b"x" * 1024 * 1024, "image/png")})
     over = client.post(URL, files={"file": ("doc.png", b"x" * (1024 * 1024 + 1), "image/png")})
 
-    assert at_limit.status_code == 202
+    assert at_limit.status_code == 200
     assert over.status_code == 413
 
 
@@ -328,8 +329,10 @@ def test_cli_app_expires_finished_task_after_ttl_from_config(tmp_path):
     clock = _FakeClock()
     app = create_cli_app(cfg, base_argv=[sys.executable, "-c", code], clock=clock, sweep_interval_s=0.01)
     with TestClient(app) as client:
-        task_id = _submit(client)
-        _wait_for(client, task_id, {"done"})
+        posted = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
+        assert posted.status_code == 200 and posted.json()["status"] == "done"
+        task_id = posted.json()["task_id"]
+        assert client.get(TASKS + task_id).status_code == 200
 
         clock.now += 61
 
@@ -378,7 +381,7 @@ def test_cli_app_loads_config_from_config_path(tmp_path):
     at_limit = client.post(URL, files={"file": ("doc.png", b"x" * 1024 * 1024, "image/png")})
     over = client.post(URL, files={"file": ("doc.png", b"x" * (1024 * 1024 + 1), "image/png")})
 
-    assert at_limit.status_code == 202
+    assert at_limit.status_code == 200
     assert over.status_code == 413
 
 
@@ -389,8 +392,9 @@ def test_cli_app_passes_config_path_to_the_child_command(tmp_path):
     code = f"import sys, pathlib; pathlib.Path({str(seen)!r}).write_text(repr(sys.argv[1:]))"
     client = TestClient(create_cli_app(config_path=str(conf), base_argv=[sys.executable, "-c", code]))
 
-    _wait_for(client, _submit(client), {"done", "failed"})
+    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
 
+    assert resp.status_code == 200
     assert repr(["--config", str(conf)]).strip("[]") in seen.read_text()
 
 
@@ -479,10 +483,11 @@ def test_cli_app_default_engine_comes_from_create_cli_app_argument(tmp_path):
     )
     cfg = {"api": {"timeout_s": 120, "max_upload_mb": 10, "ttl_seconds": 1800}, "paths": {"data_dir": str(tmp_path / "data")}}
     client = TestClient(create_cli_app(cfg, engine="typhoon", base_argv=[sys.executable, "-c", code]))
-    task_id = _submit(client)
 
-    body = _wait_for(client, task_id, {"done", "failed"})
+    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
 
+    assert resp.status_code == 200
+    body = resp.json()
     assert body["status"] == "done"
     assert body["results"][0]["engine"] == "typhoon"
 
@@ -510,10 +515,11 @@ def test_default_config_makes_the_cli_app_run_the_hybrid_extractor(tmp_path):
         "(out / 'doc_p1.json').write_text(json.dumps({'source_file': 'doc.png', 'engine': ' '.join(sys.argv[2:]).split(' ', 1)[1], 'data': {}, 'status': 'ready'}))"
     )
     client = TestClient(create_cli_app(cfg, base_argv=[sys.executable, "-c", code]))
-    task_id = _submit(client)
 
-    body = _wait_for(client, task_id, {"done", "failed"})
+    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
 
+    assert resp.status_code == 200
+    body = resp.json()
     assert body["status"] == "done"
     assert body["results"][0]["engine"] == "openthai --llm hybrid"
 
@@ -629,3 +635,44 @@ def test_openapi_extract_route_documents_200_task_status_for_wait_true():
     responses = spec["paths"]["/api/v1/ocr/extract"]["post"]["responses"]
 
     assert responses["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/TaskStatus"
+
+
+def test_always_wait_app_returns_finished_task_at_post_without_any_query_param():
+    runner = lambda path, engine: [dict(_VALID_RESULT)]  # noqa: E731
+    client = TestClient(create_app(runner=runner, always_wait=True))
+
+    resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "done"
+    assert body["results"][0]["status"] == "ready"
+    assert body["results"][0]["engine"] == "paddle+rules"
+    assert body["results"][0]["source_file"] == "doc.png"
+
+
+def test_always_wait_openapi_extract_route_has_no_wait_param_and_documents_only_200():
+    spec = TestClient(create_app(always_wait=True)).get("/openapi.json").json()
+
+    op = spec["paths"]["/api/v1/ocr/extract"]["post"]
+
+    assert [p["name"] for p in op.get("parameters", [])] == []
+    assert set(op["responses"]) == {"200", "422"}
+    assert op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/TaskStatus"
+
+
+def test_always_wait_app_returns_200_failed_when_runner_raises_and_keeps_validation():
+    def runner(path, engine):
+        raise RuntimeError("OCR engine crashed")
+
+    client = TestClient(create_app(runner=runner, always_wait=True, max_upload_bytes=10))
+
+    failed = client.post(URL, files={"file": ("doc.png", b"x" * 10, "image/png")})
+    bad_type = client.post(URL, files={"file": ("notes.txt", b"hello", "text/plain")})
+    too_big = client.post(URL, files={"file": ("doc.png", b"x" * 11, "image/png")})
+
+    assert failed.status_code == 200
+    assert failed.json()["status"] == "failed"
+    assert "OCR engine crashed" in failed.json()["error"]
+    assert bad_type.status_code == 422
+    assert too_big.status_code == 413

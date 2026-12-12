@@ -1,7 +1,7 @@
 """เทสต์รันจริงปลายทาง (OCR/GPU จริง): เปิดเมื่อ FIN_API_INTEGRATION=1 และมี data/01_input/BITKUB-001.jpg เท่านั้น."""
 
 import os
-import time
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,17 +23,22 @@ pytestmark = [
 
 def test_real_extraction_of_bitkub_sample_ends_ready_and_leaves_no_task_data():
     cfg = load_config()
+    # service รอจนงานจบใน POST เดียว; TestClient (ASGI ในโปรเซส) ไม่บังคับ timeout ของ httpx
+    # จึงจำกัดเวลาด้วย thread: เพดาน = timeout ของ child + MARGIN_S
     client = TestClient(create_cli_app(cfg))
+    posted: dict = {}
 
-    resp = client.post("/api/v1/ocr/extract", files={"file": (SAMPLE.name, SAMPLE.read_bytes(), "image/jpeg")})
-    assert resp.status_code == 202
-    task_id = resp.json()["task_id"]
+    def post() -> None:
+        posted["resp"] = client.post("/api/v1/ocr/extract", files={"file": (SAMPLE.name, SAMPLE.read_bytes(), "image/jpeg")})
 
-    deadline = time.monotonic() + cfg["api"]["timeout_s"] + MARGIN_S
-    body = client.get(f"/api/v1/ocr/tasks/{task_id}").json()
-    while body["status"] not in {"done", "failed"} and time.monotonic() < deadline:
-        time.sleep(1)
-        body = client.get(f"/api/v1/ocr/tasks/{task_id}").json()
+    poster = threading.Thread(target=post, daemon=True)
+    poster.start()
+    poster.join(cfg["api"]["timeout_s"] + MARGIN_S)
+    assert not poster.is_alive(), "POST ยังไม่คืนผลภายในเพดานเวลา"
+    resp = posted["resp"]
+    assert resp.status_code == 200
+    body = resp.json()
+    task_id = body["task_id"]
 
     assert body["status"] == "done", body
     assert body["results"][0]["status"] in {"ready", "check", "incomplete"}
