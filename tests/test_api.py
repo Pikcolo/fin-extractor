@@ -516,3 +516,116 @@ def test_default_config_makes_the_cli_app_run_the_hybrid_extractor(tmp_path):
 
     assert body["status"] == "done"
     assert body["results"][0]["engine"] == "openthai --llm hybrid"
+
+
+def test_extract_wait_true_returns_the_finished_task_in_the_same_response():
+    runner = lambda path, engine: [dict(_VALID_RESULT)]  # noqa: E731
+    client = TestClient(create_app(runner=runner))
+
+    resp = client.post(URL + "?wait=true", files={"file": ("doc.png", _png_bytes(), "image/png")})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "done"
+    assert isinstance(body["task_id"], str) and body["task_id"]
+    assert body["results"][0]["status"] == "ready"
+    assert body["results"][0]["engine"] == "paddle+rules"
+    assert body["results"][0]["source_file"] == "doc.png"
+
+
+def test_extract_wait_true_returns_failed_task_with_200_and_no_traceback_when_runner_raises():
+    def runner(path, engine):
+        raise RuntimeError("OCR engine crashed")
+
+    client = TestClient(create_app(runner=runner))
+
+    resp = client.post(URL + "?wait=true", files={"file": ("doc.png", _png_bytes(), "image/png")})
+
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "failed"
+    assert "OCR engine crashed" in body["error"]
+    assert "Traceback" not in resp.text
+
+
+def test_waiting_extract_does_not_block_other_requests_and_returns_done_after_release():
+    started, release = threading.Event(), threading.Event()
+
+    def runner(path, engine):
+        started.set()
+        release.wait(5.0)
+        return [dict(_VALID_RESULT)]
+
+    store = TaskStore(runner=runner)
+    posted: dict = {}
+    seen: dict = {}
+
+    with TestClient(create_app(store=store)) as client:  # with = ทุก request ใช้ event loop เดียวกัน
+        first_id = _submit(client)  # งานแรกค้างอยู่ใน runner
+        assert started.wait(5.0)
+
+        def post_waiting():
+            posted["resp"] = client.post(URL + "?wait=true", files={"file": ("doc.png", _png_bytes(), "image/png")})
+
+        def probe():
+            seen["health"] = client.get("/health").status_code
+            seen["task"] = client.get(TASKS + first_id).json()["status"]
+
+        poster = threading.Thread(target=post_waiting)
+        prober = threading.Thread(target=probe)
+        try:
+            poster.start()
+            deadline = time.monotonic() + 5.0
+            while len(store.tasks) < 2 and time.monotonic() < deadline:  # รอจน POST ที่รออยู่ส่งงานที่สองเข้า store
+                time.sleep(0.01)
+            prober.start()
+            prober.join(2.0)
+            assert not prober.is_alive(), "request อื่นค้าง: handler ที่รออยู่บล็อก event loop"
+        finally:
+            release.set()
+            poster.join(5.0)
+            prober.join(5.0)
+
+    assert seen == {"health": 200, "task": "running"}
+    assert posted["resp"].status_code == 200
+    assert posted["resp"].json()["status"] == "done"
+
+
+def test_extract_without_wait_or_with_wait_false_still_returns_202_and_only_task_id():
+    client = TestClient(create_app())
+    files = {"file": ("doc.png", _png_bytes(), "image/png")}
+
+    plain = client.post(URL, files=files)
+    explicit = client.post(URL + "?wait=false", files=files)
+
+    assert plain.status_code == 202 and list(plain.json()) == ["task_id"]
+    assert explicit.status_code == 202 and list(explicit.json()) == ["task_id"]
+
+
+def test_extract_wait_true_still_rejects_bad_type_with_422_and_oversize_with_413():
+    client = TestClient(create_app(max_upload_bytes=10))
+
+    bad_type = client.post(URL + "?wait=true", files={"file": ("notes.txt", b"hello", "text/plain")})
+    too_big = client.post(URL + "?wait=true", files={"file": ("doc.png", b"x" * 11, "image/png")})
+
+    assert bad_type.status_code == 422
+    assert too_big.status_code == 413
+
+
+def test_openapi_extract_route_declares_wait_as_boolean_query_param_default_false():
+    spec = TestClient(create_app()).get("/openapi.json").json()
+
+    params = spec["paths"]["/api/v1/ocr/extract"]["post"]["parameters"]
+
+    wait = next(p for p in params if p["name"] == "wait")
+    assert wait["in"] == "query"
+    assert wait["schema"]["type"] == "boolean"
+    assert wait["schema"]["default"] is False
+
+
+def test_openapi_extract_route_documents_200_task_status_for_wait_true():
+    spec = TestClient(create_app()).get("/openapi.json").json()
+
+    responses = spec["paths"]["/api/v1/ocr/extract"]["post"]["responses"]
+
+    assert responses["200"]["content"]["application/json"]["schema"]["$ref"] == "#/components/schemas/TaskStatus"

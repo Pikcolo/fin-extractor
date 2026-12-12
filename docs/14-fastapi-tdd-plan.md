@@ -86,6 +86,7 @@ Refactor ไม่อยู่ในลูป ทำที่ขั้น review
 | `python -m fin_extractor.api [--port N] [--config PATH]` | ทำแล้ว ฟังที่ 127.0.0.1 เท่านั้น |
 | สกัดแบบ hybrid (rules นำ + LLM `qwen2.5:3b` ผ่าน Ollama) | ทำแล้ว ผู้ใช้เลือกเมื่อ 2026-12-12: `sections --llm`, `make_cli_runner(extractor=…)`, `api.extractor: hybrid` ใน config (ตั้ง `rules` เพื่อปิด) ผลอ่านจาก `…/regions-luma/hybrid/` · Ollama ไม่ขึ้น = ตกกลับเป็นผล rules (งานยัง `done`) |
 | บอกในผลว่า LLM ล่ม (`engine` ลงท้าย `+llm-failed:<โมเดล>` ต่อหน้า; `status`/`review`/`checks`/schema ไม่เปลี่ยน) | ทำแล้ว `tests/test_llm_failed_engine.py` (4 เทสต์; สองเทสต์ผ่านตั้งแต่แรก พิสูจน์ด้วย mutation) |
+| `POST /extract?wait=true` รอจนงานจบแล้วตอบ body แบบ `GET /tasks/{id}` (200 ทั้ง done/failed) | ทำแล้ว ใช้ `await asyncio.sleep(0.05)` + `store.get()` ไม่บล็อก event loop (เทสต์พิสูจน์ด้วย mutation `time.sleep`) · ไม่มี timeout เพิ่ม · slice ตรวจ default 202, 422/413 ผ่านตั้งแต่แรก พิสูจน์ด้วย mutation |
 | ทดสอบหลาย thread | ทำแล้ว ไม่พบความล้มเหลวจริง จึงไม่ได้เพิ่ม lock |
 | ทดสอบ integration จริงบน `BITKUB-001.jpg` (`FIN_API_INTEGRATION=1`, ติดป้าย `slow`) | ผ่าน: `done` ใน ~52 วินาที ไม่มี dataset ค้างใต้ `data/` |
 | RQ + Redis (slice 11–12) | ไม่ทำตอนนี้ (ผู้ใช้เลือก) |

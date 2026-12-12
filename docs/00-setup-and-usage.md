@@ -248,3 +248,15 @@ service ใช้ engine `openthai` เสมอ (ไม่มีช่อง `e
 - `create_cli_app` เรียก `fin_extractor sections` จริงเป็น subprocess ต่อหนึ่งงาน (โหลดโมเดล ใช้ GPU) timeout ต่องานอยู่ที่ `api.timeout_s` ใน `configs/default.yaml` (120 วินาที ผู้ใช้เลือก)
 - ผลของแต่ละงานใต้ `data/01_input … 05_extract` ถูกลบหลังอ่านผล แต่ไฟล์อัปโหลดใน temp ยังค้างจนกว่าจะมีตัวกวาด TTL (ยังไม่ทำ)
 - ฟังที่ `127.0.0.1` เท่านั้น ไม่มี login ห้ามเปิดออกเครือข่าย
+
+### รอผลในคำขอเดียว (`wait=true`)
+
+ไม่อยากถามซ้ำ ให้ใส่ query `wait=true` (Swagger: ช่อง `wait` ของ `POST /api/v1/ocr/extract` เลือก `true`) service จะถือการเชื่อมต่อไว้จนงานจบแล้วตอบ body แบบเดียวกับ `GET /tasks/{id}` (`{"task_id", "status": "done", "results": [...]}` หรือ `{"task_id", "status": "failed", "error": ...}`) ด้วย HTTP 200 ทั้งสองกรณี (ผลของงานดูที่ `status`)
+
+```powershell
+curl.exe -F "file=@x.pdf" "http://127.0.0.1:8000/api/v1/ocr/extract?wait=true"
+```
+
+- ถือการเชื่อมต่อไว้นาน: ที่วัดบนเครื่องนี้ราว 1 นาทีต่อหน้า (`BITKUB-001.jpg` ~52 วินาที) งานที่เข้าคิวหลังงานอื่นต้องรองานก่อนหน้าจบก่อน ไม่มี timeout เพิ่ม (ใช้ `api.timeout_s` ต่องานเดิม)
+- ตรวจไฟล์ (422/413) ก่อนรอเหมือนเดิม · ถ้า client ตัดการเชื่อมต่อ งานยังรันต่อ
+- แบบเดิมไม่เปลี่ยน: ไม่ใส่ `wait` (หรือ `wait=false`) ได้ 202 + `task_id` แล้วถามผลด้วย `GET /tasks/{id}`

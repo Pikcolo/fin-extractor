@@ -5,13 +5,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Callable
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Response, UploadFile
 
 from fin_extractor.io.loader import SUPPORTED_EXTS
 
@@ -22,7 +23,17 @@ from .runner import make_cli_runner, sweep_orphan_datasets
 from .store import TaskStore
 
 
+WAIT_POLL_S = 0.05  # ความถี่เช็กสถานะตอน wait=true: กระทบแค่ latency ไม่กระทบความถูกต้อง
 CHUNK_BYTES = 64 * 1024  # ขนาดที่อ่านต่อครั้งตอนเช็กขนาดไฟล์ (ไม่กระทบผลลัพธ์ แค่จำกัดหน่วยความจำต่อครั้ง)
+
+
+def _task_body(task_id: str, task: dict[str, Any]) -> dict[str, Any]:
+    body: dict[str, Any] = {"task_id": task_id, "status": task["status"]}
+    if "results" in task:
+        body["results"] = task["results"]
+    if "error" in task:
+        body["error"] = task["error"]
+    return body
 
 
 def create_app(
@@ -60,8 +71,8 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted)
-    async def extract(file: UploadFile = File(...)) -> dict[str, str]:
+    @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted | TaskStatus, responses={200: {"model": TaskStatus, "description": "wait=true: งานจบแล้ว (done หรือ failed ดูที่ status)"}})
+    async def extract(response: Response, file: UploadFile = File(...), wait: bool = False) -> dict[str, Any]:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in SUPPORTED_EXTS:
             raise HTTPException(status_code=422, detail=f"ไม่รองรับไฟล์ {ext}")
@@ -76,6 +87,11 @@ def create_app(
         if not content:
             raise HTTPException(status_code=422, detail="ไฟล์ว่าง")
         task_id = store.submit(file.filename or "", content, default_engine)
+        if wait:
+            while store.get(task_id)["status"] not in ("done", "failed"):
+                await asyncio.sleep(WAIT_POLL_S)
+            response.status_code = 200
+            return _task_body(task_id, store.get(task_id))
         return {"task_id": task_id}
 
     @app.get("/api/v1/ocr/tasks/{task_id}", response_model=TaskStatus)
@@ -83,12 +99,7 @@ def create_app(
         task = store.get(task_id)
         if task is None:
             raise HTTPException(status_code=404, detail="ไม่พบงาน")
-        body: dict[str, Any] = {"task_id": task_id, "status": task["status"]}
-        if "results" in task:
-            body["results"] = task["results"]
-        if "error" in task:
-            body["error"] = task["error"]
-        return body
+        return _task_body(task_id, task)
 
     return app
 
