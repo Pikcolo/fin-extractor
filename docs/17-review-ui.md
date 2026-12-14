@@ -15,4 +15,4 @@
 
 ## ข้อจำกัด
 
-ไม่มี auth (`approved_by` มาจากชื่อที่กรอก/header `X-User`) · Tailwind โหลดจาก CDN ต้องมีอินเทอร์เน็ต · compose ไม่รวม FastAPI/OCR (ยังไม่มี Dockerfile ของ service) · ยังไม่ได้ทดสอบกับ Mongo/Redis จริง (เทสต์ใช้ mongomock/fakeredis) · ฟอร์มยังไม่ตรวจฟิลด์บังคับของแถวที่ผู้ใช้เพิ่มเอง
+ไม่มี auth (`approved_by` มาจากชื่อที่กรอก/header `X-User`) · Tailwind โหลดจาก CDN ต้องมีอินเทอร์เน็ต · compose ชุดตั้งต้นไม่รวม FastAPI/OCR (มีโปรไฟล์ `ocr` แยก ยังไม่เคย build จริง) · ยังไม่ได้ทดสอบกับ Mongo/Redis จริง (เทสต์ใช้ mongomock/fakeredis) · ฟอร์มยังไม่ตรวจฟิลด์บังคับของแถวที่ผู้ใช้เพิ่มเอง

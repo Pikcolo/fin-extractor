@@ -24,7 +24,7 @@ docker compose up --build        # UI ที่ http://localhost:5000
 API_URL=http://host.docker.internal:8000 docker compose up
 ```
 
-compose **ไม่รวม FastAPI/OCR service** (ยังไม่มี Dockerfile) — รัน backend บนเครื่อง host ที่พอร์ต 8000
+compose ชุดตั้งต้น **ไม่รวม FastAPI/OCR service** — รัน backend บนเครื่อง host ที่พอร์ต 8000 หรือใช้ `docker compose --profile ocr up` (ต้องมี GPU NVIDIA + โมเดลที่ `./models`) พร้อม `API_URL=http://api:8000` ดู docs/18
 container เรียกผ่าน `host.docker.internal` (ตั้ง `extra_hosts: host-gateway` ให้แล้ว)
 `worker` ต้องรันใน Linux container เท่านั้น เพราะ RQ Worker ใช้ `fork` ไม่ทำงานบน Windows host
 

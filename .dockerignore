@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+.pytest_cache
+.ruff_cache
+__pycache__
+*.egg-info
+# ข้อมูลจริงและโมเดลไม่เข้า image (ข้อมูลการเงิน + ขนาดใหญ่) mount เป็น volume แทน
+data
+models
+docs
+tests
+ui
+scripts

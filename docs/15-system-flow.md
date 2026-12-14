@@ -758,3 +758,11 @@ flowchart LR
 - **ui/**: หน้า review + ledger + edit log ดู [17](17-review-ui.md)
 - CLI `fin-extractor decide <path>` รัน decide ซ้ำบนผลที่เก็บไว้โดยไม่ OCR
 
+### เพิ่มหลังจากนั้น (2026-12-14, docs/18)
+
+- **async + webhook:** `POST /api/v1/ocr/tasks` (multipart + `callback_url` ไม่บังคับ) ตอบ 202 + `task_id` ทันที ถามผลด้วย `GET /api/v1/ocr/tasks/{id}` เหมือนเดิม · `/extract` ไม่เปลี่ยน (ยังรอจนจบ 200) · webhook: ต้องมีโฮสต์ใน `api.webhook.allowed_hosts` (ว่าง = ปิด ค่าตั้งต้น) และ env `WEBHOOK_SECRET` · ส่งครั้งเดียวไม่ลองซ้ำ body = `TaskStatus` เซ็น `X-Signature: sha256=<HMAC>` · ผลการส่งอยู่ที่ `webhook` ใน `GET tasks/{id}` ล้มแล้วงานยังเป็น done
+- **`duration_s`** ใน `TaskStatus` (วินาทีที่รันจริง ไม่รวมรอคิว) ไว้วัด latency
+- **`FIN_API_HOST`**: ค่าตั้งต้น 127.0.0.1 ตั้งเป็น IP อื่นได้ (container ใช้ 0.0.0.0) ค่าผิด = หยุด ไม่ผูกทุกอินเทอร์เฟซเงียบ ๆ
+- **Docker:** `Dockerfile` + โปรไฟล์ `ocr` ใน `docker-compose.yml` (api + ollama) ยังไม่เคย build จริง
+- **วัดผล:** `fin_extractor.evaluation` (CER, latency p50/p95, report) + `scripts/eval/evaluate_report.py`
+

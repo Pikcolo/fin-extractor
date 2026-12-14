@@ -1,6 +1,38 @@
-# UI รีวิวสำหรับนักบัญชี (Flask + RQ worker + Mongo + Redis)
-# ไม่รวม FastAPI/OCR service: ยังไม่มี Dockerfile — รันบนเครื่อง host แล้วให้ container เรียกผ่าน host.docker.internal
+# ชุดที่ 1 (ไม่ต้องมี GPU): UI รีวิวสำหรับนักบัญชี (Flask + RQ worker + Mongo + Redis)  `docker compose up`
+#   OCR service รันบนเครื่อง host แล้วให้ container เรียกผ่าน host.docker.internal
+# ชุดที่ 2 (ต้องมี GPU NVIDIA + nvidia-container-toolkit): เพิ่ม OCR service + Ollama  `API_URL=http://api:8000 docker compose --profile ocr up`
+#   ต้องมีโมเดลที่ ./models (ดู docs/00-setup-and-usage.md) และดึงโมเดล LLM หนึ่งครั้ง: `docker compose exec ollama ollama pull qwen2.5:3b`
+#   ยังไม่เคย build/up จริง (docs/18) service ไม่มี auth จึง map พอร์ตเฉพาะ 127.0.0.1 ของเครื่อง host
 services:
+  api:
+    profiles: ["ocr"]
+    build: .
+    environment:
+      FIN_API_HOST: 0.0.0.0   # ใน container ต้องผูกทุกอินเทอร์เฟซ พอร์ตถึง map ออกได้ (ออกเครือข่ายจริงถูกกันที่ ports ด้านล่าง)
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./models:/app/models:ro
+      - api_data:/app/data
+    depends_on: [ollama]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  ollama:
+    profiles: ["ocr"]
+    image: ollama/ollama
+    volumes:
+      - ollama_models:/root/.ollama   # ไม่จอง GPU: เครื่องที่ GPU เดียวใช้กับ OpenThai อยู่แล้ว (LLM 3B บน CPU ช้ากว่าแต่ไม่แย่ง VRAM)
+
+
   mongo:
     image: mongo:7
     volumes:
@@ -12,7 +44,7 @@ services:
   ui:
     build: ./ui
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"   # UI ยังไม่มี auth: เปิดเฉพาะเครื่องตัวเอง
     environment: &ui_env
       API_URL: ${API_URL:-http://host.docker.internal:8000}
       MONGO_URI: mongodb://mongo:27017
@@ -41,3 +73,5 @@ services:
 volumes:
   mongo_data:
   uploads:
+  api_data:
+  ollama_models:

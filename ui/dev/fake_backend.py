@@ -8,6 +8,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 
 FIX = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
+REAL = Path(__file__).resolve().parents[2] / "data" / "06_decide" / "finance_doc_scan"
 app = Flask(__name__)
 
 
@@ -20,6 +21,11 @@ def health():
 def extract():
     f = request.files["file"]
     name = Path(f.filename).stem
+    # ชื่อไฟล์ตรงกับใบที่สกัดไว้แล้ว (เช่น BRWAC50DE3689DA_001306.jpg) -> ตอบผลจริงที่ decision engine ใส่แล้ว ไม่ใช่ตัวอย่างเขียนมือ
+    real = sorted(REAL.glob(f"{name}/*_p*.json")) if REAL.is_dir() else []
+    if real:
+        time.sleep(1)
+        return jsonify(task_id="fake", status="done", results=[json.loads(p.read_text(encoding="utf-8")) for p in real])
     path = FIX / f"{name}.json"
     if not path.exists():
         path = FIX / "conflict.json"  # ไม่รู้จักชื่อ -> ใช้ตัวอย่างที่มี conflict

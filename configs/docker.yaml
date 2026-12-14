@@ -1,0 +1,4 @@
+# override ของ configs/default.yaml เมื่อรันใน docker compose (ส่งด้วย --config ใน Dockerfile)
+# ใน container "localhost" คือตัว container เอง ต้องชี้ไป service ollama ของ compose
+llm_extractor:
+  base_url: http://ollama:11434
