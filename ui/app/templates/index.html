@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}เอกสาร{% endblock %}
+{% block content %}
+{% set badge = {'queued':'bg-slate-200 text-slate-700','running':'bg-blue-100 text-blue-800','done':'bg-green-100 text-green-800','failed':'bg-red-100 text-red-800'} %}
+{% set th = {'queued':'รอคิว','running':'กำลังประมวลผล','done':'เสร็จแล้ว','failed':'ล้มเหลว'} %}
+<h1 class="text-2xl font-bold mb-4">เอกสาร</h1>
+<form class="bg-white rounded border p-4 mb-6 flex flex-wrap gap-3 items-center" action="{{ url_for('ui.upload') }}" method="post" enctype="multipart/form-data">
+  <input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf,.tif,.tiff,.bmp,.webp" class="border rounded p-1">
+  <button class="bg-blue-600 text-white px-4 py-1.5 rounded hover:bg-blue-700">อัปโหลดและสกัดข้อมูล</button>
+  <span class="text-xs text-slate-500">รองรับ jpg, png, pdf ฯลฯ ขนาดไม่เกิน {{ config.MAX_UPLOAD_MB }} MB</span>
+</form>
+<table class="w-full bg-white rounded border text-sm">
+  <thead class="bg-slate-100 text-left"><tr>
+    <th class="p-2">ไฟล์</th><th class="p-2">สถานะ</th><th class="p-2">ฟิลด์ที่ต้องตรวจ</th><th class="p-2">อัปโหลดเมื่อ</th><th class="p-2"></th></tr></thead>
+  <tbody>
+  {% for d in docs %}
+    <tr class="border-t">
+      <td class="p-2">{{ d.filename }}</td>
+      <td class="p-2"><span class="px-2 py-0.5 rounded text-xs {{ badge[d.status] }}">{{ th[d.status] }}</span>
+        {% if d.approved %}<span class="px-2 py-0.5 rounded text-xs bg-emerald-600 text-white">อนุมัติแล้ว</span>{% endif %}</td>
+      <td class="p-2">{% if d.attention is none %}-{% elif d.attention %}<span class="text-red-600 font-semibold">{{ d.attention }}</span>{% else %}0{% endif %}</td>
+      <td class="p-2 text-slate-500">{{ d.created_at[:19].replace('T',' ') }}</td>
+      <td class="p-2"><a class="text-blue-600 underline" href="{{ url_for('ui.document', doc_id=d.id) }}">เปิด</a></td>
+    </tr>
+  {% else %}
+    <tr><td class="p-4 text-slate-500" colspan="5">ยังไม่มีเอกสาร</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

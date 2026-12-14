@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}สถิติการแก้ไข{% endblock %}
+{% macro table(title, rows) %}
+  <h2 class="font-semibold mt-6 mb-2">{{ title }}</h2>
+  <table class="w-full bg-white rounded border text-sm">
+    <thead class="bg-slate-100 text-left"><tr><th class="p-2">กลุ่ม</th><th class="p-2">จำนวนฟิลด์ (n)</th><th class="p-2">ถูกแก้ไข</th><th class="p-2">อัตราแก้ไข</th><th class="p-2"></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr class="border-t"><td class="p-2">{{ r.name }}</td><td class="p-2">{{ r.n }}</td><td class="p-2">{{ r.edited }}</td>
+        <td class="p-2">{{ '%.1f'|format(r.rate * 100) }}%</td>
+        <td class="p-2 text-amber-700 text-xs">{% if r.low_data %}ข้อมูลยังน้อย{% endif %}</td></tr>
+    {% else %}<tr><td class="p-3 text-slate-500" colspan="5">ยังไม่มีข้อมูล</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endmacro %}
+{% block content %}
+<h1 class="text-2xl font-bold">สถิติการแก้ไข</h1>
+<p class="text-sm text-slate-600 mt-1">อัตราที่ผู้รีวิวแก้ค่าเทียบกับที่ระบบสกัดได้ แยกตามระดับความมั่นใจ — ใช้ดูว่าสีที่ไฮไลต์เชื่อถือได้แค่ไหน (ทั้งหมด {{ st.total }} ฟิลด์)
+  {% if min_n is none %}· ยังไม่ได้กำหนดเกณฑ์ "ข้อมูลน้อย" (STATS_MIN_N) จึงแสดงจำนวน n ให้พิจารณาเอง{% endif %}</p>
+{{ table('ตามระดับความมั่นใจของ decision', st.by_confidence) }}
+{{ table('ตามระดับ review', st.by_review) }}
+<h2 class="font-semibold mt-6 mb-2">ฟิลด์ที่ถูกแก้บ่อยที่สุด</h2>
+<table class="w-full bg-white rounded border text-sm">
+  <thead class="bg-slate-100 text-left"><tr><th class="p-2">ฟิลด์</th><th class="p-2">n</th><th class="p-2">ถูกแก้</th><th class="p-2">อัตรา</th></tr></thead>
+  <tbody>
+  {% for r in st.top_fields %}
+    <tr class="border-t"><td class="p-2">{{ r.key }}</td><td class="p-2">{{ r.n }}</td><td class="p-2">{{ r.edited }}</td><td class="p-2">{{ '%.1f'|format(r.rate * 100) }}%</td></tr>
+  {% else %}<tr><td class="p-3 text-slate-500" colspan="4">ยังไม่มีการแก้ไข</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}

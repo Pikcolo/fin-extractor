@@ -1,0 +1,13 @@
+{"schema_version":"4.2","source_file":"50twi.jpg","page":1,"engine":"openthai+rules","status":"check",
+ "data":{"document_type":"withholding_tax_certificate","document_profile":"withholding_50twi",
+  "vendor":{"name":"ผู้จ่ายเงิน","tax_id":"3900300247091","branch":null,"address":null},
+  "buyer":{"name":"ผู้ถูกหักภาษี","tax_id":"1100100100100","branch":null,"address":null},
+  "invoice_no":null,"date":"2026-03-31","currency":"THB","items":[],
+  "total_amount":null,
+  "document_fields":{"total_paid":"1000.00","total_tax_withheld":"30.00"},"remark":[]},
+ "checks":[],
+ "review":{"document_fields.total_paid":{"level":"verified","reasons":[]},
+  "document_fields.total_tax_withheld":{"level":"missing","reasons":["ไม่พบยอดภาษีที่หัก"]}},
+ "decision":{"version":"1","mode":"shadow","document_confidence":"medium","status":"check","needs_review":["document_fields.total_tax_withheld"],
+  "fields":{"document_fields.total_paid":{"value":"1000.00","confidence":"high","status":"ok","reason":"","signals":{},"suggested_value":null},
+   "document_fields.total_tax_withheld":{"value":"30.00","confidence":"medium","status":"needs_review","reason":"อ่านได้จาก LLM แหล่งเดียว","signals":{},"suggested_value":null}}}}

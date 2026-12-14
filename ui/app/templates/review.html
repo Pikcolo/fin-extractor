@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}รีวิว {{ doc.filename }}{% endblock %}
+{% set ring = {'red':'border-red-400 bg-red-50','amber':'border-amber-400 bg-amber-50','green':'border-green-300 bg-white','grey':'border-slate-200 bg-white'} %}
+{% set chip = {'red':'bg-red-600 text-white','amber':'bg-amber-500 text-white','green':'bg-green-600 text-white','grey':'bg-slate-300 text-slate-700'} %}
+{% set conf_th = {'high':'สูง','medium':'กลาง','low':'ต่ำ'} %}
+{% set stat_th = {'ready':'พร้อม','check':'ควรตรวจ','incomplete':'ไม่ครบ'} %}
+
+{% macro input(f, cls='') %}
+  <input type="text" name="{{ f.name }}" value="{{ f.value }}" id="{{ f.name }}" {{ 'readonly' if f.readonly }}
+         inputmode="{{ 'decimal' if f.kind == 'number' else 'text' }}" {% if f.kind == 'date' %}placeholder="YYYY-MM-DD"{% endif %}
+         data-orig="{{ f.value }}" class="border rounded px-2 py-1 w-full {{ ring[f.color] }} {{ cls }}">
+{% endmacro %}
+
+{% macro hints(f) %}
+  {% if f.suggested %}
+    <button type="button" class="suggest text-xs mt-1 px-2 py-0.5 rounded border border-blue-500 text-blue-700 hover:bg-blue-50"
+            data-target="{{ f.name }}" data-value="{{ f.suggested }}">ใช้ค่าที่แนะนำ: {{ f.suggested }}</button>
+  {% endif %}
+  {% for r in f.reasons %}<p class="text-xs text-slate-600 mt-0.5">{{ r }}</p>{% endfor %}
+  {% if f.required %}
+    <label class="text-xs text-slate-700 mt-1 block"><input type="checkbox" name="{{ f.absent_name }}" {{ 'checked' if f.absent_checked }}> ยืนยันว่าไม่มีในเอกสาร</label>
+  {% endif %}
+{% endmacro %}
+
+{% macro field(f) %}
+  <div class="mb-3" id="fld-{{ f.name }}">
+    <label class="text-sm font-medium flex items-center gap-2" for="{{ f.name }}">{{ f.label }}
+      <span class="text-xs px-1.5 py-0.5 rounded {{ chip[f.color] }}">{{ f.color_label }}</span>
+      {% if f.confidence %}<span class="text-xs text-slate-500">ความมั่นใจ: {{ conf_th[f.confidence] }}</span>{% endif %}
+    </label>
+    {{ input(f) }}
+    {{ hints(f) }}
+  </div>
+{% endmacro %}
+
+{% block content %}
+<h1 class="text-xl font-bold mb-3">รีวิว: {{ doc.filename }}</h1>
+<form method="post" action="{{ url_for('ui.approve', doc_id=doc.id) }}">
+{% for p in pages %}
+  <section class="mb-10">
+    <h2 class="text-lg font-semibold mb-2">หน้า {{ p.page }}</h2>
+    <div class="grid md:grid-cols-3 gap-4">
+      <aside class="md:col-span-1 space-y-3">
+        <div class="bg-white border rounded p-3 text-sm">
+          <p><span class="text-slate-500">ไฟล์:</span> {{ p.source_file or doc.filename }}</p>
+          <p><span class="text-slate-500">หน้า:</span> {{ p.page }} / {{ pages|length }}</p>
+          {% if p.profile %}<p><span class="text-slate-500">รูปแบบ:</span> {{ p.profile }}</p>{% endif %}
+          <p class="text-xs text-slate-400 break-all mt-1">{{ p.engine }}</p>
+        </div>
+        <div class="rounded border p-3 text-sm {{ ring[{'high':'green','medium':'amber','low':'red'}.get(p.document_confidence,'grey')] }}">
+          {% if p.has_decision %}
+            <p class="font-semibold">ความมั่นใจรวม: {{ conf_th.get(p.document_confidence, 'ไม่ระบุ') }}</p>
+            <p>สถานะ (decision): {{ stat_th.get(p.decision_status, p.decision_status) }}
+               {% if p.mode == 'shadow' %}<span class="text-xs text-slate-500">(โหมดเงา)</span>{% endif %}</p>
+            <p class="text-slate-600">สถานะเดิม: {{ stat_th.get(p.old_status, p.old_status or '-') }}</p>
+          {% else %}
+            <p class="font-semibold">ไม่มีผล decision (ผลสกัดรุ่นเก่า)</p>
+            <p>สถานะเดิม: {{ stat_th.get(p.old_status, p.old_status or '-') }}</p>
+            <p class="text-xs text-slate-500">ใช้เฉพาะระดับ review ในการไฮไลต์</p>
+          {% endif %}
+        </div>
+        <div class="bg-white border rounded p-3 text-sm">
+          <p class="font-semibold mb-1">ต้องตรวจ ({{ p.attention_count }})</p>
+          {% for f in p.attention %}
+            <a href="#fld-{{ f.name }}" class="block text-xs hover:underline">
+              <span class="inline-block w-2 h-2 rounded-full {{ {'red':'bg-red-600','amber':'bg-amber-500','green':'bg-green-600','grey':'bg-slate-400'}[f.color] }}"></span>
+              {{ f.label if not f.key.startswith('items[') else f.key }}
+            </a>
+          {% else %}<p class="text-xs text-slate-500">ไม่มีฟิลด์ที่ต้องตรวจ</p>{% endfor %}
+        </div>
+        {% if p.checks %}
+        <div class="bg-white border rounded p-3 text-sm">
+          <p class="font-semibold mb-1">การตรวจความสอดคล้อง</p>
+          {% for c in p.checks %}
+            <p class="text-xs {{ 'text-red-700' if c.passed is false else 'text-slate-600' }}">
+              {{ '✔' if c.passed else ('✘' if c.passed is false else '–') }} {{ c.name }}{% if c.detail %}: {{ c.detail }}{% endif %}</p>
+          {% endfor %}
+        </div>{% endif %}
+      </aside>
+
+      <div class="md:col-span-2 space-y-4">
+        {% for s in p.sections %}
+          <div class="bg-white border rounded p-4">
+            <h3 class="font-semibold mb-2">{{ s.title }}</h3>
+            <div class="grid sm:grid-cols-2 gap-x-4">
+              {% for f in s.fields %}{{ field(f) }}{% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+
+        <div class="bg-white border rounded p-4">
+          <h3 class="font-semibold mb-2">รายการสินค้า</h3>
+          <table class="w-full text-sm" id="items-{{ p.index }}" data-next="{{ p.item_next_idx }}" data-page="{{ p.index }}">
+            <thead><tr class="text-left">{% for c, lbl in p.item_cols %}<th class="pr-2">{{ lbl }}</th>{% endfor %}<th></th></tr></thead>
+            <tbody>
+            {% for r in p.item_rows %}
+              <tr class="align-top">
+                {% for c in r.cells %}
+                  <td class="pr-2 pb-2" id="fld-{{ c.name }}">{{ input(c) }}{{ hints(c) }}</td>
+                {% endfor %}
+                <td><button type="button" class="rm text-red-600 text-xs">ลบ</button></td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          <button type="button" class="add-row mt-2 text-sm text-blue-700 underline" data-table="items-{{ p.index }}">+ เพิ่มแถว</button>
+        </div>
+
+        {% if p.remark %}
+        <div class="bg-white border rounded p-4">
+          <h3 class="font-semibold mb-2">หมายเหตุ (อ่านอย่างเดียว)</h3>
+          {% for r in p.remark %}<p class="text-sm"><span class="text-slate-500">{{ r.label }}</span> {{ r.value }}</p>{% endfor %}
+        </div>{% endif %}
+      </div>
+    </div>
+  </section>
+{% endfor %}
+
+  <div class="bg-white border rounded p-4 flex flex-wrap gap-3 items-center sticky bottom-0">
+    <label class="text-sm">ผู้อนุมัติ <input type="text" name="approved_by" value="{{ approver or '' }}" class="border rounded px-2 py-1" required></label>
+    <button class="bg-emerald-600 text-white px-5 py-1.5 rounded hover:bg-emerald-700">อนุมัติและบันทึกลงบัญชี</button>
+    <span class="text-xs text-slate-500">อนุมัติแล้วแก้ไขไม่ได้</span>
+  </div>
+</form>
+
+<script>
+  // ปุ่มแนะนำ: เติมค่าลงช่อง (ไม่ apply เอง ผู้รีวิวต้องกดเสมอ)
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t.classList.contains('suggest')) {
+      var inp = document.getElementById(t.dataset.target);
+      inp.value = t.dataset.value;
+    } else if (t.classList.contains('rm')) {
+      t.closest('tr').remove();
+    } else if (t.classList.contains('add-row')) {
+      var tbl = document.getElementById(t.dataset.table);
+      var i = parseInt(tbl.dataset.next, 10); tbl.dataset.next = i + 1;
+      var tr = document.createElement('tr'); tr.className = 'align-top';
+      ['description', 'quantity', 'unit_price', 'amount'].forEach(function (c) {
+        var td = document.createElement('td'); td.className = 'pr-2 pb-2';
+        td.innerHTML = '<input type="text" class="border rounded px-2 py-1 w-full" name="f:' + tbl.dataset.page + ':items[' + i + '].' + c + '">';
+        tr.appendChild(td);
+      });
+      var last = document.createElement('td');
+      last.innerHTML = '<button type="button" class="rm text-red-600 text-xs">ลบ</button>';
+      tr.appendChild(last); tbl.tBodies[0].appendChild(tr);
+    }
+  });
+</script>
+{% endblock %}

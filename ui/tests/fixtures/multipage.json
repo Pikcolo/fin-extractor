@@ -1,0 +1,8 @@
+[{"schema_version":"4.2","source_file":"multi.pdf","page":1,"engine":"openthai+rules","status":"ready",
+  "data":{"document_type":"receipt","document_profile":"generic","vendor":{"name":"หน้าแรก","tax_id":"3900300247091"},
+   "invoice_no":"M-1","date":"2026-05-01","items":[{"description":"x","quantity":"1","unit_price":"10.00","amount":"10.00"}],"total_amount":"10.00"},
+  "checks":[],"review":{"vendor.name":{"level":"verified","reasons":[]}}},
+ {"schema_version":"4.2","source_file":"multi.pdf","page":2,"engine":"openthai+rules","status":"check",
+  "data":{"document_type":"receipt","document_profile":"generic","vendor":{"name":"หน้าสอง","tax_id":null},
+   "invoice_no":"M-2","date":"2026-05-02","items":[],"total_amount":"20.00"},
+  "checks":[],"review":{"vendor.tax_id":{"level":"missing","reasons":["ไม่พบเลขผู้เสียภาษี"]}}}]

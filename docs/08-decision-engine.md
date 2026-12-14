@@ -1,5 +1,7 @@
 # Decision engine (Jev / Laya / OpenThai-SystemOne): พักไว้ ไม่มีโค้ดบน main
 
+> **อัปเดต 2026-12-14:** decision engine แบบกฎล้วน (ไม่ใช่โมเดล) ทำแล้วบน branch `feature/decision-engine-ui` ดู [16](16-decision-engine.md) · เอกสารนี้ยังเป็นเรื่อง decision *model* (SystemOne/Jev/Laya) ที่พักไว้ และอาจใช้เป็นชั้นเสริมทีหลัง
+
 รวมจาก draft-08 (concept) draft-09 (ข้อแย้ง ตัวชี้วัด แผนเป็นขั้น) และ draft-11 (แผน OpenThai-SystemOne) ที่เดิมแยกสามไฟล์ ไฟล์เดิมอยู่ในประวัติ git (`git log --follow -- docs/08-decision-engine.md`)
 
 > **สถานะ (ตรวจกับโค้ด 2026-12-08):** ไม่มีโค้ดของ decision model บน `main` (`src/fin_extractor/decision/` ไม่มีไฟล์ที่ track ไม่มี `Decision` ใน `schema.py` ไม่มีคีย์ `decision:` ใน `configs/default.yaml`)

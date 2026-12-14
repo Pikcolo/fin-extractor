@@ -1,0 +1,10 @@
+{"schema_version":"4.1","source_file":"old.jpg","page":1,"engine":"openthai+rules","status":"check",
+ "data":{"document_type":"invoice","document_profile":"generic",
+  "vendor":{"name":"บริษัทเก่า","tax_id":"1234567890123","branch":"00000","address":null},
+  "buyer":{"name":"ลูกค้า","tax_id":null,"branch":null,"address":null},
+  "invoice_no":"OLD-9","date":"2026-01-02","currency":"THB",
+  "items":[{"description":"งานบริการ","quantity":"1","unit_price":"500.00","amount":"500.00"}],
+  "subtotal":"500.00","vat_rate":"0.07","vat_amount":"35.00","total_amount":"535.00","remark":[]},
+ "checks":[],
+ "review":{"vendor.tax_id":{"level":"conflict","reasons":["เลขภาษีไม่ผ่าน checksum"]},
+  "vendor.name":{"level":"unverified","reasons":[]},"total_amount":{"level":"verified","reasons":[]}}}

@@ -1,0 +1,80 @@
+# Decision engine (rule-based, `src/fin_extractor/decision/`)
+
+ชั้นที่ต่อท้ายการสกัด: อ่านหลักฐานที่มีอยู่แล้ว (ผลสกัด + `checks` + `review`) แล้วให้ **confidence high/medium/low รายฟิลด์** พร้อมสัญญาณที่ใช้ และ `suggested_value` เมื่อสูตรบอกได้ว่าค่าควรเป็นอะไร ไม่ OCR ใหม่ ไม่แตะภาพ ไม่เรียกโมเดล
+ทำตามแผน implement (Claude Docs: "แผน implement: decision engine สำหรับสกัดฟิลด์") ปรับให้เข้ากับโค้ดที่มีจริง
+
+> ไม่ใช่ตัวเดียวกับ decision *model* ใน [08](08-decision-engine.md) (OpenThai-SystemOne/Jev/Laya ที่พักไว้) อันนี้เป็นกฎล้วน อธิบายได้ ไม่โหลดโมเดล 08 ยังเป็นทางเลือกเสริมภายหลัง
+
+## หลักที่ยึด
+
+1. **ทำให้เข้มขึ้นได้อย่างเดียว** ห้ามผ่อน: ฟิลด์ที่ `review` เป็น `conflict`/`missing` ห้ามได้ `high` (มีเทสต์) `enabled` ทำให้ `status` เข้มขึ้นได้อย่างเดียว
+2. **ไม่เขียนทับ `data`** ค่าที่น่าจะเป็นอยู่ใน `suggested_value` ให้คนเลือกใช้
+3. **ไม่เดา:** ถ้า rules กับ LLM ขัดกันและกฎตัดสินไม่ได้ `value = null` + ให้คนดู
+4. **ไม่มี threshold ตัวเลข** (ยังไม่มีผลวัดให้ตั้ง) tolerance ยอดเงินใช้ของ `validation.amount_tolerance` เดิม
+5. rules/LLM ตรงกัน **ไม่ใช่หลักฐาน** (อ่านข้อความ OCR ชุดเดียวกัน) `high` ต้องมีตัวยืนยันจริง
+
+## ตำแหน่งและโหมด
+
+`preprocess → OCR → extract (rules + LLM) → validate/review → decide → JSON (schema 4.2) / API / UI`
+
+`configs/default.yaml → decision.mode`: `off` · `shadow` (ค่าตั้งต้น: เพิ่มบล็อก `decision` อย่างเดียว ส่วนอื่นเหมือนเดิมทุกไบต์ มีเทสต์) · `enabled` (`status` เข้มขึ้นได้อย่างเดียว) · `disabled_rules` ไว้ทำ ablation
+FastAPI ไม่ต้องแก้: `TaskStatus.results` เป็น `ExtractionResult` ซึ่งมี `decision` (optional) แล้ว ไฟล์ 4.1 เดิมยังโหลดได้
+
+## โครง
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `decision/normalize.py` | N1: พ.ศ.→ค.ศ., เลขไทย, จุลภาค, ชื่อบริษัท (ใช้เทียบ ไม่แก้ค่า) |
+| `decision/rules/{registry,field,cross}.py` | `@rule(name, kind)` · V1 `tax_id_checksum` V2 `date_valid` V3 `amount_non_negative` · X1 `arithmetic` X2 `written_amounts` X3 `party_distinct` (X1/X2 ใช้ผล `checks` ของ `validation/` ไม่เขียนสูตรซ้ำ) |
+| `decision/merge.py` | M1: rules vs LLM → agree / conflict (ตัดสินได้ด้วยกฎรายฟิลด์ หรือไม่ได้) / single |
+| `decision/signals.py`, `confidence.py` | สัญญาณ → high/medium/low |
+| `decision/engine.py` | `decide(inp, cfg, mode) -> DecisionResult` pure function |
+| `decision/adapter.py` | ผลที่บันทึก → `DecisionInput` (อ่าน `rules/` `llm/` ข้างกันเป็นค่าสองแหล่งถ้ามี) |
+| `decision/cli.py` | `fin-extractor decide <path> [--out] [--mode] [--disable-rule X] [--no-candidates]` |
+
+R1 (ฟิลด์บังคับ) อ่านจาก `Profile.required` ใน `configs/default.yaml → document_types` ที่เดียว (ไม่มีสำเนาใน config ใหม่)
+
+## ระดับ confidence (v0 ไล่จากบนลง)
+
+- **low:** ไม่มีค่า · อ่านจากภาพขัดกัน · กฎรายฟิลด์/ข้ามฟิลด์ไม่ผ่าน · มี `suggested_value` · rules/LLM ขัดกันและเลือกไม่ได้ · `review` เดิม conflict/missing
+- **high:** ไม่เข้า low และมีตัวยืนยัน = กฎข้ามฟิลด์ผ่านและใช้ฟิลด์นี้ (ตรงกับ `verified` เดิม) หรืออ่านอิสระจากภาพ (หวี/ตัวอ่านเสริม) ตรงกัน
+- **medium:** ที่เหลือ (ข้อความ ชื่อ ที่อยู่ ส่วนใหญ่ไม่มี check ใดยืนยัน)
+
+ทั้งใบ: `document_confidence` = ต่ำสุดของฟิลด์บังคับ · ขาดฟิลด์บังคับ → `incomplete` · มีฟิลด์บังคับ low → `check` · ที่เหลือ `ready`
+
+**ต่างจากแผนต้นฉบับ (พร้อมเหตุผล):** แผนให้ `high` ต้อง `ocr_agree=agree` แต่ส่วนใหญ่มี OCR ตัวเดียว ฟิลด์เลยไม่มีทางได้ high จึงนับกฎข้ามฟิลด์ที่ผ่าน (นิยาม verified เดิมของระบบ) เป็นตัวยืนยันด้วย · เลขภาษีผ่าน checksum ไม่นับเป็นตัวยืนยันตามหลักเดิมใน `validation/evidence.py`
+
+## สัญญา JSON (`decision` ใน `ExtractionResult`, schema 4.2)
+
+```json
+{"version":"1","mode":"shadow","document_confidence":"medium","status":"check","needs_review":["total_amount"],
+ "fields":{"total_amount":{"value":"107.00","confidence":"low","status":"needs_review","reason":"…",
+   "signals":{"ocr_agree":"missing","rule_llm":"single","field_rules":"pass","cross_rules":"fail","rule_names":["before_vat_plus_vat"],"min_logprob":null},
+   "suggested_value":"107.00"}}}
+```
+คีย์ฟิลด์ตามแบบ `review` (`vendor.tax_id`, `items[0].amount`, `document_fields.total_paid`) ฟิลด์ไม่บังคับที่ไม่มีค่าไม่อยู่ใน `fields`
+
+## ข้อมูลที่ไม่ได้ทำ
+
+- **logprob (ขั้น 8 ของแผน):** ต้อง OCR ใหม่บน GPU (เครื่องเคยดับสองครั้ง) `signals.min_logprob` เป็น null เสมอ และไม่มี `logprob_downgrade`
+- **calibrate threshold / reliability:** รอข้อมูลจริง หน้า `/stats` ของ UI เก็บอัตราแก้ไขต่อระดับ confidence ไว้ให้แล้ว
+- ฟิลด์บังคับต่อชนิดเอกสารยังรอฝ่ายบัญชียืนยัน (ใช้ค่าใน config เดิม)
+
+## ผลบนใบจริง 18 ใบ (shadow, `data/05_extract/finance_doc_scan/.../hybrid`)
+
+| ตัวชี้วัด | มีค่า rules/llm แยก (อ่าน `rules/`+`llm/`) | ไม่มี (จำลองผลสด) |
+|---|---|---|
+| ฟิลด์ high / medium / low (รวม 328) | 65 / 224 / 39 | 69 / 247 / 12 |
+| status เดิม → decision ที่ต่างกัน | check→incomplete 3, check→ready 1, ready→check 3 | check→incomplete 3, check→ready 2, ready→check 1 |
+
+- ที่ขัดกันจริงที่เจอ: `llm/` อ่านเลขที่ใบ `BI-691005001` แต่ rules ได้ `IN-691005003` และปี 2023 แทน 2026 (กฎวันที่ไม่ตัดสินให้เพราะ 2023 เป็นวันที่ที่มีจริง) → ไม่เดา ให้คนดู
+- `check→incomplete`: ใบที่ขาดฟิลด์บังคับ (เช่น เลขภาษีผู้ขายใน payment voucher) ระบบเดิมให้ `check` ส่วนแผนให้ `incomplete`
+- `check→ready`: decision ไม่เห็นสาเหตุของ `check` เดิม (ไม่ผูกกับฟิลด์บังคับ) ใน `enabled` จึงยังเป็น `check` (ไม่ผ่อน)
+- ตัวเลขเหล่านี้เป็นจำนวนฟิลด์/ใบ ไม่ใช่ความแม่นยำ (ไม่มีเฉลย) ใช้ดูว่า engine ไฮไลต์อะไรเพิ่มจากเดิม
+
+## วิธีรัน
+
+```
+.venv\Scripts\python -m fin_extractor decide data\05_extract\<dataset>\openthai\regions-luma\hybrid --out data\06_decide\<dataset>
+.venv\Scripts\python -m pytest tests\decision
+```

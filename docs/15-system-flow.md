@@ -739,3 +739,22 @@ data/                                      <- paths.data_dir  (ลบโดย r
 | `docs/14-fastapi-tdd-plan.md` หัวข้อ "ยังไม่ตัดสิน" (บรรทัด 67–70) | ขนาดไฟล์/TTL ยังไม่ตัดสิน | ตัดสินแล้ว (10 MB, 1800 วินาที) ตามสถานะท้ายไฟล์ |
 | `src/fin_extractor/validation/evidence.py:259` (ข้อความที่ผู้ใช้เห็นใน review) | "ไม่มีค่านี้สถานะจะเป็น failed" | ไม่มีสถานะ `failed` ในผล: ค่าคือ `incomplete` (`scoring.py` `Status`) |
 | `configs/default.yaml:152` (คอมเมนต์) | "ยอดที่ใช้ตัดสิน failed" | เช่นเดียวกัน ควรเป็น `incomplete` |
+
+## 11. ส่วนที่เพิ่มหลัง commit `67daa35` (2026-12-14)
+
+```mermaid
+flowchart LR
+    U["นักบัญชี (เบราว์เซอร์)"] --> F["Flask UI (ui/)"]
+    F -->|enqueue| Q[("Redis / RQ")]
+    Q --> W["worker"]
+    W -->|POST /api/v1/ocr/extract| A["FastAPI service"]
+    A --> P["pipeline: extract → validate/review → decide"]
+    P -->|ExtractionResult 4.2 + decision| A
+    W --> M[("MongoDB: documents / ledger / edits")]
+    F <--> M
+```
+
+- **decide** (ท้าย `build_result`): `decision.mode` = off | shadow | enabled เพิ่มบล็อก `decision` ใน JSON (schema 4.2) ไม่ต้องแก้ API ดู [16](16-decision-engine.md)
+- **ui/**: หน้า review + ledger + edit log ดู [17](17-review-ui.md)
+- CLI `fin-extractor decide <path>` รัน decide ซ้ำบนผลที่เก็บไว้โดยไม่ OCR
+

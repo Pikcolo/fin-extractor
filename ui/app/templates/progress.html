@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.filename }}{% endblock %}
+{% block content %}
+<h1 class="text-xl font-bold mb-2">{{ doc.filename }}</h1>
+{% if doc.status == 'failed' %}
+  <div class="bg-red-50 border border-red-300 rounded p-4 mb-4">
+    <p class="font-semibold text-red-800">ประมวลผลไม่สำเร็จ</p>
+    <p class="text-red-700 text-sm mt-1">{{ doc.error }}</p>
+  </div>
+  <form method="post" action="{{ url_for('ui.retry', doc_id=doc.id) }}">
+    <button class="bg-blue-600 text-white px-4 py-1.5 rounded hover:bg-blue-700">ลองใหม่</button>
+  </form>
+{% else %}
+  <div class="bg-white border rounded p-6 text-center">
+    <p id="msg" class="text-lg">{{ 'กำลังประมวลผล...' if doc.status == 'running' else 'อยู่ในคิว...' }}</p>
+    <p class="text-sm text-slate-500 mt-1">อาจใช้เวลาถึงประมาณ 2 นาที หน้านี้จะรีเฟรชเองเมื่อเสร็จ</p>
+  </div>
+  <script>
+    // โพลสถานะทุก 2 วินาที เสร็จ/ล้มเหลวแล้วโหลดหน้าใหม่เพื่อแสดงฟอร์มหรือข้อผิดพลาด
+    (function poll() {
+      fetch("{{ url_for('ui.status', doc_id=doc.id) }}").then(r => r.json()).then(s => {
+        if (s.status === 'done' || s.status === 'failed') { location.reload(); return; }
+        document.getElementById('msg').textContent = s.status === 'running' ? 'กำลังประมวลผล...' : 'อยู่ในคิว...';
+        setTimeout(poll, 2000);
+      }).catch(() => setTimeout(poll, 2000));
+    })();
+  </script>
+{% endif %}
+{% endblock %}

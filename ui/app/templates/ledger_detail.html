@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}บัญชี {{ entries[0].filename }}{% endblock %}
+{% block content %}
+<h1 class="text-xl font-bold mb-3">{{ entries[0].filename }} <span class="text-sm font-normal text-slate-500">(อ่านอย่างเดียว)</span></h1>
+{% for e in entries %}
+  <section class="bg-white border rounded p-4 mb-4">
+    <h2 class="font-semibold mb-2">หน้า {{ e.page }}
+      <span class="text-sm font-normal text-slate-500">อนุมัติโดย {{ e.approved_by }} เมื่อ {{ e.approved_at[:19].replace('T',' ') }}</span></h2>
+    <table class="text-sm w-full">
+      {% for k, v in e['values'].items() %}
+        <tr class="border-t"><td class="py-1 pr-4 text-slate-600 w-1/2">{{ label(k) }}</td><td class="py-1">{{ v }}</td></tr>
+      {% endfor %}
+    </table>
+  </section>
+{% endfor %}
+<a class="text-blue-600 underline" href="{{ url_for('ui.ledger') }}">กลับไปบัญชีแยกประเภท</a>
+{% endblock %}

@@ -1,0 +1,43 @@
+# UI รีวิวสำหรับนักบัญชี (Flask + RQ worker + Mongo + Redis)
+# ไม่รวม FastAPI/OCR service: ยังไม่มี Dockerfile — รันบนเครื่อง host แล้วให้ container เรียกผ่าน host.docker.internal
+services:
+  mongo:
+    image: mongo:7
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7
+
+  ui:
+    build: ./ui
+    ports:
+      - "5000:5000"
+    environment: &ui_env
+      API_URL: ${API_URL:-http://host.docker.internal:8000}
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: fin_extractor_ui
+      REDIS_URL: redis://redis:6379/0
+      UPLOAD_DIR: /data/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+      SECRET_KEY: ${SECRET_KEY:-change-me}
+      API_TIMEOUT_S: ${API_TIMEOUT_S:-150}
+    volumes:
+      - uploads:/data/uploads
+    depends_on: [mongo, redis]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker:
+    build: ./ui
+    command: python worker.py
+    environment: *ui_env
+    volumes:
+      - uploads:/data/uploads
+    depends_on: [mongo, redis]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  mongo_data:
+  uploads:

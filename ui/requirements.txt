@@ -1,0 +1,8 @@
+flask
+pymongo
+redis
+rq
+mongomock
+fakeredis
+httpx
+pytest
