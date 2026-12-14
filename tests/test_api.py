@@ -239,7 +239,7 @@ def test_task_body_keys_are_exactly_those_present_per_status():
     assert set(queued_or_running) == {"task_id", "status"}
     release.set()
     done = _wait_for(client, task_id, {"done"})
-    assert set(done) == {"task_id", "status", "results"}
+    assert set(done) == {"task_id", "status", "results", "duration_s"}  # duration_s มีเมื่องานจบเท่านั้น (tests/test_api_duration.py)
     assert done["results"][0]["source_file"] == "doc.png"
     assert done["results"][0]["engine"] == "paddle+rules"
     assert done["results"][0]["status"] == "ready"
@@ -249,7 +249,7 @@ def test_task_body_keys_are_exactly_those_present_per_status():
 
     client2 = TestClient(create_app(runner=bad_runner))
     failed = _wait_for(client2, _submit(client2), {"failed"})
-    assert set(failed) == {"task_id", "status", "error"}
+    assert set(failed) == {"task_id", "status", "error", "duration_s"}
 
 
 def test_done_result_serializes_money_as_string_and_keeps_null_fields_as_null():

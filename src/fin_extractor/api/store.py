@@ -75,12 +75,15 @@ class TaskStore:
             task_id = self._queue.get()
             task = self.tasks[task_id]
             task["status"] = "running"
+            started = self._clock()  # เริ่มนับตอนเริ่มรัน ไม่รวมเวลารอคิว (latency ของ OCR ไม่ใช่ของคิว)
             try:
                 raw = self._runner(task["path"], task["engine"])
                 task["results"] = [ExtractionResult.model_validate(r).model_dump(mode="json") for r in raw]
                 task["finished_at"] = self._clock()
+                task["duration_s"] = task["finished_at"] - started
                 task["status"] = "done"
             except Exception as exc:  # noqa: BLE001 - งานล้มต้องไม่ฆ่า worker
                 task["error"] = str(exc) or type(exc).__name__
                 task["finished_at"] = self._clock()
+                task["duration_s"] = task["finished_at"] - started
                 task["status"] = "failed"

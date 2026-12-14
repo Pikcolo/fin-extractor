@@ -33,6 +33,8 @@ def _task_body(task_id: str, task: dict[str, Any]) -> dict[str, Any]:
         body["results"] = task["results"]
     if "error" in task:
         body["error"] = task["error"]
+    if "duration_s" in task:
+        body["duration_s"] = task["duration_s"]
     return body
 
 
