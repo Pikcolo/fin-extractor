@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
-SCHEMA_VERSION = "4.1"  # 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
+SCHEMA_VERSION = "4.2"  # 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
 _CENT = Decimal("0.01")
 
 
@@ -173,6 +173,42 @@ class FieldReview(BaseModel):
         return d
 
 
+Confidence = Literal["high", "medium", "low"]
+
+
+class DecisionSignals(BaseModel):
+    """สัญญาณที่ใช้ตัดสินระดับ confidence ของฟิลด์หนึ่ง เก็บไว้ทุกตัวเพื่ออธิบายย้อนหลังและ calibrate ทีหลัง."""
+
+    ocr_agree: Literal["agree", "conflict", "missing"] = Field(
+        "missing", description="การอ่านอิสระจากภาพ (หวี/ตัวอ่านเสริม) ตรงกับค่านี้ไหม · missing = ไม่มีการอ่านอิสระมาเทียบ (กรณีส่วนใหญ่)")
+    rule_llm: Literal["agree", "conflict", "single"] = Field(
+        "single", description="rules กับ LLM ได้ค่าเดียวกันไหม (หลัง normalize) · single = มีแหล่งเดียว (หรือปิด LLM)")
+    field_rules: Literal["pass", "fail", "na"] = Field("na", description="กฎรายฟิลด์ (checksum เลขภาษี, วันที่จริง/ไม่อนาคต, ยอด ≥ 0)")
+    cross_rules: Literal["pass", "fail", "na"] = Field("na", description="กฎข้ามฟิลด์ (check ผลรวม/VAT/ตัวอักษร) ที่ใช้ฟิลด์นี้ · pass = มี check ที่ยืนยันค่านี้ได้")
+    rule_names: list[str] = Field(default_factory=list, description="ชื่อกฎที่ไม่ผ่าน (หรือที่ยืนยันค่านี้ เมื่อไม่มีกฎที่ไม่ผ่าน)")
+    min_logprob: float | None = Field(None, description="logprob ต่ำสุดของ token ของค่านี้ใน OCR · ยังไม่เก็บ (ต้อง OCR ใหม่บน GPU) จึงเป็น null เสมอ")
+
+
+class FieldDecision(BaseModel):
+    """ผลตัดสินของฟิลด์หนึ่งช่อง **เป็นคำแนะนำ**: ไม่เขียนทับ ``data`` และไม่ผ่อนระดับหลักฐานของ ``review``."""
+
+    value: str | None = Field(None, description="ค่าที่ engine ยืนยัน (สตริงมาตรฐาน) · null = ไม่เดา ต้องให้คนตัดสิน (ไม่มีค่า / สองแหล่งขัดกันแล้วเลือกเองไม่ได้)")
+    confidence: Confidence
+    status: Literal["ok", "needs_review"]
+    reason: str = ""
+    signals: DecisionSignals = Field(default_factory=DecisionSignals)
+    suggested_value: str | None = Field(None, description="ค่าที่น่าจะเป็นจาก check ข้ามฟิลด์หรือแหล่งอื่น (ไม่เขียนทับเอง คนเป็นผู้เลือกใช้)")
+
+
+class DecisionResult(BaseModel):
+    version: str = "1"
+    mode: Literal["shadow", "enabled"] = Field(description="shadow = เป็นข้อมูลเพิ่ม ``status``/``data`` ระดับบนไม่เปลี่ยน · enabled = ``status`` เข้มขึ้นได้อย่างเดียว (ไม่ผ่อนลง)")
+    document_confidence: Confidence | None = Field(None, description="ระดับต่ำสุดของฟิลด์บังคับ · null = ชนิดนี้ไม่มีฟิลด์บังคับ")
+    status: Literal["ready", "check", "incomplete"] = Field(description="ขาดฟิลด์บังคับ → incomplete · มีฟิลด์บังคับ low → check · อื่น ๆ → ready")
+    needs_review: list[str] = Field(default_factory=list, description="ฟิลด์ที่ต้องให้คนดู (confidence low) เรียงตามฟิลด์")
+    fields: dict[str, FieldDecision] = Field(default_factory=dict)
+
+
 class ExtractionResult(BaseModel):
     schema_version: str = SCHEMA_VERSION
     source_file: str
@@ -189,6 +225,7 @@ class ExtractionResult(BaseModel):
     ocr_confidence: float | None = Field(None, ge=0, le=1, description="ค่าเฉลี่ยที่ OCR engine รายงานเอง (มีเฉพาะ Paddle / OpenThai Text) ไม่มี = ไม่มีคีย์")
     raw_text: str | None = Field(None, description="ข้อความดิบจากตัวอ่าน (เฉพาะเมื่อสั่ง --keep-raw) ไว้ debug")
     rejected: list[RejectedValue] = Field(default_factory=list, description="ค่าที่ LLM เสนอแต่ไม่ถูกรับ (โหมด hybrid) พร้อมเหตุผล ไม่มี = ไม่มีคีย์")
+    decision: DecisionResult | None = Field(None, description="ผลของ decision engine (ไม่มีคีย์ = ปิดอยู่ หรือไฟล์เก่าก่อน 4.2)")
 
     @property
     def missing_fields(self) -> list[str]:
@@ -204,4 +241,6 @@ class ExtractionResult(BaseModel):
                 d.pop(k, None)
         if not d.get("rejected"):
             d.pop("rejected", None)
+        if d.get("decision") is None:
+            d.pop("decision", None)
         return d

@@ -236,6 +236,13 @@ document_types:
     fields:
       - {key: amount_in_words, label: จำนวนเงินตัวอักษร, type: text, aliases: ["ตัวอักษร"], source: "001320, 001322", words_of: total_amount}
 
+# Decision engine (src/fin_extractor/decision/, docs/16-decision-engine.md): confidence high/medium/low รายฟิลด์จากหลักฐานที่มีอยู่แล้ว ไม่ OCR ใหม่
+# mode: off = ไม่ทำ · shadow = ใส่ ``decision`` เป็นข้อมูลเพิ่ม data/status ระดับบนไม่เปลี่ยนเลย · enabled = status เข้มขึ้นได้อย่างเดียว (ไม่ผ่อนลง)
+# ไม่มี threshold ตัวเลข (ยังไม่มีผลวัดให้ตั้ง) · logprob ไม่ใช้ (ไม่ได้เก็บ: ต้อง OCR ใหม่บน GPU)
+decision:
+  mode: shadow
+  disabled_rules: []      # ปิดกฎทีละข้อไว้ทำ ablation: tax_id_checksum date_valid amount_non_negative arithmetic written_amounts party_distinct
+
 # บริการ FastAPI (src/fin_extractor/api/)
 api:
   timeout_s: 120          # วินาทีต่อหนึ่งงาน: ผู้ใช้เลือกเองเมื่อ 2026-12-10 (OCR ใช้ 10-30 วินาทีต่อหน้า ดู docs/10)

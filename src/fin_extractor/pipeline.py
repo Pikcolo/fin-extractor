@@ -459,12 +459,27 @@ class FinanceOCRPipeline:
             # ค่าจากตัวอ่านเสริมที่ไม่มี check ยืนยัน ต้องให้คนดู: ตัวอ่านเสริมอ่านวันที่/เลขที่เพี้ยนได้ (เช่น 16/10 แทน 15/10, AB-0001)
             status = "check"
         review = review_from_evidence(evidence, checks, self.profile_for(data).primary_amount)
-        return ExtractionResult(
+        result = ExtractionResult(
             source_file=source_file, page=page, engine=self.engine_name, data=data,
             checks=checks, review=review, ocr_confidence=round(ocr_conf, 4) if ocr_conf is not None else None,
             status=status, raw_text=raw_text,
             rejected=[RejectedValue(key=k, reason=why) for k, why in (self.last_rejected if self.strategy == "hybrid" else [])],
         )
+        return self.apply_decision(result)
+
+    def apply_decision(self, result: ExtractionResult) -> ExtractionResult:
+        """ต่อ decision engine ท้ายผล (``decision.mode``: off | shadow | enabled) shadow ไม่แตะอย่างอื่น enabled ทำให้ status เข้มขึ้นได้อย่างเดียว."""
+        mode = (self.cfg.get("decision") or {}).get("mode", "off")
+        if mode == "off":
+            return result
+        from .decision import decide
+        from .decision.adapter import from_result
+        from .decision.engine import tighten_status
+
+        result.decision = decide(from_result(result, self.cfg), self.cfg, mode)
+        if mode == "enabled":
+            result.status = tighten_status(result.status, result.decision.status)
+        return result
 
     def process_raw(self, source_file: str, page_no: int, raw_text: str, meta: dict | None = None,
                     comb_reads: list[CombRead | None] | None = None) -> ExtractionResult:

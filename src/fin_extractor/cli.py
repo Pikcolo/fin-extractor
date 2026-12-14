@@ -208,6 +208,12 @@ def cmd_compare(args, cfg) -> None:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
 
 
+def cmd_decide(args, cfg) -> None:
+    from .decision.cli import cmd_decide as run
+
+    run(args, cfg)
+
+
 def cmd_schema(args, cfg) -> None:
     from .schema import ExtractionResult
 
@@ -300,6 +306,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--variants", nargs="+", default=["luma", "flat", "bin"], choices=["luma", "flat", "bin", "color", "regions-luma"])
     s.add_argument("--out", help="เขียนตารางเป็นไฟล์ .md ด้วย")
     s.set_defaults(func=cmd_compare)
+
+    s = sub.add_parser("decide", help="decision engine: confidence รายฟิลด์จากผลสกัดที่เก็บไว้ (ไม่ OCR ใหม่) docs/16-decision-engine.md")
+    s.add_argument("path", help="ไฟล์ผล .json หรือโฟลเดอร์ผล (เช่น data/05_extract/<dataset>/<engine>/regions-luma/hybrid)")
+    s.add_argument("--out", help="เขียนผลที่แนบ decision แล้วลงโฟลเดอร์นี้ (ไม่ใส่ = แค่พิมพ์สรุป ไม่เขียนไฟล์)")
+    s.add_argument("--mode", choices=["shadow", "enabled"], help="shadow = ข้อมูลเพิ่ม · enabled = status เข้มขึ้นได้อย่างเดียว (ค่าตั้งต้นตาม decision.mode ใน config)")
+    s.add_argument("--disable-rule", action="append", metavar="NAME", help="ปิดกฎหนึ่งข้อ (ซ้ำได้) ไว้ทำ ablation")
+    s.add_argument("--no-candidates", action="store_true", help="ไม่อ่านไฟล์ rules/ llm/ ข้างกัน (จำลองผลจาก pipeline สดที่ไม่มีค่าสองแหล่งแยกกัน)")
+    s.set_defaults(func=cmd_decide)
 
     s = sub.add_parser("schema", help="export JSON Schema")
     s.add_argument("--out")

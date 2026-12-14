@@ -1,5 +1,144 @@
 {
   "$defs": {
+    "DecisionResult": {
+      "properties": {
+        "version": {
+          "default": "1",
+          "title": "Version",
+          "type": "string"
+        },
+        "mode": {
+          "description": "shadow = เป็นข้อมูลเพิ่ม ``status``/``data`` ระดับบนไม่เปลี่ยน · enabled = ``status`` เข้มขึ้นได้อย่างเดียว (ไม่ผ่อนลง)",
+          "enum": [
+            "shadow",
+            "enabled"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "document_confidence": {
+          "anyOf": [
+            {
+              "enum": [
+                "high",
+                "medium",
+                "low"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ระดับต่ำสุดของฟิลด์บังคับ · null = ชนิดนี้ไม่มีฟิลด์บังคับ",
+          "title": "Document Confidence"
+        },
+        "status": {
+          "description": "ขาดฟิลด์บังคับ → incomplete · มีฟิลด์บังคับ low → check · อื่น ๆ → ready",
+          "enum": [
+            "ready",
+            "check",
+            "incomplete"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "needs_review": {
+          "description": "ฟิลด์ที่ต้องให้คนดู (confidence low) เรียงตามฟิลด์",
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs Review",
+          "type": "array"
+        },
+        "fields": {
+          "additionalProperties": {
+            "$ref": "#/$defs/FieldDecision"
+          },
+          "title": "Fields",
+          "type": "object"
+        }
+      },
+      "required": [
+        "mode",
+        "status"
+      ],
+      "title": "DecisionResult",
+      "type": "object"
+    },
+    "DecisionSignals": {
+      "description": "สัญญาณที่ใช้ตัดสินระดับ confidence ของฟิลด์หนึ่ง เก็บไว้ทุกตัวเพื่ออธิบายย้อนหลังและ calibrate ทีหลัง.",
+      "properties": {
+        "ocr_agree": {
+          "default": "missing",
+          "description": "การอ่านอิสระจากภาพ (หวี/ตัวอ่านเสริม) ตรงกับค่านี้ไหม · missing = ไม่มีการอ่านอิสระมาเทียบ (กรณีส่วนใหญ่)",
+          "enum": [
+            "agree",
+            "conflict",
+            "missing"
+          ],
+          "title": "Ocr Agree",
+          "type": "string"
+        },
+        "rule_llm": {
+          "default": "single",
+          "description": "rules กับ LLM ได้ค่าเดียวกันไหม (หลัง normalize) · single = มีแหล่งเดียว (หรือปิด LLM)",
+          "enum": [
+            "agree",
+            "conflict",
+            "single"
+          ],
+          "title": "Rule Llm",
+          "type": "string"
+        },
+        "field_rules": {
+          "default": "na",
+          "description": "กฎรายฟิลด์ (checksum เลขภาษี, วันที่จริง/ไม่อนาคต, ยอด ≥ 0)",
+          "enum": [
+            "pass",
+            "fail",
+            "na"
+          ],
+          "title": "Field Rules",
+          "type": "string"
+        },
+        "cross_rules": {
+          "default": "na",
+          "description": "กฎข้ามฟิลด์ (check ผลรวม/VAT/ตัวอักษร) ที่ใช้ฟิลด์นี้ · pass = มี check ที่ยืนยันค่านี้ได้",
+          "enum": [
+            "pass",
+            "fail",
+            "na"
+          ],
+          "title": "Cross Rules",
+          "type": "string"
+        },
+        "rule_names": {
+          "description": "ชื่อกฎที่ไม่ผ่าน (หรือที่ยืนยันค่านี้ เมื่อไม่มีกฎที่ไม่ผ่าน)",
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule Names",
+          "type": "array"
+        },
+        "min_logprob": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "logprob ต่ำสุดของ token ของค่านี้ใน OCR · ยังไม่เก็บ (ต้อง OCR ใหม่บน GPU) จึงเป็น null เสมอ",
+          "title": "Min Logprob"
+        }
+      },
+      "title": "DecisionSignals",
+      "type": "object"
+    },
     "ExtraField": {
       "description": "รายการหมายเหตุ (remark): ข้อมูลที่เอกสารพิมพ์ไว้แต่ไม่มีช่องใน schema ของชนิดเอกสารนั้น (เช่น เลขที่ใบสั่งซื้อ, เงื่อนไขชำระเงิน).",
       "properties": {
@@ -42,6 +181,68 @@
         "value"
       ],
       "title": "ExtraField",
+      "type": "object"
+    },
+    "FieldDecision": {
+      "description": "ผลตัดสินของฟิลด์หนึ่งช่อง **เป็นคำแนะนำ**: ไม่เขียนทับ ``data`` และไม่ผ่อนระดับหลักฐานของ ``review``.",
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ค่าที่ engine ยืนยัน (สตริงมาตรฐาน) · null = ไม่เดา ต้องให้คนตัดสิน (ไม่มีค่า / สองแหล่งขัดกันแล้วเลือกเองไม่ได้)",
+          "title": "Value"
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "needs_review"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "reason": {
+          "default": "",
+          "title": "Reason",
+          "type": "string"
+        },
+        "signals": {
+          "$ref": "#/$defs/DecisionSignals"
+        },
+        "suggested_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ค่าที่น่าจะเป็นจาก check ข้ามฟิลด์หรือแหล่งอื่น (ไม่เขียนทับเอง คนเป็นผู้เลือกใช้)",
+          "title": "Suggested Value"
+        }
+      },
+      "required": [
+        "confidence",
+        "status"
+      ],
+      "title": "FieldDecision",
       "type": "object"
     },
     "FieldReview": {
@@ -526,7 +727,7 @@
   },
   "properties": {
     "schema_version": {
-      "default": "4.1",
+      "default": "4.2",
       "title": "Schema Version",
       "type": "string"
     },
@@ -606,6 +807,18 @@
       },
       "title": "Rejected",
       "type": "array"
+    },
+    "decision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecisionResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "ผลของ decision engine (ไม่มีคีย์ = ปิดอยู่ หรือไฟล์เก่าก่อน 4.2)"
     }
   },
   "required": [
