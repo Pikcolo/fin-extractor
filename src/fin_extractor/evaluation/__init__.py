@@ -2,5 +2,6 @@
 
 from .cer import cer
 from .latency import latency_summary
+from .report import report
 
-__all__ = ["cer", "latency_summary"]
+__all__ = ["cer", "latency_summary", "report"]
