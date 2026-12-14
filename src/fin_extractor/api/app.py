@@ -10,17 +10,19 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+from collections.abc import Collection
 from typing import Any, Callable
 
-from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 
 from fin_extractor.io.loader import SUPPORTED_EXTS
 
-from fin_extractor.config import load_config
+from fin_extractor.config import get_secret, load_config
 
 from .models import ExtractAccepted, TaskStatus
 from .runner import make_cli_runner, sweep_orphan_datasets
 from .store import TaskStore
+from .webhook import default_sender, sign, validate_callback_url
 
 
 WAIT_POLL_S = 0.05  # ความถี่เช็กสถานะตอน wait=true: กระทบแค่ latency ไม่กระทบความถูกต้อง
@@ -35,6 +37,8 @@ def _task_body(task_id: str, task: dict[str, Any]) -> dict[str, Any]:
         body["error"] = task["error"]
     if "duration_s" in task:
         body["duration_s"] = task["duration_s"]
+    if "webhook" in task:
+        body["webhook"] = task["webhook"]
     return body
 
 
@@ -45,8 +49,14 @@ def create_app(
     sweep_interval_s: float | None = None,
     default_engine: str = "openthai",
     always_wait: bool = False,
+    webhook_allowed_hosts: Collection[str] = (),
+    webhook_secret: str | None = None,
+    webhook_sender: Callable[[str, bytes, dict[str, str]], None] | None = None,
+    webhook_timeout_s: float | None = None,
 ) -> FastAPI:
     """``default_engine`` = engine ที่ใช้กับทุกงาน (ผู้ใช้เลือกไม่ให้ผู้เรียกเลือก engine ทาง HTTP: ใช้ openthai เสมอ)
+    webhook (POST /api/v1/ocr/tasks + callback_url): ``webhook_allowed_hosts`` ว่าง = ปิด · ``webhook_secret`` เซ็น HMAC (ไม่มี = ปฏิเสธคำขอ webhook)
+    ``webhook_sender(url, body, headers)`` ฉีดตัวส่งปลอมได้ ไม่ส่ง = httpx จริงด้วย ``webhook_timeout_s``
     ``sweep_interval_s=None`` = ไม่มี sweeper (ไม่มีการลบงานหมดอายุเอง); มีค่า = thread เรียก store.expire() ทุกกี่วินาที."""
     store = store if store is not None else TaskStore(runner=runner)
 
@@ -69,12 +79,13 @@ def create_app(
                 sweeper.join()
 
     app = FastAPI(lifespan=lifespan)
+    sender = webhook_sender if webhook_sender is not None else (default_sender(webhook_timeout_s) if webhook_allowed_hosts else None)
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    async def _extract(response: Response, file: UploadFile, wait: bool) -> dict[str, Any]:
+    async def _read_upload(file: UploadFile) -> bytes:
         ext = Path(file.filename or "").suffix.lower()
         if ext not in SUPPORTED_EXTS:
             raise HTTPException(status_code=422, detail=f"ไม่รองรับไฟล์ {ext}")
@@ -88,6 +99,17 @@ def create_app(
         content = b"".join(chunks)
         if not content:
             raise HTTPException(status_code=422, detail="ไฟล์ว่าง")
+        return content
+
+    def _webhook_hook(url: str) -> Callable[[str, dict[str, Any]], None]:
+        def deliver(task_id: str, task: dict[str, Any]) -> None:
+            body = TaskStatus(**_task_body(task_id, task)).model_dump_json().encode()
+            sender(url, body, {"Content-Type": "application/json", "X-Signature": sign(webhook_secret, body)})
+
+        return deliver
+
+    async def _extract(response: Response, file: UploadFile, wait: bool) -> dict[str, Any]:
+        content = await _read_upload(file)
         task_id = store.submit(file.filename or "", content, default_engine)
         if wait:
             while store.get(task_id)["status"] not in ("done", "failed"):
@@ -105,6 +127,22 @@ def create_app(
         @app.post("/api/v1/ocr/extract", status_code=202, response_model=ExtractAccepted | TaskStatus, responses={200: {"model": TaskStatus, "description": "wait=true: งานจบแล้ว (done หรือ failed ดูที่ status)"}})
         async def extract(response: Response, file: UploadFile = File(...), wait: bool = False) -> dict[str, Any]:
             return await _extract(response, file, wait)
+
+    @app.post("/api/v1/ocr/tasks", status_code=202, response_model=ExtractAccepted)
+    async def create_task(file: UploadFile = File(...), callback_url: str | None = Form(None)) -> dict[str, Any]:
+        """async: ตอบ 202 + task_id ทันที ถามผลด้วย GET /tasks/{id} หรือขอ webhook ด้วย ``callback_url`` (ต้องผ่าน allowlist + ต้องมี WEBHOOK_SECRET)."""
+        hook = None
+        if callback_url:
+            try:
+                validate_callback_url(callback_url, webhook_allowed_hosts)
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=str(e)) from None
+            if not webhook_secret:
+                raise HTTPException(status_code=422, detail="ไม่มี WEBHOOK_SECRET: ไม่ส่ง webhook แบบไม่เซ็น")
+            hook = _webhook_hook(callback_url)
+        content = await _read_upload(file)
+        task_id = store.submit(file.filename or "", content, default_engine, **({"on_finish": hook} if hook else {}))
+        return {"task_id": task_id}
 
     @app.get("/api/v1/ocr/tasks/{task_id}", response_model=TaskStatus)
     def get_task(task_id: str) -> dict[str, Any]:
@@ -138,5 +176,8 @@ def create_cli_app(
         max_upload_bytes=max_upload_bytes,
         sweep_interval_s=sweep_interval_s if sweep_interval_s is not None else ttl,
         default_engine=engine,
+        webhook_allowed_hosts=(cfg["api"].get("webhook") or {}).get("allowed_hosts") or (),  # ว่าง = ปิด webhook (ค่าตั้งต้น)
+        webhook_secret=get_secret("WEBHOOK_SECRET"),
+        webhook_timeout_s=cfg["api"]["timeout_s"],  # ใช้ตัวเลขเดิมที่ผู้ใช้เลือกไว้ ไม่เพิ่มตัวเลขใหม่
         always_wait=True,  # ผู้ใช้เลือกเมื่อ 2026-12-12: service จริงรอจนงานจบเสมอ; โหมด 202 แบบ async ยังอยู่ใน create_app สำหรับเทสต์/ผู้เรียกอื่น
     )

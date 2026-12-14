@@ -46,13 +46,17 @@ class TaskStore:
         if runner is not None:
             threading.Thread(target=self._work, daemon=True).start()
 
-    def submit(self, filename: str, content: bytes, engine: str = "openthai") -> str:
+    def submit(self, filename: str, content: bytes, engine: str = "openthai",
+               on_finish: Callable[[str, dict[str, Any]], None] | None = None) -> str:
+        """``on_finish(task_id, task)`` เรียกหนึ่งครั้งหลังงานเป็น done/failed แล้ว (webhook) ผลการเรียกบันทึกใน ``task["webhook"]``."""
         task_id = uuid.uuid4().hex
         task_dir = self._root / task_id
         task_dir.mkdir(parents=True)
         path = task_dir / (Path(filename).name or "upload")
         path.write_bytes(content)
         self.tasks[task_id] = {"status": "queued", "path": path, "engine": engine}
+        if on_finish is not None:
+            self.tasks[task_id]["on_finish"] = on_finish
         self._queue.put(task_id)
         return task_id
 
@@ -87,3 +91,15 @@ class TaskStore:
                 task["finished_at"] = self._clock()
                 task["duration_s"] = task["finished_at"] - started
                 task["status"] = "failed"
+            self._notify(task_id, task)
+
+    @staticmethod
+    def _notify(task_id: str, task: dict[str, Any]) -> None:
+        hook = task.get("on_finish")
+        if hook is None:
+            return
+        try:
+            hook(task_id, task)
+            task["webhook"] = {"status": "sent"}
+        except Exception as exc:  # noqa: BLE001 - webhook ล้มต้องไม่เปลี่ยนสถานะงานและไม่ฆ่า worker
+            task["webhook"] = {"status": "failed", "error": str(exc) or type(exc).__name__}
