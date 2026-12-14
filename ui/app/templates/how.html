@@ -58,7 +58,7 @@
     <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-2">
       {{ conf_badge('green', 'ยืนยันแล้ว (สูง)') }}
       <p class="text-slate-600">ไม่เข้าข้อ “ต่ำ” <b>และ</b> มีตัวยืนยันจริง อย่างใดอย่างหนึ่ง:</p>
-      <ul class="list-disc pl-5 text-slate-700 space-y-0.5"><li>check ข้ามฟิลด์ผ่านและใช้ค่านี้ (เช่น ก่อน VAT + VAT = ยอดรวมลงตัว)</li><li>อ่านซ้ำจากภาพอีกทาง (เช่น หวีเลขภาษี) ตรงกัน</li></ul>
+      <ul class="list-disc pl-5 text-slate-700 space-y-0.5"><li>check ข้ามฟิลด์ผ่านและใช้ค่านี้ (เช่น ก่อน VAT + VAT = ยอดรวมลงตัว)</li><li>อ่านซ้ำจากภาพอีกทางตรงกัน (ตอนนี้ยังใช้ไม่ได้ในบริการ: ตัวตรวจหวีเลขภาษีใช้เฉพาะเว็บเดโม ระดับสูงในบริการจึงมาจาก check ข้ามฟิลด์เท่านั้น)</li></ul>
     </div>
   </div>
 
@@ -70,7 +70,7 @@
         <tr><td class="p-3 font-mono text-xs">field_rules</td><td class="p-3">ตรวจค่านั้นเดี่ยว ๆ: เลขภาษี 13 หลักและ checksum, วันที่มีจริงและไม่ใช่อนาคต, ยอดเงินเป็นตัวเลขและไม่ติดลบ</td><td class="p-3">ผ่าน / ไม่ผ่าน / ไม่เกี่ยวข้อง</td></tr>
         <tr><td class="p-3 font-mono text-xs">cross_rules</td><td class="p-3">ตรวจข้ามฟิลด์: ผลรวมรายการ, ก่อน VAT + VAT = ยอดรวม, จำนวนเงินตัวอักษรตรงตัวเลข, ผู้ซื้อ ≠ ผู้ขาย</td><td class="p-3">ผ่าน / ไม่ผ่าน / ไม่มี</td></tr>
         <tr><td class="p-3 font-mono text-xs">rule_llm</td><td class="p-3">rules กับ LLM ได้ค่าเดียวกันไหม (เทียบหลังแปลง พ.ศ.→ค.ศ. ตัดคำว่า “บริษัท/จำกัด”)</td><td class="p-3">ตรงกัน / ขัดกัน / แหล่งเดียว</td></tr>
-        <tr><td class="p-3 font-mono text-xs">ocr_agree</td><td class="p-3">อ่านซ้ำจากภาพอีกทาง (หวีเลขภาษี, ตัวอ่านเสริม) ตรงกับค่านี้ไหม</td><td class="p-3">ตรงกัน / ขัดกัน / ไม่ได้อ่านซ้ำ</td></tr>
+        <tr><td class="p-3 font-mono text-xs">ocr_agree</td><td class="p-3">อ่านซ้ำจากภาพอีกทาง (หวีเลขภาษี, ตัวอ่านเสริม) ตรงกับค่านี้ไหม ตอนนี้ในบริการเป็น “ไม่ได้อ่านซ้ำ” เสมอ (หวีใช้เฉพาะเว็บเดโม)</td><td class="p-3">ตรงกัน / ขัดกัน / ไม่ได้อ่านซ้ำ</td></tr>
       </tbody>
     </table>
   </div>
@@ -78,9 +78,9 @@
   <h3 class="font-semibold mb-2">ตัวอย่างจริง (จากใบที่ทดลอง)</h3>
   <div class="grid md:grid-cols-2 gap-3 text-sm">
     <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('green', 'ยืนยันแล้ว') }}<b>ยอดรวมสุทธิ</b></p><p class="text-slate-600">ก่อน VAT + VAT ลงตัวกับยอดรวม (cross_rules = ผ่าน) จึงมีตัวยืนยัน</p></div>
-    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('amber', 'ควรดู') }}<b>เลขประจำตัวผู้เสียภาษี</b> แม้ checksum ผ่าน</p><p class="text-slate-600">checksum ผ่านแค่บอกว่าเป็นเลขที่ใช้ได้ ไม่ได้บอกว่าอ่านถูกหรือเป็นของฝ่ายไหน จึงไม่นับเป็นตัวยืนยัน ต้องมีการอ่านซ้ำจากภาพมาตรงด้วยจึงเป็น “สูง”</p></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('amber', 'ควรดู') }}<b>เลขประจำตัวผู้เสียภาษี</b> แม้ checksum ผ่าน</p><p class="text-slate-600">checksum ผ่านแค่บอกว่าเป็นเลขที่ใช้ได้ ไม่ได้บอกว่าอ่านถูกหรือเป็นของฝ่ายไหน จึงไม่นับเป็นตัวยืนยัน เลขภาษีจึงยังไม่เคยได้ “สูง” ในผลของบริการตอนนี้</p></div>
     <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('amber', 'ควรดู') }}<b>ชื่อผู้ขาย</b> แม้ rules กับ LLM ตรงกัน</p><p class="text-slate-600">สองตัวอ่านข้อความ OCR ชุดเดียวกัน พลาดพร้อมกันได้ ตรงกันจึงไม่นับเป็นหลักฐาน</p></div>
-    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('red', 'ต้องตรวจ') }}<b>เลขที่เอกสาร</b></p><p class="text-slate-600">rules อ่านได้ IN-691005003 แต่ LLM อ่านได้ BI-691005001 ทั้งคู่ผ่านกฎ ตัดสินให้ไม่ได้ ระบบจึงไม่เดาและให้คนดู</p></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('red', 'ต้องตรวจ') }}<b>เลขที่เอกสาร</b></p><p class="text-slate-600">(ตัวอย่างสมมติ) rules อ่านได้ INV-001 แต่ LLM อ่านได้ BI-009 ทั้งคู่ผ่านกฎ ตัดสินให้ไม่ได้ ระบบจึงไม่เดาและให้คนดู</p></div>
   </div>
 </section>
 

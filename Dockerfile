@@ -16,7 +16,12 @@ COPY pyproject.toml README.md ./
 COPY src ./src
 COPY configs ./configs
 COPY assets ./assets
-RUN pip install --no-cache-dir -e ".[openthai,api]"
+# paddlepaddle รุ่น CPU: ตัวจำแนกทิศทางหน้า (PP-LCNet_x1_0_doc_ori) ใช้ Paddle ถ้าขาด ขั้นเตรียมภาพอ่านทิศทางไม่ได้ (คืนมุม 0 + error)
+# ใช้รุ่น CPU เพื่อไม่ชนกับ cuDNN ของ torch (สองตัวนี้ใช้ cuDNN คนละรุ่น อยู่ในโปรเซสเดียวกันไม่ได้ ดู docs/15)
+# onnxruntime + pyclipper: ตัวอ่านเสริม OpenThai Text ของชั้นตรวจความครบ (ไม่มี = ข้ามชั้นนี้เงียบ ๆ)
+# ส่วนนี้เพิ่มจากการตรวจโค้ดหลังเขียน Dockerfile ครั้งแรก ยังไม่เคย build จริง
+RUN pip install --no-cache-dir paddlepaddle \
+    && pip install --no-cache-dir -e ".[openthai,api,paddle]" onnxruntime pyclipper
 
 # ไม่รันเป็น root; data/ (งานชั่วคราว) และ models/ (ไม่ได้อยู่ใน image: ใหญ่และไม่ commit) mount เป็น volume
 RUN useradd --create-home app && mkdir -p /app/data /app/models && chown -R app:app /app/data

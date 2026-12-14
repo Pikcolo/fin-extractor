@@ -47,12 +47,14 @@ R1 (ฟิลด์บังคับ) อ่านจาก `Profile.required` 
 ## สัญญา JSON (`decision` ใน `ExtractionResult`, schema 4.2)
 
 ```json
-{"version":"1","mode":"shadow","document_confidence":"medium","status":"check","needs_review":["total_amount"],
- "fields":{"total_amount":{"value":"107.00","confidence":"low","status":"needs_review","reason":"…",
+{"version":"1","mode":"shadow","document_confidence":"low","status":"check","needs_review":["total_amount"],
+ "fields":{"total_amount":{"value":"170.00","confidence":"low","status":"needs_review","reason":"…",
    "signals":{"ocr_agree":"missing","rule_llm":"single","field_rules":"pass","cross_rules":"fail","rule_names":["before_vat_plus_vat"],"min_logprob":null},
    "suggested_value":"107.00"}}}
 ```
 คีย์ฟิลด์ตามแบบ `review` (`vendor.tax_id`, `items[0].amount`, `document_fields.total_paid`) ฟิลด์ไม่บังคับที่ไม่มีค่าไม่อยู่ใน `fields`
+
+**ข้อจำกัดของสัญญาณ `ocr_agree` ในบริการ (ตรวจกับผลจริง 18 ใบและโค้ด 2026-12-14):** ตัวตรวจหากรอบเลขภาษี (comb) ต่อเข้าเฉพาะเว็บเดโม ไม่ถูกเรียกจาก CLI/API และตัวอ่านเสริมของชั้นตรวจความครบให้ได้เพียง `one_sided` ดังนั้น `ocr_agree` เป็น `missing` เสมอในผลของบริการ ฟิลด์ที่ได้ `high` ตอนนี้จึงมาจาก `cross_rules = pass` เท่านั้น (เช่น ยอดเงินที่ผลรวม/VAT ลงตัว) ส่วนฟิลด์ข้อความและเลขภาษีเป็น `medium` ที่ดีที่สุด เงื่อนไข "อ่านอิสระตรงกัน → high" มีในโค้ดแต่ยังไม่มีทางเกิดในบริการจนกว่าจะต่อหวีเข้าสายงานหลัก
 
 ## ข้อมูลที่ไม่ได้ทำ
 
@@ -67,7 +69,7 @@ R1 (ฟิลด์บังคับ) อ่านจาก `Profile.required` 
 | ฟิลด์ high / medium / low (รวม 328) | 65 / 224 / 39 | 69 / 247 / 12 |
 | status เดิม → decision ที่ต่างกัน | check→incomplete 3, check→ready 1, ready→check 3 | check→incomplete 3, check→ready 2, ready→check 1 |
 
-- ที่ขัดกันจริงที่เจอ: `llm/` อ่านเลขที่ใบ `BI-691005001` แต่ rules ได้ `IN-691005003` และปี 2023 แทน 2026 (กฎวันที่ไม่ตัดสินให้เพราะ 2023 เป็นวันที่ที่มีจริง) → ไม่เดา ให้คนดู
+- ที่ขัดกันจริงที่เจอ: `llm/` (รัน LLM เต็มใบ) อ่านเลขที่ใบและปีไม่ตรงกับ rules (ปีต่างกันแต่เป็นวันที่ที่มีจริงทั้งคู่ กฎวันที่จึงตัดสินให้ไม่ได้) → ไม่เดา ให้คนดู (ไม่ใส่ค่าจริงของเอกสารในเอกสารนี้)
 - `check→incomplete`: ใบที่ขาดฟิลด์บังคับ (เช่น เลขภาษีผู้ขายใน payment voucher) ระบบเดิมให้ `check` ส่วนแผนให้ `incomplete`
 - `check→ready`: decision ไม่เห็นสาเหตุของ `check` เดิม (ไม่ผูกกับฟิลด์บังคับ) ใน `enabled` จึงยังเป็น `check` (ไม่ผ่อน)
 - ตัวเลขเหล่านี้เป็นจำนวนฟิลด์/ใบ ไม่ใช่ความแม่นยำ (ไม่มีเฉลย) ใช้ดูว่า engine ไฮไลต์อะไรเพิ่มจากเดิม
