@@ -42,6 +42,12 @@ def index():
     return render_template("index.html", docs=docs)
 
 
+@bp.get("/how-it-works")
+def how():
+    """อธิบาย flow ทั้งระบบและที่มาของระดับความมั่นใจ (เนื้อหาตรงกับ docs/16-decision-engine.md)."""
+    return render_template("how.html")
+
+
 @bp.post("/upload")
 def upload():
     f = request.files.get("file")

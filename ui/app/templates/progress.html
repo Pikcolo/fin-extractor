@@ -1,22 +1,43 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon %}
 {% block title %}{{ doc.filename }}{% endblock %}
 {% block content %}
-<h1 class="text-xl font-bold mb-2">{{ doc.filename }}</h1>
+<h1 class="text-xl font-bold mb-4">{{ doc.filename }}</h1>
 {% if doc.status == 'failed' %}
-  <div class="bg-red-50 border border-red-300 rounded p-4 mb-4">
-    <p class="font-semibold text-red-800">ประมวลผลไม่สำเร็จ</p>
-    <p class="text-red-700 text-sm mt-1">{{ doc.error }}</p>
+  <div class="bg-rose-50 border border-rose-300 rounded-xl p-5 mb-4 flex gap-3">
+    <span class="text-rose-700">{{ icon('alert', 'w-5 h-5 mt-0.5') }}</span>
+    <div>
+      <p class="font-semibold text-rose-900">ประมวลผลไม่สำเร็จ</p>
+      <p class="text-rose-800 text-sm mt-1">{{ doc.error }}</p>
+    </div>
   </div>
   <form method="post" action="{{ url_for('ui.retry', doc_id=doc.id) }}">
-    <button class="bg-blue-600 text-white px-4 py-1.5 rounded hover:bg-blue-700">ลองใหม่</button>
+    <button class="bg-brand-700 hover:bg-brand-800 text-white px-4 py-2 rounded-lg font-medium">ลองใหม่</button>
   </form>
 {% else %}
-  <div class="bg-white border rounded p-6 text-center">
-    <p id="msg" class="text-lg">{{ 'กำลังประมวลผล...' if doc.status == 'running' else 'อยู่ในคิว...' }}</p>
-    <p class="text-sm text-slate-500 mt-1">อาจใช้เวลาถึงประมาณ 2 นาที หน้านี้จะรีเฟรชเองเมื่อเสร็จ</p>
+  <div class="bg-white border border-slate-200 rounded-xl p-6" aria-live="polite">
+    <div class="flex items-center gap-3">
+      <span class="inline-block w-5 h-5 rounded-full border-2 border-brand-700 border-t-transparent animate-spin" aria-hidden="true"></span>
+      <p id="msg" class="text-lg font-medium">{{ 'กำลังประมวลผล...' if doc.status == 'running' else 'อยู่ในคิว...' }}</p>
+      <span class="ml-auto text-sm text-slate-500 font-mono" id="elapsed">0 วินาที</span>
+    </div>
+    <p class="text-sm text-slate-500 mt-2">อาจใช้เวลาถึงประมาณ 2 นาที หน้านี้จะเปลี่ยนเองเมื่อเสร็จ (ใบแรกหลังเปิดเครื่องช้ากว่าเพราะต้องโหลดโมเดล)</p>
+  </div>
+
+  <div class="mt-5 bg-white border border-slate-200 rounded-xl p-5">
+    <h2 class="font-semibold mb-1">ระหว่างรอ ระบบกำลังทำสิ่งเหล่านี้</h2>
+    <p class="text-xs text-slate-500 mb-3">เป็นลำดับงานของ service ไม่ใช่แถบความคืบหน้าจริง (service รายงานแค่ รอคิว / กำลังทำ / เสร็จ)</p>
+    <ol class="text-sm space-y-2">
+      {% for t, d in [('ปรับภาพและแบ่งส่วนเอกสาร','หมุน/ปรับเอียง แล้วแบ่งเป็นส่วน ๆ'),('OCR ทีละส่วน','อ่านข้อความไทย/อังกฤษจากภาพ'),('สกัดฟิลด์','rules ก่อน แล้ว LLM เติมเฉพาะช่องที่ rules ทำไม่ได้'),('ตรวจความสอดคล้อง','ผลรวม, VAT, เลขภาษี 13 หลัก, วันที่'),('decision engine ให้ระดับความมั่นใจ','สูง / กลาง / ต่ำ รายฟิลด์ พร้อมเหตุผล')] %}
+        <li class="flex gap-3"><span class="grid place-items-center w-5 h-5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium shrink-0">{{ loop.index }}</span>
+          <span><span class="font-medium">{{ t }}</span> <span class="text-slate-500">· {{ d }}</span></span></li>
+      {% endfor %}
+    </ol>
   </div>
   <script>
     // โพลสถานะทุก 2 วินาที เสร็จ/ล้มเหลวแล้วโหลดหน้าใหม่เพื่อแสดงฟอร์มหรือข้อผิดพลาด
+    var t0 = Date.now();
+    setInterval(function () { document.getElementById('elapsed').textContent = Math.round((Date.now() - t0) / 1000) + ' วินาที'; }, 1000);
     (function poll() {
       fetch("{{ url_for('ui.status', doc_id=doc.id) }}").then(r => r.json()).then(s => {
         if (s.status === 'done' || s.status === 'failed') { location.reload(); return; }

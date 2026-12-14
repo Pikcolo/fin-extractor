@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, conf_badge %}
+{% block title %}วิธีการทำงาน{% endblock %}
+{% block content %}
+{% set lane = {
+  'คุณ':        'bg-amber-50 text-amber-900 ring-amber-300',
+  'Web UI':     'bg-sky-50 text-sky-900 ring-sky-300',
+  'OCR service':'bg-brand-50 text-brand-800 ring-brand-600/40',
+  'Decision engine': 'bg-violet-50 text-violet-900 ring-violet-300' } %}
+{% set steps = [
+  ('คุณ', 'อัปโหลดเอกสาร', 'เลือกไฟล์ภาพ/PDF ที่หน้าแรก (อัปโหลดทีละใบ)'),
+  ('Web UI', 'เก็บงานและเข้าคิว', 'บันทึกงานลง MongoDB แล้วใส่คิว Redis ให้ worker เรียก service หน้าเว็บจึงไม่ค้างรอ OCR'),
+  ('OCR service', 'รับไฟล์', 'POST /api/v1/ocr/extract รอจนงานจบ (สูงสุด 120 วินาที) ไฟล์ชั่วคราวถูกลบหลังเสร็จ'),
+  ('OCR service', 'ปรับภาพ → แบ่งส่วน → OCR', 'หมุน/ปรับเอียง แบ่งเป็นส่วน อ่านด้วย OpenThai OCR ทีละส่วน'),
+  ('OCR service', 'สกัดฟิลด์', 'rules ดึงก่อน แล้ว LLM เติมเฉพาะช่องที่ rules ทำไม่ได้ ค่าจาก LLM ต้องผ่านด่านตรวจก่อนรับ'),
+  ('OCR service', 'ตรวจความสอดคล้อง', 'ผลรวมรายการ, ก่อน VAT + VAT = ยอดรวม, เลขภาษี 13 หลัก + checksum, วันที่, จำนวนเงินตัวอักษร'),
+  ('Decision engine', 'ให้ระดับความมั่นใจรายฟิลด์', 'สูง / กลาง / ต่ำ + เหตุผล + ค่าที่แนะนำ (ถ้าสูตรบอกได้) ไม่เขียนทับค่าที่สกัดได้'),
+  ('Web UI', 'แสดงฟอร์มและไฮไลต์', 'กรอกฟอร์มให้อัตโนมัติ ช่องที่ต้องตรวจขึ้นก่อน สีที่แสดงคือค่าที่ “เข้มกว่า” ระหว่าง decision กับหลักฐานเดิม (review)'),
+  ('คุณ', 'ตรวจ แก้ และอนุมัติ', 'แก้เฉพาะช่องที่ถูกไฮไลต์เป็นหลัก กดอนุมัติแล้วแก้ไม่ได้'),
+  ('Web UI', 'บันทึกลง ledger และ log การแก้ไข', 'ledger เก็บค่าที่อนุมัติ ส่วน log เก็บว่าช่องไหนถูกแก้ที่ระดับความมั่นใจไหน ไปแสดงที่หน้า “สถิติการแก้ไข”'),
+] %}
+
+<div class="mb-8">
+  <h1 class="text-2xl font-bold">ระบบทำงานอย่างไร</h1>
+  <p class="text-slate-600 mt-1 max-w-3xl">เอกสารหนึ่งใบผ่าน 10 ขั้น ใครทำขั้นไหนบอกไว้ที่ป้ายหน้าชื่อขั้น และตอบคำถามที่พบบ่อยที่สุด: <b>ระดับความมั่นใจ สูง/กลาง/ต่ำ มาจากอะไร</b></p>
+</div>
+
+<section class="mb-10" aria-labelledby="flow-h">
+  <h2 id="flow-h" class="text-lg font-semibold mb-3">1. Flow ตั้งแต่อัปโหลดจนลงบัญชี</h2>
+  <ol class="space-y-2">
+    {% for who, title, desc in steps %}
+      <li class="flex gap-3 bg-white border border-slate-200 rounded-xl p-3.5">
+        <span class="grid place-items-center w-7 h-7 rounded-full bg-slate-800 text-white text-xs font-semibold shrink-0">{{ loop.index }}</span>
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-2"><span class="inline-block rounded-full px-2 py-0.5 text-xs ring-1 {{ lane[who] }}">{{ who }}</span><span class="font-medium">{{ title }}</span></p>
+          <p class="text-sm text-slate-600 mt-0.5">{{ desc }}</p>
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+  <p class="text-xs text-slate-500 mt-2">ระบบบัญชีเดิมของบริษัทจะมาแทนส่วน “Web UI” เมื่อเชื่อมจริง: ส่งไฟล์ไป service แล้วเอา JSON ไปกรอกฟอร์ม ส่วน service ไม่เก็บผลถาวรและไม่เขียน ledger เอง</p>
+</section>
+
+<section class="mb-10" aria-labelledby="conf-h">
+  <h2 id="conf-h" class="text-lg font-semibold mb-1">2. ระดับความมั่นใจมาจากอะไร</h2>
+  <p class="text-slate-600 text-sm mb-3 max-w-3xl">มาจาก <b>decision engine</b> ซึ่งเป็นกฎล้วน ไม่มีคะแนนตัวเลข ไม่มีน้ำหนัก ไม่มีค่าเกณฑ์ และไม่ได้ใช้ค่าความมั่นใจที่ OCR รายงานเอง แต่ละฟิลด์ได้ 3 ระดับจากสัญญาณ 4 อย่างด้านล่าง ไล่จากบนลงล่าง ข้อแรกที่เข้าเงื่อนไขคือผล</p>
+  <div class="grid md:grid-cols-3 gap-3 mb-5">
+    <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-2">
+      {{ conf_badge('red', 'ต้องตรวจ (ต่ำ)') }}
+      <p class="text-slate-600">เข้าข้อใดข้อหนึ่ง:</p>
+      <ul class="list-disc pl-5 text-slate-700 space-y-0.5"><li>ไม่พบค่า</li><li>ค่านั้นไม่ผ่านกฎ (เลขภาษีผิด checksum, วันที่ไม่มีจริง/อนาคต, ยอดติดลบ)</li><li>check ข้ามฟิลด์ที่ใช้ค่านี้ไม่ผ่าน</li><li>rules กับ LLM ได้ค่าต่างกันและกฎตัดสินให้ไม่ได้ (ระบบไม่เดา)</li><li>อ่านซ้ำจากภาพแล้วขัดกัน</li><li>มีค่าที่น่าจะเป็นแนะนำ</li></ul>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-2">
+      {{ conf_badge('amber', 'ควรดู (กลาง)') }}
+      <p class="text-slate-600">ที่เหลือทั้งหมด ส่วนใหญ่คือฟิลด์ข้อความ (ชื่อ, ที่อยู่, เลขที่เอกสาร) ที่ไม่มี check ใดยืนยันได้</p>
+      <p class="text-slate-700">“กลาง” <b>ไม่ได้แปลว่าผิด</b> แปลว่ายังไม่มีหลักฐานยืนยัน ควรเทียบกับภาพ</p>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-2">
+      {{ conf_badge('green', 'ยืนยันแล้ว (สูง)') }}
+      <p class="text-slate-600">ไม่เข้าข้อ “ต่ำ” <b>และ</b> มีตัวยืนยันจริง อย่างใดอย่างหนึ่ง:</p>
+      <ul class="list-disc pl-5 text-slate-700 space-y-0.5"><li>check ข้ามฟิลด์ผ่านและใช้ค่านี้ (เช่น ก่อน VAT + VAT = ยอดรวมลงตัว)</li><li>อ่านซ้ำจากภาพอีกทาง (เช่น หวีเลขภาษี) ตรงกัน</li></ul>
+    </div>
+  </div>
+
+  <h3 class="font-semibold mb-2">สัญญาณ 4 อย่างที่ใช้</h3>
+  <div class="bg-white border border-slate-200 rounded-xl overflow-x-auto mb-5">
+    <table class="w-full text-sm min-w-[36rem]">
+      <thead class="bg-slate-50 text-left text-slate-600"><tr><th class="p-3 font-medium">สัญญาณ</th><th class="p-3 font-medium">ดูอะไร</th><th class="p-3 font-medium">ค่า</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        <tr><td class="p-3 font-mono text-xs">field_rules</td><td class="p-3">ตรวจค่านั้นเดี่ยว ๆ: เลขภาษี 13 หลักและ checksum, วันที่มีจริงและไม่ใช่อนาคต, ยอดเงินเป็นตัวเลขและไม่ติดลบ</td><td class="p-3">ผ่าน / ไม่ผ่าน / ไม่เกี่ยวข้อง</td></tr>
+        <tr><td class="p-3 font-mono text-xs">cross_rules</td><td class="p-3">ตรวจข้ามฟิลด์: ผลรวมรายการ, ก่อน VAT + VAT = ยอดรวม, จำนวนเงินตัวอักษรตรงตัวเลข, ผู้ซื้อ ≠ ผู้ขาย</td><td class="p-3">ผ่าน / ไม่ผ่าน / ไม่มี</td></tr>
+        <tr><td class="p-3 font-mono text-xs">rule_llm</td><td class="p-3">rules กับ LLM ได้ค่าเดียวกันไหม (เทียบหลังแปลง พ.ศ.→ค.ศ. ตัดคำว่า “บริษัท/จำกัด”)</td><td class="p-3">ตรงกัน / ขัดกัน / แหล่งเดียว</td></tr>
+        <tr><td class="p-3 font-mono text-xs">ocr_agree</td><td class="p-3">อ่านซ้ำจากภาพอีกทาง (หวีเลขภาษี, ตัวอ่านเสริม) ตรงกับค่านี้ไหม</td><td class="p-3">ตรงกัน / ขัดกัน / ไม่ได้อ่านซ้ำ</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="font-semibold mb-2">ตัวอย่างจริง (จากใบที่ทดลอง)</h3>
+  <div class="grid md:grid-cols-2 gap-3 text-sm">
+    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('green', 'ยืนยันแล้ว') }}<b>ยอดรวมสุทธิ</b></p><p class="text-slate-600">ก่อน VAT + VAT ลงตัวกับยอดรวม (cross_rules = ผ่าน) จึงมีตัวยืนยัน</p></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('amber', 'ควรดู') }}<b>เลขประจำตัวผู้เสียภาษี</b> แม้ checksum ผ่าน</p><p class="text-slate-600">checksum ผ่านแค่บอกว่าเป็นเลขที่ใช้ได้ ไม่ได้บอกว่าอ่านถูกหรือเป็นของฝ่ายไหน จึงไม่นับเป็นตัวยืนยัน ต้องมีการอ่านซ้ำจากภาพมาตรงด้วยจึงเป็น “สูง”</p></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('amber', 'ควรดู') }}<b>ชื่อผู้ขาย</b> แม้ rules กับ LLM ตรงกัน</p><p class="text-slate-600">สองตัวอ่านข้อความ OCR ชุดเดียวกัน พลาดพร้อมกันได้ ตรงกันจึงไม่นับเป็นหลักฐาน</p></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4"><p class="flex items-center gap-2 mb-1">{{ conf_badge('red', 'ต้องตรวจ') }}<b>เลขที่เอกสาร</b></p><p class="text-slate-600">rules อ่านได้ IN-691005003 แต่ LLM อ่านได้ BI-691005001 ทั้งคู่ผ่านกฎ ตัดสินให้ไม่ได้ ระบบจึงไม่เดาและให้คนดู</p></div>
+  </div>
+</section>
+
+<section class="mb-6" aria-labelledby="limit-h">
+  <h2 id="limit-h" class="text-lg font-semibold mb-2">3. ข้อจำกัดที่ควรรู้</h2>
+  <ul class="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-2">
+    <li class="flex gap-2">{{ icon('info', 'w-4 h-4 mt-0.5 text-brand-700') }}<span><b>ยังไม่ได้วัดความแม่นกับเฉลยจริง</b> ระดับสูง/กลาง/ต่ำบอกว่า “มีเหตุผลให้สงสัยหรือไม่” ไม่ใช่ความน่าจะเป็นที่ถูก</span></li>
+    <li class="flex gap-2">{{ icon('info', 'w-4 h-4 mt-0.5 text-brand-700') }}<span><b>สีเขียวหายากโดยตั้งใจ</b> ฟิลด์ส่วนใหญ่ไม่มี check ใดยืนยันได้ จึงเป็น “ควรดู”</span></li>
+    <li class="flex gap-2">{{ icon('info', 'w-4 h-4 mt-0.5 text-brand-700') }}<span><b>ไม่ได้ใช้ความมั่นใจระดับตัวอักษรของ OCR</b> (ต้อง OCR ใหม่บน GPU) จึงยังไม่นับ</span></li>
+    <li class="flex gap-2">{{ icon('info', 'w-4 h-4 mt-0.5 text-brand-700') }}<span><b>คนตัดสินสุดท้าย</b> ระบบแนะนำและไฮไลต์ ไม่เขียนทับค่าเอง และทุกใบต้องผ่านนักบัญชี หน้า “สถิติการแก้ไข” จะค่อย ๆ บอกว่าสีที่ไฮไลต์เชื่อถือได้แค่ไหนเมื่อมีข้อมูลการแก้สะสม</span></li>
+  </ul>
+</section>
+{% endblock %}

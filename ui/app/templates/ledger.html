@@ -1,22 +1,25 @@
 {% extends "base.html" %}
 {% block title %}บัญชีแยกประเภท{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-bold mb-4">บัญชีแยกประเภท</h1>
-<table class="w-full bg-white rounded border text-sm">
-  <thead class="bg-slate-100 text-left"><tr>
-    <th class="p-2">ไฟล์</th><th class="p-2">หน้า</th><th class="p-2">เลขที่เอกสาร</th><th class="p-2">ผู้ขาย</th><th class="p-2">ยอดรวมสุทธิ</th><th class="p-2">อนุมัติโดย</th><th class="p-2">เมื่อ</th></tr></thead>
+<h1 class="text-2xl font-bold mb-1">บัญชีแยกประเภท</h1>
+<p class="text-sm text-slate-600 mb-4">รายการที่นักบัญชีอนุมัติแล้ว (อ่านอย่างเดียว)</p>
+<div class="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+<table class="w-full text-sm min-w-[44rem]">
+  <thead class="bg-slate-50 text-left text-slate-600"><tr>
+    <th class="p-3 font-medium">ไฟล์</th><th class="p-3 font-medium">หน้า</th><th class="p-3 font-medium">เลขที่เอกสาร</th><th class="p-3 font-medium">ผู้ขาย</th><th class="p-3 font-medium text-right">ยอดรวมสุทธิ</th><th class="p-3 font-medium">อนุมัติโดย</th><th class="p-3 font-medium">เมื่อ</th></tr></thead>
   <tbody>
   {% for e in entries %}
-    <tr class="border-t">
-      <td class="p-2"><a class="text-blue-600 underline" href="{{ url_for('ui.ledger_detail', doc_id=e.document_id) }}">{{ e.filename }}</a></td>
-      <td class="p-2">{{ e.page }}</td>
-      <td class="p-2">{{ e['values'].get('invoice_no', '-') }}</td>
-      <td class="p-2">{{ e['values'].get('vendor.name', '-') }}</td>
-      <td class="p-2">{{ e['values'].get('total_amount', '-') }}</td>
-      <td class="p-2">{{ e.approved_by }}</td>
-      <td class="p-2 text-slate-500">{{ e.approved_at[:19].replace('T',' ') }}</td>
+    <tr class="border-t border-slate-100">
+      <td class="p-3"><a class="text-brand-700 font-medium hover:underline" href="{{ url_for('ui.ledger_detail', doc_id=e.document_id) }}">{{ e.filename }}</a></td>
+      <td class="p-3">{{ e.page }}</td>
+      <td class="p-3 font-mono text-xs">{{ e['values'].get('invoice_no', '-') }}</td>
+      <td class="p-3">{{ e['values'].get('vendor.name', '-') }}</td>
+      <td class="p-3 font-mono text-right">{{ e['values'].get('total_amount', '-') }}</td>
+      <td class="p-3">{{ e.approved_by }}</td>
+      <td class="p-3 text-slate-500">{{ e.approved_at[:19].replace('T',' ') }}</td>
     </tr>
-  {% else %}<tr><td class="p-4 text-slate-500" colspan="7">ยังไม่มีรายการที่อนุมัติ</td></tr>{% endfor %}
+  {% else %}<tr><td class="p-6 text-slate-500" colspan="7">ยังไม่มีรายการที่อนุมัติ</td></tr>{% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}

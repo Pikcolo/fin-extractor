@@ -53,6 +53,33 @@ def _get(data: dict, key: str):
     return cur
 
 
+# สัญญาณของ decision engine → ข้อความไทย (ชื่อสัญญาณ, {ค่า: (คำอธิบาย, โทน)}) โทน good/bad/neutral ใช้เลือกไอคอน (ไม่พึ่งสีอย่างเดียว)
+SIGNAL_TEXT = {
+    "field_rules": ("ตรวจค่านี้เดี่ยว ๆ (เลขภาษี/วันที่/ยอดเงิน)",
+                    {"pass": ("ผ่าน", "good"), "fail": ("ไม่ผ่าน", "bad"), "na": ("ไม่มีกฎที่ใช้กับช่องนี้", "neutral")}),
+    "cross_rules": ("ตรวจข้ามฟิลด์ (ผลรวม/VAT/จำนวนเงินตัวอักษร)",
+                    {"pass": ("มี check ที่ยืนยันค่านี้ได้", "good"), "fail": ("check ที่ใช้ค่านี้ไม่ผ่าน", "bad"),
+                     "na": ("ไม่มี check ที่ยืนยันค่านี้ได้", "neutral")}),
+    "rule_llm": ("เทียบ rules กับ LLM",
+                 {"agree": ("ได้ค่าตรงกัน (อ่านข้อความชุดเดียวกัน ไม่นับเป็นหลักฐาน)", "neutral"),
+                  "conflict": ("ได้ค่าไม่ตรงกัน", "bad"), "single": ("มีแหล่งเดียว", "neutral")}),
+    "ocr_agree": ("อ่านซ้ำจากภาพอีกทาง",
+                  {"agree": ("ตรงกับค่านี้", "good"), "conflict": ("ขัดกับค่านี้", "bad"), "missing": ("ไม่ได้อ่านซ้ำ", "neutral")}),
+}
+
+
+def explain_signals(signals: dict | None) -> list[dict]:
+    """สัญญาณที่ใช้ตัดสินระดับความมั่นใจของฟิลด์ → แถวให้แสดง [{label, text, tone}] (ไม่มี signals = [])."""
+    out = []
+    for name, (label, values) in SIGNAL_TEXT.items():
+        v = (signals or {}).get(name)
+        if v is None:
+            continue
+        text, tone = values.get(v, (str(v), "neutral"))
+        out.append({"name": name, "label": label, "text": text, "tone": tone})
+    return out
+
+
 def field_state(key: str, review: dict | None, decision: dict | None) -> dict:
     """คืน color/attention/reasons/suggested ของ field เดียว (ทนทั้งไม่มี review และไม่มี decision)"""
     rv = (review or {}).get(key) or {}
@@ -67,7 +94,8 @@ def field_state(key: str, review: dict | None, decision: dict | None) -> dict:
         reasons.append(dc["reason"])
     return {"color": color, "color_label": COLOR_LABEL[color], "attention": attention,
             "level": level, "confidence": conf, "reasons": reasons,
-            "suggested": dc.get("suggested_value"), "required": level == "missing"}
+            "suggested": dc.get("suggested_value"), "required": level == "missing",
+            "signals": explain_signals(dc.get("signals")), "rule_names": (dc.get("signals") or {}).get("rule_names") or []}
 
 
 def _field(page_i: int, key: str, label: str, value, review, decision, kind="text") -> dict:

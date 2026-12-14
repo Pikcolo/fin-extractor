@@ -1,27 +1,54 @@
 <!doctype html>
+{% from "_ui.html" import icon %}
 <html lang="th">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}รีวิวเอกสาร{% endblock %} - fin-extractor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // ธีม: ฟอนต์ IBM Plex Sans Thai (ตัวเลขใช้ Plex Mono ให้หลักตรงกัน) · สีหลักเขียวน้ำเงินเข้ม · พื้นเทาอมฟ้า
+    tailwind.config = { theme: { extend: {
+      fontFamily: { sans: ['"IBM Plex Sans Thai"', 'system-ui', 'sans-serif'], mono: ['"IBM Plex Mono"', 'ui-monospace', 'monospace'] },
+      colors: { brand: { 50: '#e8f4f5', 100: '#cfe8ea', 600: '#0f7882', 700: '#0b6b73', 800: '#0a565c' }, ink: '#17222b', paper: '#f3f5f7' }
+    } } };
+  </script>
+  <style>
+    body { font-feature-settings: "tnum"; }
+    input, select, textarea { font-variant-numeric: tabular-nums; }
+    :focus-visible { outline: 3px solid #0f7882; outline-offset: 2px; border-radius: 4px; }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800">
-  <nav class="bg-white border-b shadow-sm">
-    <div class="max-w-6xl mx-auto px-4 py-3 flex gap-6 items-center">
-      <span class="font-bold text-slate-900">fin-extractor</span>
-      <a class="hover:text-blue-600" href="{{ url_for('ui.index') }}">เอกสาร</a>
-      <a class="hover:text-blue-600" href="{{ url_for('ui.ledger') }}">บัญชีแยกประเภท</a>
-      <a class="hover:text-blue-600" href="{{ url_for('ui.stats') }}">สถิติการแก้ไข</a>
-    </div>
-  </nav>
-  <main class="max-w-6xl mx-auto px-4 py-6">
+<body class="bg-paper text-ink font-sans antialiased">
+  <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 bg-white px-3 py-1 rounded shadow">ข้ามไปเนื้อหา</a>
+  <header class="bg-white border-b border-slate-200">
+    <nav class="max-w-6xl mx-auto px-4 h-14 flex items-center gap-1 sm:gap-2" aria-label="เมนูหลัก">
+      <a href="{{ url_for('ui.index') }}" class="flex items-center gap-2 mr-3 sm:mr-6 font-semibold text-brand-700">
+        <span class="grid place-items-center w-7 h-7 rounded-md bg-brand-700 text-white">{{ icon('file', 'w-4 h-4') }}</span>
+        <span class="hidden sm:inline">fin-extractor</span>
+      </a>
+      {% set links = [('ui.index', 'เอกสาร', 'upload'), ('ui.ledger', 'บัญชีแยกประเภท', 'book'), ('ui.stats', 'สถิติการแก้ไข', 'chart'), ('ui.how', 'วิธีการทำงาน', 'flow')] %}
+      {% for ep, label, ic in links %}
+        <a href="{{ url_for(ep) }}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm hover:bg-slate-100 {{ 'bg-brand-50 text-brand-800 font-medium' if request.endpoint == ep else 'text-slate-700' }}"
+           {% if request.endpoint == ep %}aria-current="page"{% endif %}>{{ icon(ic, 'w-4 h-4') }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main id="main" class="max-w-6xl mx-auto px-4 py-8">
     {% with msgs = get_flashed_messages(with_categories=true) %}
       {% for cat, m in msgs %}
-        <div class="mb-3 rounded border px-4 py-2 {{ {'error':'bg-red-50 border-red-300 text-red-800','success':'bg-green-50 border-green-300 text-green-800'}.get(cat,'bg-blue-50 border-blue-300 text-blue-800') }}">{{ m }}</div>
+        <div role="status" class="mb-4 flex items-start gap-2 rounded-lg border px-4 py-2.5 text-sm {{ {'error':'bg-rose-50 border-rose-300 text-rose-900','success':'bg-emerald-50 border-emerald-300 text-emerald-900'}.get(cat,'bg-sky-50 border-sky-300 text-sky-900') }}">
+          {{ icon({'error':'alert','success':'check'}.get(cat,'info'), 'w-4 h-4 mt-0.5') }}<span>{{ m }}</span></div>
       {% endfor %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>
+  <footer class="max-w-6xl mx-auto px-4 pb-8 text-xs text-slate-500">
+    ผลจากระบบเป็นคำแนะนำ นักบัญชีเป็นผู้ตัดสินสุดท้ายเสมอ · ความมั่นใจคำนวณโดย decision engine <a class="underline" href="{{ url_for('ui.how') }}">ดูวิธีคำนวณ</a>
+  </footer>
 </body>
 </html>

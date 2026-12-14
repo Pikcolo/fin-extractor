@@ -1,113 +1,151 @@
 {% extends "base.html" %}
+{% from "_ui.html" import icon, conf_badge, CONF %}
 {% block title %}รีวิว {{ doc.filename }}{% endblock %}
-{% set ring = {'red':'border-red-400 bg-red-50','amber':'border-amber-400 bg-amber-50','green':'border-green-300 bg-white','grey':'border-slate-200 bg-white'} %}
-{% set chip = {'red':'bg-red-600 text-white','amber':'bg-amber-500 text-white','green':'bg-green-600 text-white','grey':'bg-slate-300 text-slate-700'} %}
 {% set conf_th = {'high':'สูง','medium':'กลาง','low':'ต่ำ'} %}
 {% set stat_th = {'ready':'พร้อม','check':'ควรตรวจ','incomplete':'ไม่ครบ'} %}
+{% set doc_color = {'high':'green','medium':'amber','low':'red'} %}
+{% set tone_icon = {'good':('check','text-emerald-700'),'bad':('alert','text-rose-700'),'neutral':('minus','text-slate-400')} %}
 
 {% macro input(f, cls='') %}
   <input type="text" name="{{ f.name }}" value="{{ f.value }}" id="{{ f.name }}" {{ 'readonly' if f.readonly }}
          inputmode="{{ 'decimal' if f.kind == 'number' else 'text' }}" {% if f.kind == 'date' %}placeholder="YYYY-MM-DD"{% endif %}
-         data-orig="{{ f.value }}" class="border rounded px-2 py-1 w-full {{ ring[f.color] }} {{ cls }}">
+         data-orig="{{ f.value }}" class="border rounded-md px-2.5 py-1.5 w-full {{ 'font-mono' if f.kind != 'text' }} {{ CONF[f.color].field }} {{ 'bg-slate-100 text-slate-500' if f.readonly }} {{ cls }}">
 {% endmacro %}
 
-{% macro hints(f) %}
+{% macro hints(f, full=true) %}
   {% if f.suggested %}
-    <button type="button" class="suggest text-xs mt-1 px-2 py-0.5 rounded border border-blue-500 text-blue-700 hover:bg-blue-50"
-            data-target="{{ f.name }}" data-value="{{ f.suggested }}">ใช้ค่าที่แนะนำ: {{ f.suggested }}</button>
+    <button type="button" class="suggest mt-1.5 inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-md border border-brand-600 text-brand-800 bg-brand-50 hover:bg-brand-100"
+            data-target="{{ f.name }}" data-value="{{ f.suggested }}">{{ icon('arrow', 'w-3 h-3') }}ใช้ค่าที่แนะนำ: <span class="font-mono">{{ f.suggested }}</span></button>
   {% endif %}
-  {% for r in f.reasons %}<p class="text-xs text-slate-600 mt-0.5">{{ r }}</p>{% endfor %}
+  {% if f.attention %}{% for r in f.reasons %}<p class="text-xs text-slate-700 mt-1 flex gap-1.5">{{ icon('info', 'w-3.5 h-3.5 mt-0.5 text-slate-400') }}<span>{{ r }}</span></p>{% endfor %}{% endif %}
   {% if f.required %}
-    <label class="text-xs text-slate-700 mt-1 block"><input type="checkbox" name="{{ f.absent_name }}" {{ 'checked' if f.absent_checked }}> ยืนยันว่าไม่มีในเอกสาร</label>
+    <label class="text-xs text-slate-700 mt-1.5 flex items-center gap-1.5"><input type="checkbox" name="{{ f.absent_name }}" {{ 'checked' if f.absent_checked }}> ยืนยันว่าไม่มีในเอกสาร</label>
+  {% endif %}
+  {% if full and (f.signals or (f.reasons and not f.attention)) %}
+    <details class="mt-1.5 text-xs group">
+      <summary class="cursor-pointer text-brand-700 hover:underline select-none">ทำไมได้ระดับ “{{ f.color_label }}”{% if f.confidence %} (decision: {{ conf_th[f.confidence] }}){% endif %}</summary>
+      <div class="mt-1.5 rounded-md bg-slate-50 border border-slate-200 p-2.5 space-y-1">
+        {% for s in f.signals %}
+          <p class="flex gap-1.5 items-start"><span class="{{ tone_icon[s.tone][1] }}">{{ icon(tone_icon[s.tone][0], 'w-3.5 h-3.5 mt-0.5') }}</span>
+            <span><span class="text-slate-500">{{ s.label }}:</span> {{ s.text }}</span></p>
+        {% endfor %}
+        {% if f.rule_names %}<p class="text-slate-500">กฎที่เกี่ยวข้อง: <span class="font-mono">{{ f.rule_names|join(', ') }}</span></p>{% endif %}
+        {% if not f.attention %}{% for r in f.reasons %}<p class="text-slate-600">{{ r }}</p>{% endfor %}{% endif %}
+        {% if not f.signals %}<p class="text-slate-500">ผลชุดนี้ไม่มีบล็อก decision ใช้เฉพาะระดับ review เดิม</p>{% endif %}
+      </div>
+    </details>
   {% endif %}
 {% endmacro %}
 
 {% macro field(f) %}
-  <div class="mb-3" id="fld-{{ f.name }}">
-    <label class="text-sm font-medium flex items-center gap-2" for="{{ f.name }}">{{ f.label }}
-      <span class="text-xs px-1.5 py-0.5 rounded {{ chip[f.color] }}">{{ f.color_label }}</span>
-      {% if f.confidence %}<span class="text-xs text-slate-500">ความมั่นใจ: {{ conf_th[f.confidence] }}</span>{% endif %}
-    </label>
+  <div class="py-2.5" id="fld-{{ f.name }}">
+    <div class="flex items-center justify-between gap-2 flex-wrap mb-1">
+      <label class="text-sm font-medium" for="{{ f.name }}">{{ f.label }}</label>
+      {{ conf_badge(f.color, f.color_label) }}
+    </div>
     {{ input(f) }}
     {{ hints(f) }}
   </div>
 {% endmacro %}
 
 {% block content %}
-<h1 class="text-xl font-bold mb-3">รีวิว: {{ doc.filename }}</h1>
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+  <div>
+    <p class="text-xs text-slate-500">ตรวจก่อนบันทึกลงบัญชี</p>
+    <h1 class="text-2xl font-bold">{{ doc.filename }}</h1>
+  </div>
+</div>
+
+<section class="bg-white border border-slate-200 rounded-xl p-4 mb-6" aria-labelledby="legend-h">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <h2 id="legend-h" class="font-semibold flex items-center gap-2">{{ icon('info', 'w-4 h-4 text-brand-700') }}ระดับความมั่นใจมาจากไหน</h2>
+    <a href="{{ url_for('ui.how') }}" class="text-sm text-brand-700 hover:underline inline-flex items-center gap-1">ดูวิธีคำนวณและ flow {{ icon('arrow', 'w-3.5 h-3.5') }}</a>
+  </div>
+  <p class="text-sm text-slate-600 mt-1">คำนวณโดย <b>decision engine</b> จากผลตรวจจริง 4 อย่าง: ตรวจค่าเดี่ยว ๆ · ตรวจข้ามฟิลด์ (ผลรวม/VAT) · เทียบ rules กับ LLM · อ่านซ้ำจากภาพ ไม่ใช่การเดาของโมเดล และ <b>ยังไม่ผ่านการวัดความแม่นกับเฉลยจริง</b> ใช้เป็นตัวบอกว่าควรดูช่องไหนก่อน ไม่ใช่ความน่าจะเป็นที่ถูก</p>
+  <ul class="grid md:grid-cols-3 gap-3 mt-3 text-sm">
+    <li class="flex gap-2">{{ conf_badge('green', 'ยืนยันแล้ว') }}<span class="text-slate-600">มี check ที่ยืนยันค่านี้ได้ (เช่น ก่อน VAT + VAT = ยอดรวมลงตัว)</span></li>
+    <li class="flex gap-2">{{ conf_badge('amber', 'ควรดู') }}<span class="text-slate-600">ไม่มีอะไรยืนยันและไม่มีอะไรขัด ไม่ได้แปลว่าผิด แค่ควรเทียบกับภาพ</span></li>
+    <li class="flex gap-2">{{ conf_badge('red', 'ต้องตรวจ') }}<span class="text-slate-600">มีเหตุให้สงสัย: check ไม่ผ่าน, rules/LLM ขัดกัน, ไม่พบค่า</span></li>
+  </ul>
+</section>
+
 <form method="post" action="{{ url_for('ui.approve', doc_id=doc.id) }}">
 {% for p in pages %}
-  <section class="mb-10">
-    <h2 class="text-lg font-semibold mb-2">หน้า {{ p.page }}</h2>
-    <div class="grid md:grid-cols-3 gap-4">
-      <aside class="md:col-span-1 space-y-3">
-        <div class="bg-white border rounded p-3 text-sm">
+  <section class="mb-10" aria-labelledby="page-{{ p.index }}">
+    <h2 id="page-{{ p.index }}" class="text-lg font-semibold mb-3">หน้า {{ p.page }}</h2>
+    <div class="grid md:grid-cols-3 gap-5">
+      <aside class="md:col-span-1 space-y-4 md:sticky md:top-4 md:self-start">
+        <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm">
           <p><span class="text-slate-500">ไฟล์:</span> {{ p.source_file or doc.filename }}</p>
           <p><span class="text-slate-500">หน้า:</span> {{ p.page }} / {{ pages|length }}</p>
           {% if p.profile %}<p><span class="text-slate-500">รูปแบบ:</span> {{ p.profile }}</p>{% endif %}
           <p class="text-xs text-slate-400 break-all mt-1">{{ p.engine }}</p>
         </div>
-        <div class="rounded border p-3 text-sm {{ ring[{'high':'green','medium':'amber','low':'red'}.get(p.document_confidence,'grey')] }}">
+        <div class="rounded-xl border p-4 text-sm {{ CONF[doc_color.get(p.document_confidence,'grey')].field }}">
           {% if p.has_decision %}
-            <p class="font-semibold">ความมั่นใจรวม: {{ conf_th.get(p.document_confidence, 'ไม่ระบุ') }}</p>
-            <p>สถานะ (decision): {{ stat_th.get(p.decision_status, p.decision_status) }}
+            <p class="font-semibold flex items-center gap-2">ความมั่นใจรวม {{ conf_badge(doc_color.get(p.document_confidence,'grey'), conf_th.get(p.document_confidence, 'ไม่ระบุ')) }}</p>
+            <p class="mt-1">สถานะ (decision): <b>{{ stat_th.get(p.decision_status, p.decision_status) }}</b>
                {% if p.mode == 'shadow' %}<span class="text-xs text-slate-500">(โหมดเงา)</span>{% endif %}</p>
             <p class="text-slate-600">สถานะเดิม: {{ stat_th.get(p.old_status, p.old_status or '-') }}</p>
+            <p class="text-xs text-slate-500 mt-1.5">ความมั่นใจรวม = ระดับต่ำสุดของฟิลด์บังคับของเอกสารชนิดนี้</p>
           {% else %}
             <p class="font-semibold">ไม่มีผล decision (ผลสกัดรุ่นเก่า)</p>
             <p>สถานะเดิม: {{ stat_th.get(p.old_status, p.old_status or '-') }}</p>
             <p class="text-xs text-slate-500">ใช้เฉพาะระดับ review ในการไฮไลต์</p>
           {% endif %}
         </div>
-        <div class="bg-white border rounded p-3 text-sm">
-          <p class="font-semibold mb-1">ต้องตรวจ ({{ p.attention_count }})</p>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm">
+          <p class="font-semibold mb-2">ต้องตรวจ ({{ p.attention_count }})</p>
           {% for f in p.attention %}
-            <a href="#fld-{{ f.name }}" class="block text-xs hover:underline">
-              <span class="inline-block w-2 h-2 rounded-full {{ {'red':'bg-red-600','amber':'bg-amber-500','green':'bg-green-600','grey':'bg-slate-400'}[f.color] }}"></span>
+            <a href="#fld-{{ f.name }}" class="flex items-center gap-2 text-xs py-0.5 hover:underline">
+              <span class="inline-block w-2 h-2 rounded-full {{ CONF[f.color].dot }}"></span>
               {{ f.label if not f.key.startswith('items[') else f.key }}
             </a>
           {% else %}<p class="text-xs text-slate-500">ไม่มีฟิลด์ที่ต้องตรวจ</p>{% endfor %}
         </div>
         {% if p.checks %}
-        <div class="bg-white border rounded p-3 text-sm">
-          <p class="font-semibold mb-1">การตรวจความสอดคล้อง</p>
+        <div class="bg-white border border-slate-200 rounded-xl p-4 text-sm">
+          <p class="font-semibold mb-2">การตรวจความสอดคล้อง</p>
           {% for c in p.checks %}
-            <p class="text-xs {{ 'text-red-700' if c.passed is false else 'text-slate-600' }}">
-              {{ '✔' if c.passed else ('✘' if c.passed is false else '–') }} {{ c.name }}{% if c.detail %}: {{ c.detail }}{% endif %}</p>
+            <p class="text-xs flex gap-1.5 py-0.5 {{ 'text-rose-800' if c.passed is false else 'text-slate-600' }}">
+              {{ icon('check' if c.passed else ('alert' if c.passed is false else 'minus'), 'w-3.5 h-3.5 mt-0.5 ' ~ ('text-emerald-700' if c.passed else ('text-rose-700' if c.passed is false else 'text-slate-400'))) }}
+              <span><span class="font-mono">{{ c.name }}</span>{% if c.detail %}: {{ c.detail }}{% endif %}</span></p>
           {% endfor %}
         </div>{% endif %}
       </aside>
 
-      <div class="md:col-span-2 space-y-4">
+      <div class="md:col-span-2 space-y-5">
         {% for s in p.sections %}
-          <div class="bg-white border rounded p-4">
-            <h3 class="font-semibold mb-2">{{ s.title }}</h3>
-            <div class="grid sm:grid-cols-2 gap-x-4">
+          <div class="bg-white border border-slate-200 rounded-xl p-5">
+            <h3 class="font-semibold mb-1">{{ s.title }}</h3>
+            <div class="grid sm:grid-cols-2 gap-x-5 divide-y sm:divide-y-0 divide-slate-100">
               {% for f in s.fields %}{{ field(f) }}{% endfor %}
             </div>
           </div>
         {% endfor %}
 
-        <div class="bg-white border rounded p-4">
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
           <h3 class="font-semibold mb-2">รายการสินค้า</h3>
-          <table class="w-full text-sm" id="items-{{ p.index }}" data-next="{{ p.item_next_idx }}" data-page="{{ p.index }}">
-            <thead><tr class="text-left">{% for c, lbl in p.item_cols %}<th class="pr-2">{{ lbl }}</th>{% endfor %}<th></th></tr></thead>
+          <div class="overflow-x-auto">
+          <table class="w-full text-sm min-w-[36rem]" id="items-{{ p.index }}" data-next="{{ p.item_next_idx }}" data-page="{{ p.index }}">
+            <thead><tr class="text-left text-slate-600">{% for c, lbl in p.item_cols %}<th class="pr-2 pb-1 font-medium">{{ lbl }}</th>{% endfor %}<th></th></tr></thead>
             <tbody>
             {% for r in p.item_rows %}
               <tr class="align-top">
                 {% for c in r.cells %}
-                  <td class="pr-2 pb-2" id="fld-{{ c.name }}">{{ input(c) }}{{ hints(c) }}</td>
+                  <td class="pr-2 pb-2" id="fld-{{ c.name }}">{{ input(c) }}{{ hints(c, false) }}</td>
                 {% endfor %}
-                <td><button type="button" class="rm text-red-600 text-xs">ลบ</button></td>
+                <td><button type="button" class="rm text-rose-700 text-xs hover:underline">ลบ</button></td>
               </tr>
             {% endfor %}
             </tbody>
           </table>
-          <button type="button" class="add-row mt-2 text-sm text-blue-700 underline" data-table="items-{{ p.index }}">+ เพิ่มแถว</button>
+          </div>
+          <button type="button" class="add-row mt-2 text-sm text-brand-700 hover:underline" data-table="items-{{ p.index }}">+ เพิ่มแถว</button>
         </div>
 
         {% if p.remark %}
-        <div class="bg-white border rounded p-4">
+        <div class="bg-white border border-slate-200 rounded-xl p-5">
           <h3 class="font-semibold mb-2">หมายเหตุ (อ่านอย่างเดียว)</h3>
           {% for r in p.remark %}<p class="text-sm"><span class="text-slate-500">{{ r.label }}</span> {{ r.value }}</p>{% endfor %}
         </div>{% endif %}
@@ -116,17 +154,17 @@
   </section>
 {% endfor %}
 
-  <div class="bg-white border rounded p-4 flex flex-wrap gap-3 items-center sticky bottom-0">
-    <label class="text-sm">ผู้อนุมัติ <input type="text" name="approved_by" value="{{ approver or '' }}" class="border rounded px-2 py-1" required></label>
-    <button class="bg-emerald-600 text-white px-5 py-1.5 rounded hover:bg-emerald-700">อนุมัติและบันทึกลงบัญชี</button>
-    <span class="text-xs text-slate-500">อนุมัติแล้วแก้ไขไม่ได้</span>
+  <div class="bg-white/95 border border-slate-200 rounded-xl shadow-lg p-4 flex flex-wrap gap-3 items-center sticky bottom-3">
+    <label class="text-sm flex items-center gap-2">ผู้อนุมัติ <input type="text" name="approved_by" value="{{ approver or '' }}" class="border border-slate-300 rounded-md px-2.5 py-1.5" required></label>
+    <button class="inline-flex items-center gap-2 bg-brand-700 hover:bg-brand-800 text-white px-5 py-2 rounded-lg font-medium">{{ icon('check') }}อนุมัติและบันทึกลงบัญชี</button>
+    <span class="text-xs text-slate-500">อนุมัติแล้วแก้ไขไม่ได้ · ระบบแนะนำ แต่คนเป็นผู้ตัดสินใจ</span>
   </div>
 </form>
 
 <script>
   // ปุ่มแนะนำ: เติมค่าลงช่อง (ไม่ apply เอง ผู้รีวิวต้องกดเสมอ)
   document.addEventListener('click', function (e) {
-    var t = e.target;
+    var t = e.target.closest ? (e.target.closest('.suggest, .rm, .add-row') || e.target) : e.target;
     if (t.classList.contains('suggest')) {
       var inp = document.getElementById(t.dataset.target);
       inp.value = t.dataset.value;
@@ -138,11 +176,11 @@
       var tr = document.createElement('tr'); tr.className = 'align-top';
       ['description', 'quantity', 'unit_price', 'amount'].forEach(function (c) {
         var td = document.createElement('td'); td.className = 'pr-2 pb-2';
-        td.innerHTML = '<input type="text" class="border rounded px-2 py-1 w-full" name="f:' + tbl.dataset.page + ':items[' + i + '].' + c + '">';
+        td.innerHTML = '<input type="text" class="border border-slate-300 rounded-md px-2.5 py-1.5 w-full" name="f:' + tbl.dataset.page + ':items[' + i + '].' + c + '">';
         tr.appendChild(td);
       });
       var last = document.createElement('td');
-      last.innerHTML = '<button type="button" class="rm text-red-600 text-xs">ลบ</button>';
+      last.innerHTML = '<button type="button" class="rm text-rose-700 text-xs hover:underline">ลบ</button>';
       tr.appendChild(last); tbl.tBodies[0].appendChild(tr);
     }
   });
