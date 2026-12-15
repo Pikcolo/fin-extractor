@@ -1,12 +1,13 @@
 import os
 import uuid
 
-from flask import (Blueprint, current_app, flash, jsonify, redirect, render_template,
+from flask import (Blueprint, Response, current_app, flash, jsonify, redirect, render_template,
                    request, url_for)
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
 from . import review as rv
+from .export import XLSX_MIME, build_workbook
 from .repo import now_iso
 
 bp = Blueprint("ui", __name__)
@@ -161,6 +162,25 @@ def approve(doc_id):
 @bp.get("/ledger")
 def ledger():
     return render_template("ledger.html", entries=repo().list_ledger())
+
+
+def _xlsx(entries, filename):
+    return Response(build_workbook(entries), mimetype=XLSX_MIME,
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+
+@bp.get("/ledger.xlsx")
+def ledger_xlsx():
+    return _xlsx(repo().list_ledger(), "ledger.xlsx")
+
+
+@bp.get("/ledger/<doc_id>/export.xlsx")
+def ledger_detail_xlsx(doc_id):
+    entries = repo().ledger_for_document(doc_id)
+    if not entries:
+        from flask import abort
+        abort(404)
+    return _xlsx(entries, "ledger-" + secure_filename(doc_id) + ".xlsx")
 
 
 @bp.get("/ledger/<doc_id>")

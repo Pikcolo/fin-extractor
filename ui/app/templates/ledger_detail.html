@@ -14,5 +14,6 @@
     </table>
   </section>
 {% endfor %}
+<a class="inline-flex items-center gap-1 text-brand-700 font-medium hover:underline mr-4" href="{{ url_for('ui.ledger_detail_xlsx', doc_id=entries[0].document_id) }}">ส่งออกเอกสารนี้เป็น Excel (.xlsx)</a>
 <a class="inline-flex items-center gap-1 text-brand-700 hover:underline" href="{{ url_for('ui.ledger') }}">{{ icon('arrow', 'w-3.5 h-3.5 rotate-180') }}กลับไปบัญชีแยกประเภท</a>
 {% endblock %}

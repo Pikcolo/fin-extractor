@@ -11,6 +11,7 @@
 - ใช้บล็อก `decision` (schema 4.2, [16](16-decision-engine.md)) ร่วมกับ `review`: สีของฟิลด์ = ค่าที่ **เข้มกว่า** ของสองแหล่ง (แดง low/conflict/missing · เหลือง medium/unverified · เขียว high/verified) ผลเก่าที่ไม่มี `decision` ยังแสดงได้
 - `suggested_value` แสดงเป็นปุ่ม "ใช้ค่าที่แนะนำ" ไม่เติมเอง
 - Mongo เก็บ `documents` (งาน+ผลดิบ), `ledger` (ค่าที่อนุมัติแล้ว แก้ไม่ได้), `edits` (บันทึกการแก้รายฟิลด์ พร้อมระดับ confidence ตอนนั้น)
+- ส่งออก ledger เป็น Excel: `GET /ledger.xlsx` (ทั้งหมด) และ `GET /ledger/<doc_id>/export.xlsx` (รายเอกสาร) · ชีต "เอกสาร" หนึ่งแถวต่อหน้า + ชีต "สินค้า" หนึ่งแถวต่อรายการ · ยอดเงิน/จำนวนเป็นเลขจริง เลขภาษีและเลขที่เอกสารเป็นข้อความ (`ui/app/export.py`, ต้องใช้ openpyxl)
 - `/stats` คิดอัตราการแก้ต่อระดับ confidence จาก `edits` = ข้อมูลสำหรับ calibrate/reliability ในอนาคต (ยังไม่ตั้ง threshold ใด ๆ)
 
 ## ข้อจำกัด
