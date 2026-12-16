@@ -1,0 +1,56 @@
+# เอกสารโค้ดรายไฟล์
+
+อธิบายว่าแต่ละไฟล์ทำงานส่วนไหน หลักการทำงาน อ้างอิงอะไร และเกี่ยวข้องกับไฟล์ใด เขียนจาก branch `feature/decision-engine-ui` ซึ่งมีประวัติครอบคลุมทุก branch ในรีโปยกเว้น `exp/decision-engine` (โค้ดทดลองของ branch นั้นอธิบายแยกท้ายไฟล์ 06)
+
+เอกสารนี้อธิบาย "โค้ดรายไฟล์" ส่วนเอกสารตามหัวข้อ (เหตุผลการออกแบบ ผลวัด) อยู่ที่ `docs/00-…18-*.md` ดู [docs/README.md](../README.md)
+
+## ลำดับอ่าน และขอบเขต
+
+| ไฟล์ | ครอบคลุม | อยู่ในบริการ OCR |
+|---|---|---|
+| [01-core-io-preprocessing](01-core-io-preprocessing.md) | `cli`, `pipeline`, `schema`, `config`, `paths`, `stages`, `io/`, `preprocessing/`, `configs/default.yaml`, `schemas/` | ใช่ |
+| [02-readers-sections](02-readers-sections.md) | `readers/` (ตัวอ่าน OCR), `sections/` (flow หลัก, ชั้นตรวจความครบ, ขั้นอ่านกรอบเลข `combs.py`) | ใช่ |
+| [03-regions-layout](03-regions-layout.md) | `sections/regions/` (แบ่งหน้าเป็นส่วน, ตาราง, ตัวหากรอบเลข), `configs/regions/` | ใช่ |
+| [04-extraction](04-extraction.md) | `extraction/` (rules, LLM, hybrid, กรอบเลข) | ใช่ |
+| [05-validation-evaluation](05-validation-evaluation.md) | `validation/` (checksum, check ข้ามฟิลด์, หลักฐานรายฟิลด์, สถิติ), `evaluation/` (CER, latency, report) | ใช่ |
+| [06-decision-engine](06-decision-engine.md) | `decision/` (กฎล้วน) และโค้ดทดลองของ branch `exp/decision-engine` | ใช่ (ส่วนทดลองไม่อยู่ใน branch นี้) |
+| [07-api-deployment](07-api-deployment.md) | `api/` (FastAPI), Dockerfile, docker-compose | ใช่ |
+| [08-scripts](08-scripts.md) | `scripts/` (เครื่องมือวัดผล, สร้างข้อมูลสังเคราะห์, เว็บเดโมเดิม) | เครื่องมือ ไม่ใช่ตัวบริการ |
+| [09-ui-review](09-ui-review.md) | `ui/` (Flask review UI) | ไม่ใช่ (อยู่นอกขอบเขตตามที่ผู้ใช้ระบุ) |
+
+## ภาพรวมการไหลของข้อมูล
+
+```mermaid
+flowchart LR
+    A[ไฟล์ภาพ/PDF 1 หน้า] --> API[api/ FastAPI]
+    API -->|subprocess| CLI[cli sections]
+    CLI --> PRE[preprocessing/ ภาพ final]
+    PRE --> REG[sections/regions/ แบ่งส่วน + หากรอบเลข]
+    REG --> RD[readers/ OCR ทีละส่วน]
+    RD --> COV[sections/coverage ชั้นตรวจความครบ]
+    PRE --> CMB[sections/combs.py อ่านกรอบเลข CPU]
+    COV --> RAW[(ข้อความดิบ .md)]
+    CMB --> CJ[(.combs.json)]
+    RAW --> EXT[cli extract: extraction/ rules + LLM]
+    CJ --> EXT
+    EXT --> VAL[validation/ check + หลักฐานรายฟิลด์]
+    VAL --> DEC[decision/ ระดับ confidence รายฟิลด์]
+    DEC --> OUT[JSON schema 4.2]
+    OUT --> API
+```
+
+ขั้น ocr ของ `sections` โหลดตัวอ่านหลักบน GPU ส่วนขั้นอ่านกรอบเลขและชั้นตรวจความครบใช้ CPU ขั้น extract ไม่โหลดโมเดล OCR (สกัดซ้ำจากข้อความดิบได้โดยไม่รัน OCR ใหม่)
+
+## วิธีอ่านแต่ละหัวข้อ
+
+ทุกไฟล์มี 4 ส่วน: **หน้าที่**, **หลักการทำงาน**, **อ้างอิง**, **ความสัมพันธ์**
+
+- **อ้างอิง** มีเฉพาะเอกสารในรีโป และแหล่งที่ตัวโค้ดหรือ docs ของโปรเจกต์อ้างไว้เอง ถ้าไม่มีจะเขียนว่าเป็นการออกแบบเองของโครงงาน แหล่งภายนอกทุกรายการอ้างตามที่โค้ดเขียน ผู้เขียนเอกสารยังไม่ได้ตรวจกับต้นฉบับ
+- **ความสัมพันธ์** (เรียกใช้ / ถูกใช้โดย) สร้างจากการวิเคราะห์ `import` ในโค้ดจริงแล้วตรวจกับโค้ดทีละกลุ่ม กราฟอัตโนมัติมองไม่เห็นสามอย่าง คือ import แบบ lazy ในฟังก์ชัน, import แบบ `from . import x`, และ subprocess (`-m fin_extractor sections`) เอกสารแต่ละกลุ่มจดจุดเหล่านี้ไว้เท่าที่ผู้เขียนพบ
+
+## ข้อจำกัดที่ต้องรู้
+
+- เขียนด้วยการอ่านโค้ด ไม่ได้รัน OCR และไม่ได้วัดตัวเลขเอง ตัวเลขผลวัดที่ยกมาเป็นของคอมเมนต์หรือ docs เดิม
+- ผู้เขียนบางกลุ่มอ่านไฟล์ขนาดใหญ่ไม่ครบทุกบรรทัด และจดไว้ในเอกสารเป็นคำว่า "ยังไม่ได้ตรวจ" (เช่น `ocr_demo_app.py`, `rule_extractor.py`, `evidence.py`, `script_check.py`)
+- ไฟล์ทดสอบ (`tests/`) ระบุเป็น "ทดสอบโดย" จากการ import ซึ่งอาจไม่ครบ เทสต์ที่เรียกผ่าน `__init__` ไม่ขึ้นในกราฟ
+- เอกสารนี้ตามโค้ด ณ วันที่ 2026-12-16 เมื่อโค้ดเปลี่ยน ต้องแก้เอกสารตามเอง

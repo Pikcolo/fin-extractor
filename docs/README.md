@@ -2,6 +2,7 @@
 
 ระบบรับภาพหรือ PDF ของเอกสารการเงิน (ใบกำกับภาษี ใบเสร็จ invoice) แล้วคืนผลเป็น JSON ตาม schema เดียวกันทุกครั้ง
 เลขของเอกสารตรงกับเลขขั้นและโฟลเดอร์ข้อมูล (`data/01_input` … `data/05_extract`) เลขเดียวกัน = part เดียวกัน
+**อธิบายโค้ดรายไฟล์ (หน้าที่ หลักการ อ้างอิง ความสัมพันธ์): [code/README.md](code/README.md)**
 คำสั่ง `preprocess` · `sections` · `extract` · `regions` · `compare` · `schema` ดู [00-setup-and-usage.md](00-setup-and-usage.md)
 
 | ขั้น | เรื่อง | โค้ด | เอกสาร |
