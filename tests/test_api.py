@@ -48,6 +48,65 @@ def test_extract_rejects_unsupported_extension_with_422():
     assert resp.status_code == 422
 
 
+def _pdf_bytes(pages: int) -> bytes:
+    import io
+
+    import pypdfium2 as pdfium
+
+    pdf = pdfium.PdfDocument.new()
+    for _ in range(pages):
+        pdf.new_page(200, 200)
+    buf = io.BytesIO()
+    pdf.save(buf)
+    return buf.getvalue()
+
+
+def test_pdf_with_more_pages_than_the_limit_is_rejected_with_422():
+    client = TestClient(create_app(max_pdf_pages=1))
+
+    resp = client.post("/api/v1/ocr/extract", files={"file": ("two.pdf", _pdf_bytes(2), "application/pdf")})
+
+    assert resp.status_code == 422
+    assert "2 หน้า" in resp.json()["detail"]
+
+
+def test_pdf_within_the_page_limit_is_accepted():
+    client = TestClient(create_app(max_pdf_pages=1))
+
+    resp = client.post("/api/v1/ocr/extract", files={"file": ("one.pdf", _pdf_bytes(1), "application/pdf")})
+
+    assert resp.status_code == 202
+
+
+def test_unreadable_pdf_is_rejected_with_422_when_a_page_limit_is_set():
+    client = TestClient(create_app(max_pdf_pages=1))
+
+    resp = client.post("/api/v1/ocr/extract", files={"file": ("bad.pdf", b"not a pdf", "application/pdf")})
+
+    assert resp.status_code == 422
+
+
+def test_pdf_page_limit_also_applies_to_the_async_tasks_endpoint():
+    client = TestClient(create_app(max_pdf_pages=1))
+
+    resp = client.post("/api/v1/ocr/tasks", files={"file": ("two.pdf", _pdf_bytes(2), "application/pdf")})
+
+    assert resp.status_code == 422
+
+
+def test_cli_app_reads_the_page_limit_from_config():
+    from fin_extractor.api.app import create_cli_app
+    from fin_extractor.config import load_config
+
+    cfg = load_config()
+    assert cfg["api"]["max_pages"] == 1
+    client = TestClient(create_cli_app(cfg))
+
+    resp = client.post("/api/v1/ocr/extract", files={"file": ("two.pdf", _pdf_bytes(2), "application/pdf")})
+
+    assert resp.status_code == 422
+
+
 def test_extract_rejects_empty_file_with_422():
     client = TestClient(create_app())
 

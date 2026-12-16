@@ -15,7 +15,7 @@ from typing import Any, Callable
 
 from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 
-from fin_extractor.io.loader import SUPPORTED_EXTS
+from fin_extractor.io.loader import SUPPORTED_EXTS, pdf_page_count_from_bytes
 
 from fin_extractor.config import get_secret, load_config
 
@@ -53,8 +53,10 @@ def create_app(
     webhook_secret: str | None = None,
     webhook_sender: Callable[[str, bytes, dict[str, str]], None] | None = None,
     webhook_timeout_s: float | None = None,
+    max_pdf_pages: int | None = None,
 ) -> FastAPI:
-    """``default_engine`` = engine ที่ใช้กับทุกงาน (ผู้ใช้เลือกไม่ให้ผู้เรียกเลือก engine ทาง HTTP: ใช้ openthai เสมอ)
+    """``max_pdf_pages`` = จำนวนหน้า PDF สูงสุดที่รับ (เกิน/เปิดไม่ได้ → 422) ไม่ระบุ = ไม่จำกัด ภาพ 1 ไฟล์ = 1 หน้าเสมอ
+    ``default_engine`` = engine ที่ใช้กับทุกงาน (ผู้ใช้เลือกไม่ให้ผู้เรียกเลือก engine ทาง HTTP: ใช้ openthai เสมอ)
     webhook (POST /api/v1/ocr/tasks + callback_url): ``webhook_allowed_hosts`` ว่าง = ปิด · ``webhook_secret`` เซ็น HMAC (ไม่มี = ปฏิเสธคำขอ webhook)
     ``webhook_sender(url, body, headers)`` ฉีดตัวส่งปลอมได้ ไม่ส่ง = httpx จริงด้วย ``webhook_timeout_s``
     ``sweep_interval_s=None`` = ไม่มี sweeper (ไม่มีการลบงานหมดอายุเอง); มีค่า = thread เรียก store.expire() ทุกกี่วินาที."""
@@ -99,6 +101,13 @@ def create_app(
         content = b"".join(chunks)
         if not content:
             raise HTTPException(status_code=422, detail="ไฟล์ว่าง")
+        if ext == ".pdf" and max_pdf_pages is not None:
+            try:
+                pages = pdf_page_count_from_bytes(content)
+            except ValueError:
+                raise HTTPException(status_code=422, detail="เปิดไฟล์ PDF ไม่ได้") from None
+            if pages > max_pdf_pages:
+                raise HTTPException(status_code=422, detail=f"PDF มี {pages} หน้า รับได้ไม่เกิน {max_pdf_pages} หน้า")
         return content
 
     def _webhook_hook(url: str) -> Callable[[str, dict[str, Any]], None]:
@@ -179,5 +188,6 @@ def create_cli_app(
         webhook_allowed_hosts=(cfg["api"].get("webhook") or {}).get("allowed_hosts") or (),  # ว่าง = ปิด webhook (ค่าตั้งต้น)
         webhook_secret=get_secret("WEBHOOK_SECRET"),
         webhook_timeout_s=cfg["api"]["timeout_s"],  # ใช้ตัวเลขเดิมที่ผู้ใช้เลือกไว้ ไม่เพิ่มตัวเลขใหม่
+        max_pdf_pages=cfg["api"].get("max_pages"),
         always_wait=True,  # ผู้ใช้เลือกเมื่อ 2026-12-12: service จริงรอจนงานจบเสมอ; โหมด 202 แบบ async ยังอยู่ใน create_app สำหรับเทสต์/ผู้เรียกอื่น
     )

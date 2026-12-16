@@ -73,6 +73,20 @@ def page_count(path: str | Path) -> int:
         pdf.close()
 
 
+def pdf_page_count_from_bytes(content: bytes) -> int:
+    """จำนวนหน้าของ PDF ที่อยู่ในหน่วยความจำ (ไฟล์เสียหรืออ่านไม่ได้ → ValueError)."""
+    import pypdfium2 as pdfium
+
+    try:
+        pdf = pdfium.PdfDocument(content)
+    except Exception as e:  # pypdfium2 โยน PdfiumError หลายแบบ
+        raise ValueError("เปิด PDF ไม่ได้") from e
+    try:
+        return len(pdf)
+    finally:
+        pdf.close()
+
+
 def iter_input_files(path: str | Path) -> Iterator[Path]:
     """รับได้ทั้งไฟล์เดี่ยวหรือโฟลเดอร์."""
     path = Path(path)
