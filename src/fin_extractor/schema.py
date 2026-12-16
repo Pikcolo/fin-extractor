@@ -125,7 +125,7 @@ class IndependentEvidence(BaseModel):
     (engine อ่านภาพเดียวกันพลาดพร้อมกันได้) ``disagree`` ทำให้ฟิลด์เข้มขึ้นเป็น conflict ได้อย่างเดียว (docs/draft-14 §4)."""
 
     status: IndependentStatus = Field(
-        description="agree=สองแหล่งอ่านได้ค่าเดียวกัน · disagree=ต่างกัน ควรดูภาพ · one_sided=ค่ามาจากแหล่งเดียวที่ไม่มีข้อความหลักมาเทียบ (หวี/ตัวอ่านเสริม/LLM) · none=ไม่มีการอ่านอิสระมาเทียบ")
+        description="agree=สองแหล่งอ่านได้ค่าเดียวกัน · disagree=ต่างกัน ควรดูภาพ · one_sided=ค่ามาจากแหล่งเดียวที่ไม่มีข้อความหลักมาเทียบ (กรอบเลข/ตัวอ่านเสริม/LLM) · none=ไม่มีการอ่านอิสระมาเทียบ")
     sources: list[str] = Field(default_factory=list, description="แหล่งที่เกี่ยวข้อง: text | comb | secondary_reader | rules | llm")
     reason: str = ""
 
@@ -180,7 +180,7 @@ class DecisionSignals(BaseModel):
     """สัญญาณที่ใช้ตัดสินระดับ confidence ของฟิลด์หนึ่ง เก็บไว้ทุกตัวเพื่ออธิบายย้อนหลังและ calibrate ทีหลัง."""
 
     ocr_agree: Literal["agree", "conflict", "missing"] = Field(
-        "missing", description="การอ่านอิสระจากภาพ (หวี/ตัวอ่านเสริม) ตรงกับค่านี้ไหม · missing = ไม่มีการอ่านอิสระมาเทียบ (กรณีส่วนใหญ่)")
+        "missing", description="การอ่านอิสระจากภาพ (กรอบเลข/ตัวอ่านเสริม) ตรงกับค่านี้ไหม · missing = ไม่มีการอ่านอิสระมาเทียบ (กรณีส่วนใหญ่)")
     rule_llm: Literal["agree", "conflict", "single"] = Field(
         "single", description="rules กับ LLM ได้ค่าเดียวกันไหม (หลัง normalize) · single = มีแหล่งเดียว (หรือปิด LLM)")
     field_rules: Literal["pass", "fail", "na"] = Field("na", description="กฎรายฟิลด์ (checksum เลขภาษี, วันที่จริง/ไม่อนาคต, ยอด ≥ 0)")

@@ -346,7 +346,7 @@ flowchart TD
 - ค่าตัวเลข (200, 0.3, 4, 0.002, 3 เส้น) มาจาก `configs/regions/pipeline.yaml` พร้อมที่มาในคอมเมนต์ของไฟล์นั้น: `ref_dpi` 200 = ภาพฝัง PDF กว้าง 1632 px (A4 ที่ 200 dpi) · `max_piece_frac` 0.3 **ยืม**จาก `MAX_PIECE_FRAC` ของผัง section เดิม ยังไม่ได้วัดกับโหมดนี้ · `min_text_components` 4 วัดบนสแกนทดสอบ 150 ท่อน 2026-11-24 (ท่อนว่างมากสุด 3 ชิ้น) · `min_ink_frac` 0.002 ไม่มีที่มาในคอมเมนต์
 - OCR อ่านเฉพาะ **region** (ท่อน) ไม่อ่าน "ช่องตาราง" (`crops/tables/`) ช่องตารางถูกตัดและเก็บคู่ key/value ใน manifest แต่ `write_ocr_index` ไม่ใส่ในผังที่ส่ง OCR (เหตุผลในโค้ด: ข้อความช่องอยู่ใน region เดียวกันแล้ว อ่านซ้ำจะซ้อนสองชุด)
 - ล้างโฟลเดอร์ผลของหน้านั้นก่อนเขียนทุกครั้ง (`run_page` ต้นฟังก์ชัน)
-- **หวีเลขภาษี (comb) ไม่อยู่ในขั้นนี้**: `run_page` ไม่เรียกตัวหาหวี (ดู 3.6)
+- **กรอบเลขภาษี (comb) ไม่อยู่ในขั้นนี้**: `run_page` ไม่เรียกตัวหากรอบเลข (ดู 3.6)
 
 ### 3.3 ขั้น 4: OCR และชั้นตรวจความครบ (GPU + CPU)
 
@@ -538,7 +538,7 @@ flowchart TD
 
 | รายการ | สถานะ | หลักฐาน |
 |---|---|---|
-| อ่านหวีเลขภาษี/ช่องตัวเลข (`comb`) | **ไม่ได้ต่อ**ใน flow ของ CLI/service: `read_page_combs` ไม่ถูกเรียกจาก `run_page`, `cmd_sections`, `cmd_extract`; `process_raw(..., comb_reads=None)` ทำให้ `apply_combs` คืน `{}` ใช้เฉพาะในเว็บเดโม `scripts/demo/ocr_demo_app.py` ทั้งที่ `configs/default.yaml` มี `combs.enabled: true, mode: auto, min_cells: 8` (ค่านี้อ่านโดย `pipeline.comb_mode` เมื่อมีผู้เรียกอ่านหวี) | `grep read_combs/comb_reads/read_page_combs` ใน `src` และ `scripts` |
+| อ่านกรอบเลขภาษี/ช่องตัวเลข (`comb`) | **ไม่ได้ต่อ**ใน flow ของ CLI/service: `read_page_combs` ไม่ถูกเรียกจาก `run_page`, `cmd_sections`, `cmd_extract`; `process_raw(..., comb_reads=None)` ทำให้ `apply_combs` คืน `{}` ใช้เฉพาะในเว็บเดโม `scripts/demo/ocr_demo_app.py` ทั้งที่ `configs/default.yaml` มี `combs.enabled: true, mode: auto, min_cells: 8` (ค่านี้อ่านโดย `pipeline.comb_mode` เมื่อมีผู้เรียกอ่านกรอบเลข) | `grep read_combs/comb_reads/read_page_combs` ใน `src` และ `scripts` |
 | ผัง section แบบเดิม (`--layout sections`) และขั้น `images` | ไม่ใช่ค่าตั้งต้น เก็บไว้เทียบ service ไม่ใช้ | `cli.py` help ของ `--layout` |
 | ตัวเลือกอ่านทั้งหน้า (Paddle/Typhoon ทั้งหน้า) | ลบแล้ว ไม่มีในโค้ด | `docs/README.md` "อ่านทั้งหน้าแบบเดิม" |
 | `--llm on/auto` (strategy `winner`) | มีใน CLI `extract`/`sections` ไม่ใช้ใน service | `pipeline.py` `_extract` |
@@ -646,7 +646,7 @@ data/                                      <- paths.data_dir  (ลบโดย r
 | `llm_extractor.temperature` / `max_tokens` / `num_ctx` / `timeout` | 0.0 / 4096 / 8192 / 300 | พารามิเตอร์การเรียก LLM (`timeout` 300 ใช้จริงใน `llm_client.py`) | yaml (ไม่มีที่มาในคอมเมนต์) |
 | `validation.amount_tolerance` / `default_vat_rate` | 0.02 / 0.07 | ความคลาดเคลื่อนที่ยอมในการเทียบยอด (บาท) · VAT 7% | yaml: ปัดเศษ / อัตรา VAT |
 | `document_kinds`, `document_types`, `core_labels` | (ตารางยาว) | ชนิดเอกสาร โปรไฟล์ required/checks/primary_amount | yaml ระบุ source เป็นรหัสสแกนที่เห็นป้ายนั้น |
-| `combs.*` | enabled true · mode auto · min_cells 8 | หวีเลขภาษี | **ไม่มีผลต่อ service** (ไม่ได้ต่อ ดู 3.6) |
+| `combs.*` | enabled true · mode auto · min_cells 8 | กรอบเลขภาษี | **ไม่มีผลต่อ service** (ไม่ได้ต่อ ดู 3.6) |
 | `configs/regions/pipeline.yaml` | `ref_dpi` 200 · `min_len_frac` 0.25 · `min_lines` 3 · `keep_ruled_tables` true · `min_ink_frac` 0.002 · `min_text_components` 4 · `trim_pad_px` 6 · `max_piece_frac` 0.3 | ผัง region/ตาราง | ที่มาของแต่ละค่าอยู่ในคอมเมนต์ของไฟล์ (บางค่า "ยืม" มา ยังไม่ได้วัดกับโหมดนี้) |
 
 ---
@@ -718,7 +718,7 @@ data/                                      <- paths.data_dir  (ลบโดย r
 - **ได้แค่หน้าแรกของแต่ละไฟล์**: layout/OCR/extract ผูกกับ `_p1` ข้อความของ [14](14-fastapi-tdd-plan.md) ที่ว่า "ตอบเป็นรายการ ExtractionResult ต่อหน้า" จึงเป็นจริงเฉพาะเมื่อมีหลายไฟล์/หน้า 1 ต่อไฟล์
 - **โหลดโมเดลทุกงาน** เพราะเปิด child ใหม่ต่องาน (ราว 1 นาทีต่อหน้าบนเครื่องผู้พัฒนา)
 - **ไฟล์ใน temp ค้างได้ถึง ~2 เท่าของ TTL** หลังงานจบ (ช่วงตื่น sweeper = TTL)
-- **หวีเลขภาษียังไม่ต่อเข้า flow หลัก** (มีเฉพาะในเว็บเดโม)
+- **กรอบเลขภาษียังไม่ต่อเข้า flow หลัก** (มีเฉพาะในเว็บเดโม)
 - **ไม่มีตัวตรวจลายมือและ `model_conf`** ([07](07-handwriting-and-field-confidence.md)) · check `reader_complete` ไม่ไหลเข้าสถานะในเส้นทาง service (3.5)
 - ตรวจชนิดไฟล์ด้วยนามสกุลเท่านั้น
 - ไม่มี Docker/deployment, ไม่มี HITL เชื่อมระบบบัญชี ([13](13-system-overview.md) เฟส 4–5)

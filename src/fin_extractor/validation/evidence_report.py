@@ -44,9 +44,9 @@ def generic_key(field: str) -> str:
 def _agreement(reasons: list[str], source: str | None, independent: dict | None = None) -> str:
     if independent and independent.get("status"):
         return independent["status"]
-    if any("rules กับ LLM ได้ค่าไม่ตรงกัน" in r or ("หวี" in r and "ไม่ตรงกับ" in r) for r in reasons):
+    if any("rules กับ LLM ได้ค่าไม่ตรงกัน" in r or ("กรอบเลข" in r and "ไม่ตรงกับ" in r) for r in reasons):
         return "disagree"
-    if source == "comb" or source in SECONDARY_READERS or any("เติมจากหวีในภาพ" in r for r in reasons):
+    if source == "comb" or source in SECONDARY_READERS or any("เติมจากกรอบเลขในภาพ" in r for r in reasons):
         return "one_sided"
     return "not_recorded"
 

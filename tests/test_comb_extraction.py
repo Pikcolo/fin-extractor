@@ -1,4 +1,4 @@
-"""ผลอ่านหวีเลขภาษี 13 ช่อง → ผู้สมัครค่าของ tax_id + คำใบ้หน้าตรวจ (ตัวอ่านเป็นฟังก์ชันปลอม ไม่ OCR จริง)."""
+"""ผลอ่านกรอบเลขภาษี 13 ช่อง → ผู้สมัครค่าของ tax_id + คำใบ้หน้าตรวจ (ตัวอ่านเป็นฟังก์ชันปลอม ไม่ OCR จริง)."""
 
 import numpy as np
 
@@ -40,7 +40,7 @@ def test_read_comb_empty():
 
 def test_fills_missing():
     v, hint = reconcile_tax_id(None, read_comb(CELLS, fake_reader(GOOD)))
-    assert v == GOOD and "หวี" in hint
+    assert v == GOOD and "กรอบเลข" in hint
 
 
 def test_fills_on_bad_checksum():
@@ -106,7 +106,7 @@ def test_comb_hint_reaches_review_via_assess():
     assert ev["vendor.tax_id"].hint == hints["vendor.tax_id"]
 
 
-# ---- โหมดคำใบ้อย่างเดียว: ผลหวีไม่เติม/ไม่เปลี่ยนค่าใดเลย ไม่ผูกกับฝ่าย ----
+# ---- โหมดคำใบ้อย่างเดียว: ผลกรอบเลขไม่เติม/ไม่เปลี่ยนค่าใดเลย ไม่ผูกกับฝ่าย ----
 from fin_extractor.extraction.comb_tax_id import comb_hint  # noqa: E402
 
 
@@ -146,7 +146,7 @@ def test_pipeline_hint_comb_none_is_empty():
     assert _pipe().hint_comb_tax_id(InvoiceData(), None) == {}
 
 
-# ---- อ่านทั้งแถวเป็นบรรทัดเดียว (ตัวอ่านหลัก) + ใช้หวีเติมฟิลด์จริง ----
+# ---- อ่านทั้งแถวเป็นบรรทัดเดียว (ตัวอ่านหลัก) + ใช้กรอบเลขเติมฟิลด์จริง ----
 import cv2  # noqa: E402
 
 from fin_extractor.extraction.comb_tax_id import CombRead, read_comb_row, read_page_combs  # noqa: E402
@@ -155,7 +155,7 @@ WT = "withholding_certificate"
 
 
 def _digits_comb(img, x, y, pattern=(1, 4, 5, 2, 1), pitch=40, h=44, dash=14, digits=True):
-    """วาดหวีกรอบทึบ + (ถ้า digits) ตัวเลข 8 ในทุกช่อง (ข้อมูลเข้าของเทสต์: ไม่ใช่เกณฑ์ของตัวตรวจ)."""
+    """วาดกรอบเลขกรอบทึบ + (ถ้า digits) ตัวเลข 8 ในทุกช่อง (ข้อมูลเข้าของเทสต์: ไม่ใช่เกณฑ์ของตัวตรวจ)."""
     for n in pattern:
         for _ in range(n):
             cv2.rectangle(img, (x, y), (x + pitch + 2, y + h - 1), (0, 0, 0), -1)
@@ -193,7 +193,7 @@ def test_read_page_combs_one_read_per_comb_in_order():
     img = _page((120, True), (500, False))
     seen = []
     reads = read_page_combs(img, lambda im: seen.append(1) or GOOD)
-    assert len(reads) == 2 and reads[0].digits == GOOD and reads[1].empty and len(seen) == 1  # หวีว่างไม่เรียกตัวอ่าน
+    assert len(reads) == 2 and reads[0].digits == GOOD and reads[1].empty and len(seen) == 1  # กรอบเลขว่างไม่เรียกตัวอ่าน
 
 
 def test_read_page_combs_no_comb_is_empty_list():
@@ -221,7 +221,7 @@ def test_apply_combs_50twi_first_comb_is_payer_buyer_second_is_payee_vendor():
     p, d = _pipe(), _wt()
     hints = p.apply_combs(d, [_rd(GOOD), _rd(OTHER)])
     assert d.buyer.tax_id == GOOD and d.vendor.tax_id == OTHER
-    assert "จากหวี" in hints["buyer.tax_id"] and "จากหวี" in hints["vendor.tax_id"]
+    assert "จากกรอบเลข" in hints["buyer.tax_id"] and "จากกรอบเลข" in hints["vendor.tax_id"]
 
 
 def test_apply_combs_50twi_two_combs_per_party_use_first_valid_of_each_block():
@@ -308,7 +308,7 @@ def test_build_result_fills_tax_ids_from_comb_reads_and_marks_source_and_hint():
     res = p.build_result("x.png", 1, p.lines_from_raw(RAW_50), RAW_50, None, [], comb_reads=[_rd(GOOD), _rd(OTHER)])
     assert res.data.buyer.tax_id == GOOD and res.data.vendor.tax_id == OTHER
     assert res.review["buyer.tax_id"].source == "comb"
-    assert any("จากหวี" in r for r in res.review["buyer.tax_id"].reasons)
+    assert any("จากกรอบเลข" in r for r in res.review["buyer.tax_id"].reasons)
 
 
 def test_build_result_without_comb_reads_is_identical_to_before():
@@ -318,7 +318,7 @@ def test_build_result_without_comb_reads_is_identical_to_before():
     assert a.model_dump() == b.model_dump()
 
 
-# ---- ข้อความของหวีเข้าเอกสารที่ตำแหน่งอ่านจริง แล้วขั้นสกัดเดิมเห็นเลขเอง ----
+# ---- ข้อความของกรอบเลขเข้าเอกสารที่ตำแหน่งอ่านจริง แล้วขั้นสกัดเดิมเห็นเลขเอง ----
 from fin_extractor.sections.read import markdown_of  # noqa: E402
 
 

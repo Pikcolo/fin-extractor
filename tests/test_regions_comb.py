@@ -1,6 +1,6 @@
-"""ตัววัดผู้สมัครช่องหวี (sections/regions/comb_measure.py) เฟส 0 ของ docs/03-regions.md หัวข้อ "หวีช่องตัวเลข"
+"""ตัววัดผู้สมัครช่องกรอบเลข (sections/regions/comb_measure.py) เฟส 0 ของ docs/03-regions.md หัวข้อ "กรอบเลขช่องตัวเลข"
 
-เทสต์วาดหวีด้วย cv2 บนภาพ numpy (ไม่อ่าน data/) เรขาคณิตที่วาดเป็นข้อมูลเข้าที่เทสต์เลือกเอง ไม่ใช่เกณฑ์ของตัวตรวจ
+เทสต์วาดกรอบเลขด้วย cv2 บนภาพ numpy (ไม่อ่าน data/) เรขาคณิตที่วาดเป็นข้อมูลเข้าที่เทสต์เลือกเอง ไม่ใช่เกณฑ์ของตัวตรวจ
 ความคลาดเคลื่อน ±1 px = ความละเอียดของการ rasterize."""
 
 import cv2
@@ -10,7 +10,7 @@ from fin_extractor.sections.regions import comb_measure
 
 
 def _draw_comb(img, x, y, n_cells, pitch, cell_h, thick):
-    """หวี n_cells ช่อง: เส้นคั่นตั้ง n_cells+1 เส้นห่างกัน pitch + ขอบบน/ล่าง คืนกล่องนอก (x0, y0, x1, y1)."""
+    """กรอบเลข n_cells ช่อง: เส้นคั่นตั้ง n_cells+1 เส้นห่างกัน pitch + ขอบบน/ล่าง คืนกล่องนอก (x0, y0, x1, y1)."""
     x1, y1 = x + n_cells * pitch, y + cell_h
     # เส้นคั่นเป็นสี่เหลี่ยมทึบกว้าง thick px พอดี (cv2.line ความหนา t ได้เส้นกว้างกว่า t จึงไม่ใช้)
     for k in range(n_cells + 1):
@@ -39,7 +39,7 @@ def test_measure_combs_finds_no_candidate_on_a_blank_page():
     assert comb_measure.measure(np.full((400, 600, 3), 255, np.uint8)) == []
 
 
-# ---- ตัวหาช่องหวีด้วย contour (comb_contour.py): หวี 1-4-5-2-1 ทีละช่อง ----
+# ---- ตัวหาช่องกรอบเลขด้วย contour (comb_contour.py): กรอบเลข 1-4-5-2-1 ทีละช่อง ----
 from fin_extractor.sections.regions import comb_contour  # noqa: E402
 
 PAT = (1, 4, 5, 2, 1)
@@ -52,7 +52,7 @@ def _rect(img, x, y, w, h, thick=3):
 
 
 def _solid_comb(img, x, y, pitch=40, h=44, dash=14, skip=()):
-    """หวี 13 ช่อง เส้นคั่นทึบ ช่องกว้าง pitch ติดกัน (ใช้เส้นร่วม) กลุ่มห่างกัน dash px; skip = ดัชนีช่องที่ไม่วาด."""
+    """กรอบเลข 13 ช่อง เส้นคั่นทึบ ช่องกว้าง pitch ติดกัน (ใช้เส้นร่วม) กลุ่มห่างกัน dash px; skip = ดัชนีช่องที่ไม่วาด."""
     k = 0
     for gi, n in enumerate(PAT):
         for _ in range(n):
@@ -120,7 +120,7 @@ def test_find_combs_row_of_13_equal_cells_without_dashes_is_a_comb_of_equal_cell
 
 
 def test_find_combs_row_of_6_equal_cells_is_below_min_cells_but_found_when_min_cells_allows():
-    """จำนวนช่องไม่ผูกกับ 13: 6 ช่องต่ำกว่า MIN_CELLS (หลักฐานที่ตัวแปร) จึงไม่เป็นหวีโดยตั้งต้น · ตั้ง min_cells ลดลงแล้วเจอ."""
+    """จำนวนช่องไม่ผูกกับ 13: 6 ช่องต่ำกว่า MIN_CELLS (หลักฐานที่ตัวแปร) จึงไม่เป็นกรอบเลขโดยตั้งต้น · ตั้ง min_cells ลดลงแล้วเจอ."""
     img = np.full((400, 900, 3), 255, np.uint8)
     for i in range(6):
         _rect(img, 100 + i * 40, 120, 43, 44)
@@ -221,7 +221,7 @@ def test_strip_dividers_does_not_mutate_input_and_ignores_inner_lines():
 
 
 def test_filled_cells_sit_where_the_missing_boxes_really_are():
-    """ช่องที่เติม (contour หาไม่เจอ) วางตามระยะของช่องข้างเคียง ตรงกล่องจริงภายใน 2 px แม้หายหลายช่อง (กลางกลุ่มและท้ายหวี)."""
+    """ช่องที่เติม (contour หาไม่เจอ) วางตามระยะของช่องข้างเคียง ตรงกล่องจริงภายใน 2 px แม้หายหลายช่อง (กลางกลุ่มและท้ายกรอบเลข)."""
     full = np.full((1000, 900, 3), 255, np.uint8)
     _solid_comb(full, 100, 120)
     ref = comb_contour.find_combs(full)[0]["cells"]
@@ -233,7 +233,7 @@ def test_filled_cells_sit_where_the_missing_boxes_really_are():
         assert all(abs(a - b) <= 2 for a, b in zip(c["cells"][i], ref[i]))
 
 
-# ---- หวีทุกจำนวนช่อง/ทุกการจัดกลุ่ม: ไม่ส่งพารามิเตอร์ใด ๆ (ทุกเกณฑ์คิดจากภาพ) ----
+# ---- กรอบเลขทุกจำนวนช่อง/ทุกการจัดกลุ่ม: ไม่ส่งพารามิเตอร์ใด ๆ (ทุกเกณฑ์คิดจากภาพ) ----
 def _row_of(img, groups, x=100, y=120, pitch=40, h=44, dash=14, thick=3):
     """แถวช่องทึบ: ช่องกว้าง pitch+thick ติดกัน (ใช้เส้นร่วม) กลุ่มห่างกัน dash px (dash=0 = ไม่มีกลุ่ม)."""
     for n in groups:

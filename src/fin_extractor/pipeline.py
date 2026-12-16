@@ -72,13 +72,13 @@ def _get_flat(d: InvoiceData, key: str):
 
 
 def comb_min_cells(cfg: dict) -> int | None:
-    """``combs.min_cells`` (จำนวนช่องขั้นต่ำของหวี) · ไม่ตั้ง = None → ค่าตั้งต้นของตัวหา (``comb_contour.MIN_CELLS``)."""
+    """``combs.min_cells`` (จำนวนช่องขั้นต่ำของกรอบเลข) · ไม่ตั้ง = None → ค่าตั้งต้นของตัวหา (``comb_contour.MIN_CELLS``)."""
     v = (cfg.get("combs") or {}).get("min_cells")
     return int(v) if v else None
 
 
 def comb_mode(cfg: dict) -> str:
-    """โหมดหวีจาก config (``combs.mode`` / ``combs.enabled`` ชื่อเดิม) ดู ``FinanceOCRPipeline.combs_mode``."""
+    """โหมดกรอบเลขจาก config (``combs.mode`` / ``combs.enabled`` ชื่อเดิม) ดู ``FinanceOCRPipeline.combs_mode``."""
     c = cfg.get("combs") or {}
     if c.get("enabled", True) is False:
         return "off"
@@ -104,7 +104,7 @@ class FinanceOCRPipeline:
         self.strategy = strategy or cfg.get("extraction", {}).get("strategy", "winner")
         if self.strategy not in ("winner", "hybrid"):
             raise ValueError(f"unknown extraction strategy: {self.strategy}")
-        self.last_comb_signals: dict[str, IndependentEvidence] = {}  # สัญญาณอ่านอิสระของหวีในหน้าล่าสุด (apply_combs)
+        self.last_comb_signals: dict[str, IndependentEvidence] = {}  # สัญญาณอ่านอิสระของกรอบเลขในหน้าล่าสุด (apply_combs)
         self.last_rejected: list[tuple[str, str]] = []  # ค่าที่ LLM เสนอแต่ด่านของ hybrid ปัดตก (คีย์, เหตุผล) ของหน้าล่าสุด
 
         self.reader = SimpleNamespace(name=reader_label(engine, cfg))  # ชื่อเดียวกับตัวอ่านจริง ให้ engine_name ตรงกับตอนอ่าน
@@ -279,7 +279,7 @@ class FinanceOCRPipeline:
 
     @staticmethod
     def apply_comb_tax_id(data: InvoiceData, party: str, comb_read, signals: dict[str, IndependentEvidence] | None = None) -> dict[str, str]:
-        """ใช้ผลอ่านหวี (extraction/comb_tax_id.read_comb) กับ ``party`` ("vendor"/"buyer") ที่ผู้เรียกระบุ: เติมตามกติกา reconcile_tax_id
+        """ใช้ผลอ่านกรอบเลข (extraction/comb_tax_id.read_comb) กับ ``party`` ("vendor"/"buyer") ที่ผู้เรียกระบุ: เติมตามกติกา reconcile_tax_id
         คืน {``party.tax_id``: คำใบ้} ส่งต่อเข้า ``assess(extra_hints=...)``."""
         p = getattr(data, party)
         sig = comb_signal(p.tax_id, comb_read.digits if comb_read is not None and not comb_read.empty and is_valid_thai_tax_id(comb_read.digits) else None)
@@ -293,8 +293,8 @@ class FinanceOCRPipeline:
 
     @staticmethod
     def hint_comb_tax_id(data: InvoiceData, comb_read, signals: dict[str, IndependentEvidence] | None = None) -> dict[str, str]:
-        """คำใบ้จากหวีอย่างเดียว (ไม่ผูกหวีกับฝ่าย ไม่เปลี่ยนค่าใน ``data``) ``comb_read`` = ผลอ่านหวีเดียวหรือรายการของหวี
-        ใส่ให้ทุกฟิลด์ tax_id ที่มีคำใบ้ ส่งเข้า ``assess(extra_hints=...)`` · หวีที่เลขตรงกับ tax_id ที่ผ่าน checksum ของฝ่ายใดอยู่แล้ว = ของฝ่ายนั้น ไม่ใส่คำใบ้ให้อีกฝ่าย."""
+        """คำใบ้จากกรอบเลขอย่างเดียว (ไม่ผูกกรอบเลขกับฝ่าย ไม่เปลี่ยนค่าใน ``data``) ``comb_read`` = ผลอ่านกรอบเลขเดียวหรือรายการของกรอบเลข
+        ใส่ให้ทุกฟิลด์ tax_id ที่มีคำใบ้ ส่งเข้า ``assess(extra_hints=...)`` · กรอบเลขที่เลขตรงกับ tax_id ที่ผ่าน checksum ของฝ่ายใดอยู่แล้ว = ของฝ่ายนั้น ไม่ใส่คำใบ้ให้อีกฝ่าย."""
         reads = [r for r in (comb_read if isinstance(comb_read, list) else [comb_read]) if r is not None]
         have = {p.tax_id for p in (data.vendor, data.buyer) if is_valid_thai_tax_id(p.tax_id)}
         out: dict[str, str] = {}
@@ -302,7 +302,7 @@ class FinanceOCRPipeline:
             hs = []
             for r in reads:
                 if signals is not None and r.digits and r.digits == getattr(data, party).tax_id and r.digits in have:
-                    signals[f"{party}.tax_id"] = comb_signal(r.digits, r.digits)  # หวีตรงกับค่าของฝ่ายนี้ = agree (ที่ไม่ตรงเป็นคำใบ้อย่างเดียว อาจเป็นเลขอีกฝ่าย)
+                    signals[f"{party}.tax_id"] = comb_signal(r.digits, r.digits)  # กรอบเลขตรงกับค่าของฝ่ายนี้ = agree (ที่ไม่ตรงเป็นคำใบ้อย่างเดียว อาจเป็นเลขอีกฝ่าย)
                 if r.digits and r.digits in have:
                     continue
                 h = comb_hint(getattr(data, party).tax_id, r)
@@ -314,7 +314,7 @@ class FinanceOCRPipeline:
 
     @property
     def combs_mode(self) -> str:
-        """``combs.mode``: ``auto`` (ค่าตั้งต้น: ป้ายข้างหวี + รูปเลข ตัดสินเอง) | ``off`` | ฟิลด์ที่ระบุเอง (``tax_id`` / ``document_fields.<key>``)
+        """``combs.mode``: ``auto`` (ค่าตั้งต้น: ป้ายข้างกรอบเลข + รูปเลข ตัดสินเอง) | ``off`` | ฟิลด์ที่ระบุเอง (``tax_id`` / ``document_fields.<key>``)
         ``combs.enabled: false`` (ชื่อเดิม) = ``off`` เสมอ ไม่ว่า mode ตั้งอะไร."""
         return comb_mode(self.cfg)
 
@@ -323,7 +323,7 @@ class FinanceOCRPipeline:
         return self.combs_mode != "off"
 
     def read_combs(self, img, reader) -> list[CombRead | None]:
-        """หวีทุกหวีในภาพหน้า (normalize แล้ว) → ผลอ่านรายหวีบนลงล่าง · ``off`` = [] (ไม่เรียกตัวอ่านเลย) · ``auto`` อ่านป้ายข้างหวีด้วย
+        """กรอบเลขทุกกรอบเลขในภาพหน้า (normalize แล้ว) → ผลอ่านรายกรอบเลขบนลงล่าง · ``off`` = [] (ไม่เรียกตัวอ่านเลย) · ``auto`` อ่านป้ายข้างกรอบเลขด้วย
         (ตัวอ่านเดียวกัน ทีละภาพ) · โหมดระบุฟิลด์ไม่ต้องอ่านป้าย. ``reader`` = ตัวอ่านภาพบรรทัด (CPU)."""
         if not self.combs_enabled:
             return []
@@ -339,36 +339,36 @@ class FinanceOCRPipeline:
         return f"พบกล่องตัวเลข {shown} · ไม่รู้ว่าเป็นฟิลด์ไหน ไม่ได้เติมค่า ตรวจกับภาพ · เหตุผล: {read.decision}"
 
     def apply_comb_field(self, data: InvoiceData, key: str, read: CombRead, profile: Profile) -> dict[str, str]:
-        """เติมฟิลด์ ``document_fields.<key>`` จากหวี: เติมเมื่อว่างเท่านั้น (ไม่แทนที่ค่าเดิม ไม่ตรง = คำใบ้) type tax_id ต้องผ่าน checksum."""
+        """เติมฟิลด์ ``document_fields.<key>`` จากกรอบเลข: เติมเมื่อว่างเท่านั้น (ไม่แทนที่ค่าเดิม ไม่ตรง = คำใบ้) type tax_id ต้องผ่าน checksum."""
         name, why = key.removeprefix("document_fields."), f"เหตุผล: {read.decision}"
         spec = profile.spec(name)
         if not read.digits:
-            return {key: f"หวีข้างป้าย {spec.label if spec else name} อ่านได้ไม่ครบ ไม่ได้เติมค่า ตรวจกับภาพ · {why}"}
+            return {key: f"กรอบเลขข้างป้าย {spec.label if spec else name} อ่านได้ไม่ครบ ไม่ได้เติมค่า ตรวจกับภาพ · {why}"}
         if spec and spec.type == "tax_id" and not is_valid_thai_tax_id(read.digits):
-            return {key: f"หวีข้างป้าย {spec.label} อ่านได้ {read.digits} แต่ไม่ผ่าน checksum ไม่ได้เติมค่า ตรวจกับภาพ · {why}"}
+            return {key: f"กรอบเลขข้างป้าย {spec.label} อ่านได้ {read.digits} แต่ไม่ผ่าน checksum ไม่ได้เติมค่า ตรวจกับภาพ · {why}"}
         cur = data.document_fields.get(name)
         src = ["comb"] if not cur else ["text", "comb"]
         self.last_comb_signals[key] = (
-            IndependentEvidence(status="one_sided", sources=src, reason=f"ค่านี้มาจากหวีในภาพ ({read.digits}) ไม่มีข้อความ OCR มาเทียบ") if not cur else
-            IndependentEvidence(status="agree", sources=src, reason="หวีในภาพกับข้อความ OCR ได้ค่าตรงกัน (ตรงกันไม่ได้แปลว่าถูก)") if cur == read.digits else
-            IndependentEvidence(status="disagree", sources=src, reason=f"หวีในภาพอ่านได้ {read.digits} ไม่ตรงกับค่าจากข้อความ OCR ({cur})"))
+            IndependentEvidence(status="one_sided", sources=src, reason=f"ค่านี้มาจากกรอบเลขในภาพ ({read.digits}) ไม่มีข้อความ OCR มาเทียบ") if not cur else
+            IndependentEvidence(status="agree", sources=src, reason="กรอบเลขในภาพกับข้อความ OCR ได้ค่าตรงกัน (ตรงกันไม่ได้แปลว่าถูก)") if cur == read.digits else
+            IndependentEvidence(status="disagree", sources=src, reason=f"กรอบเลขในภาพอ่านได้ {read.digits} ไม่ตรงกับค่าจากข้อความ OCR ({cur})"))
         if not cur:
             data.document_fields[name] = read.digits
-            return {key: f"เติมจากหวีในภาพ ({read.digits}) ตรวจกับภาพอีกครั้ง · {why}"}
+            return {key: f"เติมจากกรอบเลขในภาพ ({read.digits}) ตรวจกับภาพอีกครั้ง · {why}"}
         if cur != read.digits:
-            return {key: f"เลขจากหวี {read.digits} ไม่ตรงกับค่าที่สกัดได้ ({cur}): คงค่าเดิมไว้ ตรวจกับภาพ · {why}"}
+            return {key: f"เลขจากกรอบเลข {read.digits} ไม่ตรงกับค่าที่สกัดได้ ({cur}): คงค่าเดิมไว้ ตรวจกับภาพ · {why}"}
         return {}
 
     def apply_combs(self, data: InvoiceData, reads: list[CombRead | None] | None) -> dict[str, str]:
-        """ใช้ผลอ่านหวีของหน้า (``read_combs``): หวีแต่ละหวีผ่าน ``decide_field`` (ป้ายข้างหวี + รูปเลข + combs.mode) ว่าเป็นฟิลด์ไหน แล้ว
-        - ``tax_id`` → เติม tax_id ตามกติกา ``reconcile_tax_id`` (ค่าว่าง/ไม่ผ่าน checksum + หวีผ่าน checksum เท่านั้น ไม่แทนที่ค่าที่ผ่าน)
+        """ใช้ผลอ่านกรอบเลขของหน้า (``read_combs``): กรอบเลขแต่ละกรอบเลขผ่าน ``decide_field`` (ป้ายข้างกรอบเลข + รูปเลข + combs.mode) ว่าเป็นฟิลด์ไหน แล้ว
+        - ``tax_id`` → เติม tax_id ตามกติกา ``reconcile_tax_id`` (ค่าว่าง/ไม่ผ่าน checksum + กรอบเลขผ่าน checksum เท่านั้น ไม่แทนที่ค่าที่ผ่าน)
         - ``document_fields.<key>`` → เติมเมื่อว่าง ไม่แทนที่ (``apply_comb_field``)
-        - ไม่รู้ → ไม่เติม คำใบ้ "พบกล่องตัวเลข อ่านได้ …" (คีย์ ``comb.<ลำดับหวี>``)
-        เหตุผลของแต่ละหวี (``CombRead.decision``) ต่อท้ายคำใบ้ที่ขึ้นหน้าตรวจ · คืน {คีย์ฟิลด์: คำใบ้} ส่งเข้า ``assess(extra_hints=...)``
-        ไม่มีหวี/``off`` = {} และ ``data`` ไม่เปลี่ยน.
-        ผูกเลขภาษีกับฝ่าย: เอกสารที่รู้ฝ่ายตามลำดับหวี (``comb_parties`` ของโปรไฟล์ เช่น 50 ทวิ) แบ่งหวีเป็นช่วงเท่า ๆ กันต่อฝ่าย (หวีบนแบบฟอร์มมีต่อบล็อกเท่ากัน:
-        จำนวนหวีหารฝ่ายไม่ลงตัว = ไม่รู้ว่าพลาดหวีไหน → คำใบ้อย่างเดียว; หวีที่ไม่ใช่เลขภาษีนับตำแหน่งแต่ไม่ถูกใช้) ใช้หวีแรกในช่วงที่อ่านได้ค่าผ่าน checksum
-        เอกสารอื่น: ไม่เดาฝ่าย เติมเฉพาะเมื่อมีฝ่ายที่ขาด/ไม่ผ่านเพียงฝ่ายเดียวและมีเลขหวีที่ผ่านและยังไม่ใช่ของอีกฝ่ายเพียงเลขเดียว นอกนั้นคำใบ้อย่างเดียว."""
+        - ไม่รู้ → ไม่เติม คำใบ้ "พบกล่องตัวเลข อ่านได้ …" (คีย์ ``comb.<ลำดับกรอบเลข>``)
+        เหตุผลของแต่ละกรอบเลข (``CombRead.decision``) ต่อท้ายคำใบ้ที่ขึ้นหน้าตรวจ · คืน {คีย์ฟิลด์: คำใบ้} ส่งเข้า ``assess(extra_hints=...)``
+        ไม่มีกรอบเลข/``off`` = {} และ ``data`` ไม่เปลี่ยน.
+        ผูกเลขภาษีกับฝ่าย: เอกสารที่รู้ฝ่ายตามลำดับกรอบเลข (``comb_parties`` ของโปรไฟล์ เช่น 50 ทวิ) แบ่งกรอบเลขเป็นช่วงเท่า ๆ กันต่อฝ่าย (กรอบเลขบนแบบฟอร์มมีต่อบล็อกเท่ากัน:
+        จำนวนกรอบเลขหารฝ่ายไม่ลงตัว = ไม่รู้ว่าพลาดกรอบเลขไหน → คำใบ้อย่างเดียว; กรอบเลขที่ไม่ใช่เลขภาษีนับตำแหน่งแต่ไม่ถูกใช้) ใช้กรอบเลขแรกในช่วงที่อ่านได้ค่าผ่าน checksum
+        เอกสารอื่น: ไม่เดาฝ่าย เติมเฉพาะเมื่อมีฝ่ายที่ขาด/ไม่ผ่านเพียงฝ่ายเดียวและมีเลขกรอบเลขที่ผ่านและยังไม่ใช่ของอีกฝ่ายเพียงเลขเดียว นอกนั้นคำใบ้อย่างเดียว."""
         from .extraction.comb_field import CombDecision, decide_field
 
         self.last_comb_signals = {}  # {คีย์: IndependentEvidence} ของรอบนี้ ส่งต่อเข้า assess(extra_independent=...)
@@ -380,8 +380,8 @@ class FinanceOCRPipeline:
         for i, r in enumerate(reads):
             if r is None or r.empty:
                 if r is not None:
-                    r.decision = CombDecision(None, "empty", None, "หวีว่างทุกช่อง ไม่มีค่าให้เติม")
-                if r is None or r.n_cells in (0, 13):  # หวีว่างขนาดเลขภาษี (13 ช่อง; 0 = ไม่ทราบ) นับตำแหน่ง (แบ่งฝ่ายตามลำดับ) แต่ไม่มีค่า
+                    r.decision = CombDecision(None, "empty", None, "กรอบเลขว่างทุกช่อง ไม่มีค่าให้เติม")
+                if r is None or r.n_cells in (0, 13):  # กรอบเลขว่างขนาดเลขภาษี (13 ช่อง; 0 = ไม่ทราบ) นับตำแหน่ง (แบ่งฝ่ายตามลำดับ) แต่ไม่มีค่า
                     tax_reads.append(r)  # แถวว่างที่ช่องไม่ใช่ 13 ไม่ใช่ช่องเลขภาษีของฝ่ายใด: ไม่นับตำแหน่ง
                 continue
             r.decision = decide_field(r, r.label_text, profile, mode)
@@ -432,7 +432,7 @@ class FinanceOCRPipeline:
         missing, status = decide_status(data, checks, not_applicable=na, required=profile.required,
                                         primary_amount=profile.primary_amount)
         hints = tax_id_hints(lines, data, profile.party_blocks) if profile.party_blocks else {}  # ทำใหม่ทุกครั้ง: แก้เลขแล้วคำใบ้หาย
-        hints = {**hints, **(extra_hints or {})}  # คำใบ้จากหวีเลขภาษี (apply_comb_tax_id) ผู้เรียกส่งมาเอง
+        hints = {**hints, **(extra_hints or {})}  # คำใบ้จากกรอบเลขภาษี (apply_comb_tax_id) ผู้เรียกส่งมาเอง
         text = "\n".join(lines)
         flat = flatten(data)
         kinds = {DOC_PREFIX + f.key: f.type for f in profile.fields}
@@ -448,7 +448,7 @@ class FinanceOCRPipeline:
         """ข้อความที่อ่านได้ของหน้าหนึ่ง → ผลสกัด/ตรวจ/สถานะ (ไม่แตะ OCR จึงรันซ้ำจาก ``raw_text`` ที่เก็บไว้ได้)."""
         data, sources, agree = self.extract_traced(lines, raw_text)
         before = flatten(data)
-        comb_hints = self.apply_combs(data, comb_reads)  # หวี: เติมฟิลด์ที่ตัดสินได้ (เลขภาษีที่ว่าง/ไม่ผ่าน checksum, ฟิลด์ของโปรไฟล์ที่ว่าง) ไม่มีหวี = ไม่ทำอะไร
+        comb_hints = self.apply_combs(data, comb_reads)  # กรอบเลข: เติมฟิลด์ที่ตัดสินได้ (เลขภาษีที่ว่าง/ไม่ผ่าน checksum, ฟิลด์ของโปรไฟล์ที่ว่าง) ไม่มีกรอบเลข = ไม่ทำอะไร
         for k, v in flatten(data).items():
             if before.get(k) != v:
                 sources[k] = "comb"

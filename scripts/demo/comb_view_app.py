@@ -1,10 +1,10 @@
-"""หน้าเว็บดูผลหาช่องหวีตัวเลข (จำนวนช่อง/การจัดกลุ่มใดก็ได้) ด้วย contour — ต้นแบบของ sections/regions/comb_contour.py
+"""หน้าเว็บดูผลหาช่องกรอบเลขตัวเลข (จำนวนช่อง/การจัดกลุ่มใดก็ได้) ด้วย contour — ต้นแบบของ sections/regions/comb_contour.py
 
     .venv/Scripts/python -X utf8 scripts/demo/comb_view_app.py [--port 8767]
 
 เปิด http://127.0.0.1:8767 (ผูก 127.0.0.1 เท่านั้น CPU อย่างเดียว ไม่เรียก OCR) เลือกหน้าจาก dropdown ของภาพ final ทั้ง 18 หน้า
 ภาพซ้อน: กรอบสีตามกลุ่ม · ตัวเลข = ลำดับช่อง · ช่องมีตัวเลข = เส้นทึบ / ช่องว่าง = เส้นประ · ช่องที่เติมเอง (contour หาไม่เจอ) = สีเทา
-ไม่เจอหวี → วาดสี่เหลี่ยมที่ contour เจอทั้งหมดเป็นสีเทา ให้เห็นว่า contour ได้อะไรมา
+ไม่เจอกรอบเลข → วาดสี่เหลี่ยมที่ contour เจอทั้งหมดเป็นสีเทา ให้เห็นว่า contour ได้อะไรมา
 ไม่มีตัวปรับ: ตัวหาคิดเกณฑ์จากภาพเอง (comb_contour.py หัวไฟล์)
 """
 
@@ -63,7 +63,7 @@ png = D.png
 HTML = """<!doctype html><meta charset=utf-8><title>comb view</title>
 <style>body{font:14px sans-serif;margin:12px}img{border:1px solid #888;max-width:100%}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:2px 6px}
 .cell{display:inline-block;text-align:center;margin:2px;font-size:12px}.cell img{height:90px}label{margin-right:12px}</style>
-<h3>หาช่องหวีตัวเลข (กี่ช่องก็ได้) ด้วย contour</h3>
+<h3>หาช่องกรอบเลขตัวเลข (กี่ช่องก็ได้) ด้วย contour</h3>
 <select id=pg></select> <label><input type=checkbox id=full>ภาพเต็มหน้า</label>
 <pre id=info></pre><div style="display:flex;gap:16px;flex-wrap:wrap"><div><img id=ov></div><div id=tb></div></div><div id=cr></div>
 <script>
@@ -71,7 +71,7 @@ const pg=document.getElementById('pg');
 function qs(){let q='stem='+pg.value; if(document.getElementById('full').checked)q+='&full=1';return q}
 async function load(){const q=qs();const a=await (await fetch('/api/analyse?'+q)).json();
  document.getElementById('ov').src='/overlay?'+q+'&t='+Date.now();
- document.getElementById('info').textContent=a.found?('เจอหวี '+JSON.stringify(a.comb)+'\\n'+'ช่องที่เติมเอง: '+a.cells.filter(c=>c.filled).map(c=>c.i).join(',')):('ไม่เจอหวี (สี่เหลี่ยมที่ contour เจอ '+a.rects.length+' อัน วาดสีเทา)');
+ document.getElementById('info').textContent=a.found?('เจอกรอบเลข '+JSON.stringify(a.comb)+'\\n'+'ช่องที่เติมเอง: '+a.cells.filter(c=>c.filled).map(c=>c.i).join(',')):('ไม่เจอกรอบเลข (สี่เหลี่ยมที่ contour เจอ '+a.rects.length+' อัน วาดสีเทา)');
  let h='<table><tr><th>#<th>กลุ่ม<th>กล่อง x0,y0,x1,y1<th>ตัวเลข<th>เติม</tr>';
  for(const c of a.cells)h+='<tr><td>'+c.i+'<td>'+c.group+'<td>'+c.box.join(',')+'<td>'+(c.digit?'มี ('+c.components+')':'ว่าง')+'<td>'+(c.filled?'ใช่':'')+'</tr>';
  document.getElementById('tb').innerHTML=h+'</table>';

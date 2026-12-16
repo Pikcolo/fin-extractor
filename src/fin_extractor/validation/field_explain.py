@@ -13,7 +13,7 @@ from .evidence import NOT_CORROBORATING
 from .evidence_report import CHECK_KIND, generic_key
 from .stats import field_stats
 
-COMB_FIELDS = {"vendor.tax_id", "buyer.tax_id"}  # ฟิลด์ที่ตัวตรวจหวีเติม/เทียบได้ (pipeline.apply_combs)
+COMB_FIELDS = {"vendor.tax_id", "buyer.tax_id"}  # ฟิลด์ที่ตัวตรวจกรอบเลขเติม/เทียบได้ (pipeline.apply_combs)
 AGG_KEYS = ("n", "n_present", "verified", "no_check", "disagree", "chk_pass", "chk_fail")
 
 
@@ -29,11 +29,11 @@ def _why(kinds: list[str], verifying: list[str], key: str) -> str:
     if verifying:
         return f"ยืนยันแล้วได้เมื่อ check ({', '.join(verifying)}) ผ่าน เพราะเป็นตัวเลขที่ตรวจข้ามกับค่าอื่นได้"
     if "checksum" in kinds:
-        return "checksum ตรวจแค่ว่าเลขใช้ได้ ไม่ยืนยันว่าเป็นของฝ่ายไหน จึงไม่เป็น 'ยืนยันแล้ว' (มีหวี/ตัวอ่านเสริมไว้เทียบเป็นสัญญาณไฮไลต์)"
+        return "checksum ตรวจแค่ว่าเลขใช้ได้ ไม่ยืนยันว่าเป็นของฝ่ายไหน จึงไม่เป็น 'ยืนยันแล้ว' (มีกรอบเลข/ตัวอ่านเสริมไว้เทียบเป็นสัญญาณไฮไลต์)"
     if kinds:
         return f"มี check ({', '.join(kinds)}) แต่เป็นแค่ความสมเหตุสมผล ไม่ยืนยันค่า"
     if key in COMB_FIELDS:
-        return "ไม่มี check ตรวจข้าม เทียบได้แค่การอ่านอิสระ (หวี/ตัวอ่านเสริม) ซึ่งไม่ทำให้ยืนยันแล้ว"
+        return "ไม่มี check ตรวจข้าม เทียบได้แค่การอ่านอิสระ (กรอบเลข/ตัวอ่านเสริม) ซึ่งไม่ทำให้ยืนยันแล้ว"
     return "ไม่มีตัวตรวจข้ามในระบบ (เช่น ชื่อ ที่อยู่ วันที่ เลขที่) จึงไม่มีวันเป็น 'ยืนยันแล้ว' ต้องดูเทียบภาพ"
 
 

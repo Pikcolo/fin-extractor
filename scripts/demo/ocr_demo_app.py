@@ -5,11 +5,11 @@
 
 เปิด http://127.0.0.1:8766 (ผูกกับ 127.0.0.1 เท่านั้น ไม่มีอะไรส่งออกนอกเครื่อง ยกเว้นเลือก engine typhoon หรือ LLM ที่ตั้ง provider เป็น API)
 ขั้นที่แสดง = flow ของคำสั่ง ``sections`` ด้วยค่าตั้งต้นเสมอ (``FLOW_DEFAULTS``: ผัง regions) เลือกได้แค่ตัวอ่าน และวิธีสกัด (rules / hybrid / winner เหมือน ``extract --llm``) ใช้ฟังก์ชันเดียวกับ pipeline จริง ไม่ได้เขียนตรรกะใหม่
-    1 อินพุต → 2 preprocess* → 3 ผังแบ่งส่วน → 4 หวีเลขภาษี → 5 ภาพรายส่วน → 6 OCR ทีละส่วน* → 7 รวมข้อความ → 8 สกัดฟิลด์ → 9 ตรวจ/สถานะ → 10 JSON
+    1 อินพุต → 2 preprocess* → 3 ผังแบ่งส่วน → 4 กรอบเลขภาษี → 5 ภาพรายส่วน → 6 OCR ทีละส่วน* → 7 รวมข้อความ → 8 สกัดฟิลด์ → 9 ตรวจ/สถานะ → 10 JSON
     (* รันใน ``ocr_demo_worker.py`` แยก process: Paddle กับ torch อยู่ process เดียวกันไม่ได้ และโมเดลล้มแล้วเซิร์ฟเวอร์ไม่ล้มตาม)
 ขั้น 3 วาดภาพกลางทาง (เส้นตาราง หมึก จุดตัด) จากฟังก์ชันใน ``sections/layout.py`` ส่วนผังจริงมาจาก ``layout_sections`` ตัวเดียวกับ flow หลัก
-ขั้น 4 ผลของขั้นนี้ป้อนเข้า OCR และขั้นสกัด: หาหวีช่องตัวเลขทุกหวีด้วย ``regions/comb_contour.find_combs`` บนภาพ final ที่ normalize แล้ว (โครงสร้างกลุ่มตรวจจากภาพ ไม่ผูกแบบฟอร์ม) แล้วอ่านทั้งแถวของแต่ละหวีเป็นภาพบรรทัดเดียว
-(``row_image``) ด้วยตัวอ่านบรรทัด OpenThai บน **CPU** (ไม่ใช้ GPU) ข้อความที่อ่านได้เข้าเอกสารที่ตำแหน่งอ่านจริง (ท่อนเสริม ``comb`` ต่อท้ายส่วนที่หวีอยู่ ในขั้น "รวมข้อความ") ให้ขั้นสกัดเดิมเห็นเลขเอง
+ขั้น 4 ผลของขั้นนี้ป้อนเข้า OCR และขั้นสกัด: หากรอบเลขช่องตัวเลขทุกกรอบเลขด้วย ``regions/comb_contour.find_combs`` บนภาพ final ที่ normalize แล้ว (โครงสร้างกลุ่มตรวจจากภาพ ไม่ผูกแบบฟอร์ม) แล้วอ่านทั้งแถวของแต่ละกรอบเลขเป็นภาพบรรทัดเดียว
+(``row_image``) ด้วยตัวอ่านบรรทัด OpenThai บน **CPU** (ไม่ใช้ GPU) ข้อความที่อ่านได้เข้าเอกสารที่ตำแหน่งอ่านจริง (ท่อนเสริม ``comb`` ต่อท้ายส่วนที่กรอบเลขอยู่ ในขั้น "รวมข้อความ") ให้ขั้นสกัดเดิมเห็นเลขเอง
 และผลอ่านถูกส่งให้ขั้นสกัดเติมฟิลด์ที่ว่าง/ไม่ผ่าน checksum (``combs.enabled``) · ตัวเลื่อนบนหน้าเรียก ``/api/job/<งาน>/comb`` หาใหม่เฉพาะส่วนแสดงผล (โค้ดวาดอยู่ใน ``comb_draw.py`` ใช้ร่วมกับ ``comb_view_app.py``) ปุ่มอ่านใหม่ = รันการอ่านซ้ำ
 อ่านเฉพาะหน้าแรกของ PDF · รันได้ทีละงาน (กัน GPU สองงานพร้อมกัน) · ผลของแต่ละงานอยู่ที่ ``data/etc/demo/<งาน>/``
 """
@@ -86,7 +86,7 @@ LLM_MODES = ("off", "hybrid", "on")  # เหมือน extract --llm (auto = 
 FLOW_DEFAULTS = {"layout": "regions", "orientation": "auto", "fill": False, "dotted": False, "codes": True, "trim": None}
 
 STAGES = [("input", "อินพุต"), ("preprocess", "ปรับภาพ (preprocess)"), ("layout", "แบ่งเป็นส่วน (layout)"),
-          ("comb", "หวีเลขภาษี (อ่านด้วย CPU ป้อน OCR/สกัด)"), ("crops", "ภาพรายส่วนก่อน OCR"), ("ocr", "OCR ทีละส่วน"), ("text", "รวมข้อความ → บรรทัด"),
+          ("comb", "กรอบเลขภาษี (อ่านด้วย CPU ป้อน OCR/สกัด)"), ("crops", "ภาพรายส่วนก่อน OCR"), ("ocr", "OCR ทีละส่วน"), ("text", "รวมข้อความ → บรรทัด"),
           ("extract", "สกัดฟิลด์"), ("validate", "ตรวจความสอดคล้อง + สถานะ"), ("review", "ตรวจ/แก้รายฟิลด์"),
           ("result", "JSON สุดท้าย")]
 
@@ -219,7 +219,7 @@ def stage_layout(job: dict, d: Path, cfg: dict) -> dict:
 
 def comb_image(job: dict, d: Path, cfg: dict | None = None) -> np.ndarray:
     """ภาพ final ของงานนี้ที่ normalize เหมือนขั้น regions (200 dpi ตัดขอบ) เก็บไว้ใน ``job["comb_img"]`` ให้ตัวเลื่อนหาใหม่โดยไม่ normalize ซ้ำ
-    พร้อมการแปลงพิกัดกลับเป็นพิกัดภาพ final (``job["comb_map"]`` = (scale, ox, oy)) ใช้ชี้ว่าหวีอยู่ในส่วนไหนของผัง.
+    พร้อมการแปลงพิกัดกลับเป็นพิกัดภาพ final (``job["comb_map"]`` = (scale, ox, oy)) ใช้ชี้ว่ากรอบเลขอยู่ในส่วนไหนของผัง.
     ใช้แค่ ``final.png`` + ``meta.scale`` ของขั้น preprocess ไม่ต้องรอ OCR/ผัง."""
     if job.get("comb_img") is None:
         from fin_extractor.sections.regions import comb_measure as cm
@@ -232,17 +232,17 @@ def comb_image(job: dict, d: Path, cfg: dict | None = None) -> np.ndarray:
     return job["comb_img"]
 
 
-COMB_MODES = ("auto", "off", "tax_id")  # ตัวเลือกในรายการเลือกของขั้นหวี (config ยังตั้ง document_fields.<key> ได้)
+COMB_MODES = ("auto", "off", "tax_id")  # ตัวเลือกในรายการเลือกของขั้นกรอบเลข (config ยังตั้ง document_fields.<key> ได้)
 
 
 def comb_cfg(cfg: dict, job: dict) -> dict:
-    """config ที่ใช้กับงานนี้: ``combs.mode`` ที่ผู้ใช้เลือกในขั้นหวี (``job["comb_mode"]``) ทับค่าใน config · ไม่เลือก = ตาม config
+    """config ที่ใช้กับงานนี้: ``combs.mode`` ที่ผู้ใช้เลือกในขั้นกรอบเลข (``job["comb_mode"]``) ทับค่าใน config · ไม่เลือก = ตาม config
     (``combs.enabled: false`` ของเดิมยังเป็น off เสมอ ดู ``FinanceOCRPipeline.combs_mode``)."""
     mode = job.get("comb_mode")
     return cfg if not mode else {**cfg, "combs": {**(cfg.get("combs") or {}), "mode": mode}}
 
 
-_CELL_READER = None  # ตัวอ่านบรรทัด OpenThai (CPU, ONNX) โหลดครั้งแรกที่มีหวีให้อ่าน
+_CELL_READER = None  # ตัวอ่านบรรทัด OpenThai (CPU, ONNX) โหลดครั้งแรกที่มีกรอบเลขให้อ่าน
 
 
 def cell_reader(cfg: dict):
@@ -255,9 +255,9 @@ def cell_reader(cfg: dict):
 
 
 def read_job_combs(job: dict, d: Path, cfg: dict) -> list[dict]:
-    """หาหวีทุกหวีแล้วอ่านทีละหวี (ทั้งแถว) ด้วย CPU ทีละภาพ เก็บผลใน ``job["comb_reads"]`` (ผลอ่าน) / ``job["comb_boxes"]`` (กรอบบนภาพ final xywh)
-    และภาพแถวที่อ่านใน ``<งาน>/combs/comb<i>.png`` · mode ``auto`` อ่านป้ายข้างหวี (ซ้าย/เหนือ) ด้วยตัวอ่านเดียวกันแล้วตัดสินฟิลด์ (``comb_field.decide_field``
-    ที่นี่ยังไม่รู้ชนิดเอกสาร จึงเทียบป้ายเลขภาษี + รูปเลขเท่านั้น: ตัดสินจริงตอนสกัดตามโปรไฟล์) · ``off`` หรือไม่พบหวี = ไม่โหลดโมเดล คืน []."""
+    """หากรอบเลขทุกกรอบเลขแล้วอ่านทีละกรอบเลข (ทั้งแถว) ด้วย CPU ทีละภาพ เก็บผลใน ``job["comb_reads"]`` (ผลอ่าน) / ``job["comb_boxes"]`` (กรอบบนภาพ final xywh)
+    และภาพแถวที่อ่านใน ``<งาน>/combs/comb<i>.png`` · mode ``auto`` อ่านป้ายข้างกรอบเลข (ซ้าย/เหนือ) ด้วยตัวอ่านเดียวกันแล้วตัดสินฟิลด์ (``comb_field.decide_field``
+    ที่นี่ยังไม่รู้ชนิดเอกสาร จึงเทียบป้ายเลขภาษี + รูปเลขเท่านั้น: ตัดสินจริงตอนสกัดตามโปรไฟล์) · ``off`` หรือไม่พบกรอบเลข = ไม่โหลดโมเดล คืน []."""
     import time
 
     from fin_extractor.extraction.comb_field import decide_field, read_label_text
@@ -297,8 +297,8 @@ def read_job_combs(job: dict, d: Path, cfg: dict) -> list[dict]:
 
 
 def merge_comb_text(job: dict, secs: list[dict], doc: dict) -> list[dict]:
-    """ใส่ข้อความหวีที่อ่านครบ 13 หลักเข้าส่วน (section) ที่หวีอยู่ ``inline_supplement`` ของส่วนนั้น (ตำแหน่งอ่านจริง) ส่วน = กรอบเล็กสุดในผัง (พิกัดภาพ final)
-    ที่ครอบจุดกลางของหวี · ไม่มีส่วนครอบ = ไม่ใส่ (ขั้นสกัดยังเติมจากผลอ่านโดยตรง) ผังที่ไม่ใช่โหมด regions ไม่มีพิกัดบนภาพ final จึงไม่ใส่."""
+    """ใส่ข้อความกรอบเลขที่อ่านครบ 13 หลักเข้าส่วน (section) ที่กรอบเลขอยู่ ``inline_supplement`` ของส่วนนั้น (ตำแหน่งอ่านจริง) ส่วน = กรอบเล็กสุดในผัง (พิกัดภาพ final)
+    ที่ครอบจุดกลางของกรอบเลข · ไม่มีส่วนครอบ = ไม่ใส่ (ขั้นสกัดยังเติมจากผลอ่านโดยตรง) ผังที่ไม่ใช่โหมด regions ไม่มีพิกัดบนภาพ final จึงไม่ใส่."""
     merged = []
     by_id = {s["id"]: s for s in doc["sections"]}
     for i, (r, b) in enumerate(zip(job.get("comb_reads") or [], job.get("comb_boxes") or [])):
@@ -317,7 +317,7 @@ def merge_comb_text(job: dict, secs: list[dict], doc: dict) -> list[dict]:
 
 
 def stage_comb(job: dict, d: Path, cfg: dict) -> dict:
-    """หาหวีช่องตัวเลขด้วย contour (``comb_contour.find_combs``) แล้วอ่านทั้งแถวของทุกหวีด้วยตัวอ่านบรรทัด CPU (``read_job_combs``) ผลเข้าขั้น "รวมข้อความ" (ข้อความเอกสาร)
+    """หากรอบเลขช่องตัวเลขด้วย contour (``comb_contour.find_combs``) แล้วอ่านทั้งแถวของทุกกรอบเลขด้วยตัวอ่านบรรทัด CPU (``read_job_combs``) ผลเข้าขั้น "รวมข้อความ" (ข้อความเอกสาร)
     และขั้นสกัด (เติม tax_id) · ล้มเหลวก็ไม่ทำให้งานล้ม (คืน ``error`` ให้หน้าเว็บแสดงแทน) ไม่ใช้ GPU."""
     try:
         a = CD.analyse(comb_image(job, d, cfg), comb_min_cells(cfg))
@@ -326,7 +326,7 @@ def stage_comb(job: dict, d: Path, cfg: dict) -> dict:
         return {"found": False, "cells": [], "rects": [], "error": f"{type(e).__name__}: {e}"}
     try:
         a["reads"] = read_job_combs(job, d, cfg)
-    except Exception as e:  # noqa: BLE001 — โมเดล/ภาพเสีย: งานไปต่อโดยไม่มีผลหวี
+    except Exception as e:  # noqa: BLE001 — โมเดล/ภาพเสีย: งานไปต่อโดยไม่มีผลกรอบเลข
         logging.getLogger(__name__).exception("read_job_combs")
         job["comb_reads"], job["comb_boxes"] = [], []
         a["reads"], a["read_error"] = [], f"{type(e).__name__}: {e}"
@@ -334,7 +334,7 @@ def stage_comb(job: dict, d: Path, cfg: dict) -> dict:
 
 
 def comb_request(job: dict, q: dict, kind: str = "json") -> tuple[bytes, str]:
-    """ตอบคำขอภาพ/ตารางของขั้นหวี: ``json`` (ผลหา+ตาราง) · ``overlay`` (ภาพซ้อน PNG) · ``crop`` (ภาพรายช่อง ``i``) ด้วยค่าปรับจาก query."""
+    """ตอบคำขอภาพ/ตารางของขั้นกรอบเลข: ``json`` (ผลหา+ตาราง) · ``overlay`` (ภาพซ้อน PNG) · ``crop`` (ภาพรายช่อง ``i``) ด้วยค่าปรับจาก query."""
     img = comb_image(job, Path(job["dir"]))
     a = CD.analyse(img)
     if kind == "overlay":
@@ -348,15 +348,15 @@ def comb_request(job: dict, q: dict, kind: str = "json") -> tuple[bytes, str]:
 
 
 def comb_read_request(job: dict, q: dict) -> dict:
-    """ปุ่ม \"อ่านหวีใหม่ (CPU)\" = รันการอ่านหวีของงานนี้ซ้ำ (ค่าปรับของตัวเลื่อนจาก query) ผลอ่านใหม่แทนผลเดิมใน ``job["comb_reads"]`` และคำใบ้ไปอยู่ที่ขั้นตรวจ + หน้าตรวจ
+    """ปุ่ม \"อ่านกรอบเลขใหม่ (CPU)\" = รันการอ่านกรอบเลขของงานนี้ซ้ำ (ค่าปรับของตัวเลื่อนจาก query) ผลอ่านใหม่แทนผลเดิมใน ``job["comb_reads"]`` และคำใบ้ไปอยู่ที่ขั้นตรวจ + หน้าตรวจ
     การเติมฟิลด์/ข้อความเอกสารเกิดตอนรันงานตามปกติ (ขั้นรวมข้อความ/สกัด) ปุ่มนี้ไม่รันสองขั้นนั้นใหม่ (ขั้นรวมข้อความอาจเรียกตัวอ่านหลักบน GPU)."""
     import time
 
     cfg = load_config()
-    if q.get("mode"):  # รายการเลือกโหมดในขั้นหวี: รันเฉพาะขั้นหวีใหม่ด้วยโหมดนี้ (ค่าเลือกค้างไว้กับงาน ขั้นสกัดที่รันต่อไปใช้ด้วย)
+    if q.get("mode"):  # รายการเลือกโหมดในขั้นกรอบเลข: รันเฉพาะขั้นกรอบเลขใหม่ด้วยโหมดนี้ (ค่าเลือกค้างไว้กับงาน ขั้นสกัดที่รันต่อไปใช้ด้วย)
         mode = q["mode"][0]
         if mode not in COMB_MODES and not mode.startswith("document_fields."):
-            raise ValueError(f"โหมดหวี {mode!r} ไม่รู้จัก (ใช้ได้: {', '.join(COMB_MODES)})")
+            raise ValueError(f"โหมดกรอบเลข {mode!r} ไม่รู้จัก (ใช้ได้: {', '.join(COMB_MODES)})")
         job["comb_mode"] = mode
     t0 = time.perf_counter()
     reads = read_job_combs(job, Path(job["dir"]), cfg)
@@ -367,7 +367,7 @@ def comb_read_request(job: dict, q: dict) -> dict:
 
 
 def _apply_comb_hints(job: dict) -> None:
-    """ใส่คำใบ้จากหวีเป็น hint เพิ่มของ tax_id ในขั้นตรวจและหน้าตรวจ (ค่าฟิลด์/JSON ไม่เปลี่ยน) ทำซ้ำได้: อ่านคำใบ้เดิมจากคำใบ้ที่ขั้นสกัดตั้งไว้."""
+    """ใส่คำใบ้จากกรอบเลขเป็น hint เพิ่มของ tax_id ในขั้นตรวจและหน้าตรวจ (ค่าฟิลด์/JSON ไม่เปลี่ยน) ทำซ้ำได้: อ่านคำใบ้เดิมจากคำใบ้ที่ขั้นสกัดตั้งไว้."""
     ctx = job.get("review_ctx")
     if not ctx or not job.get("comb_reads"):
         return
@@ -377,7 +377,7 @@ def _apply_comb_hints(job: dict) -> None:
     hints = pipe.apply_combs(data.model_copy(deep=True), [r for r in job["comb_reads"] if r is not None])  # สำเนา: ที่นี่ได้คำใบ้อย่างเดียว ค่าฟิลด์ไม่เปลี่ยน
     job["comb_hints"] = hints
     ctx["comb_hints"] = hints
-    ctx["comb_signals"] = pipe.last_comb_signals  # สัญญาณอ่านอิสระของหวี (agree/disagree/one_sided) ไปหน้าตรวจ
+    ctx["comb_signals"] = pipe.last_comb_signals  # สัญญาณอ่านอิสระของกรอบเลข (agree/disagree/one_sided) ไปหน้าตรวจ
     with state_lock:
         ev = job_stage(job, "validate").get("data", {}).get("evidence")
         orig = ctx.setdefault("orig_hints", {k: (ev or {}).get(k, {}).get("hint") for k in ("vendor.tax_id", "buyer.tax_id")})  # ev ใช้อ็อบเจ็กต์เดียวกับ base: เก็บคำใบ้เดิมไว้ก่อนแก้
@@ -952,7 +952,7 @@ class Handler(BaseHTTPRequestHandler):
                               "f_by_position": f["by_position"],
                               "n_pages": ((rep or {}).get("summary") or {}).get("n_pages"),
                               "command": f"python -X utf8 scripts/eval/field_evidence_report.py {ds}"})
-        if m := re.fullmatch(r"/api/job/([\w-]+)/comb/(json|overlay|crop)", path):  # ตัวเลื่อนของขั้นหวี: หาใหม่จากภาพ final ของงานนี้ (CPU)
+        if m := re.fullmatch(r"/api/job/([\w-]+)/comb/(json|overlay|crop)", path):  # ตัวเลื่อนของขั้นกรอบเลข: หาใหม่จากภาพ final ของงานนี้ (CPU)
             job = JOBS.get(m.group(1))
             if not job or not (Path(job["dir"]) / "final.png").is_file():
                 return self.json({"error": "งานนี้ยังไม่มีภาพ final"}, 404)
@@ -1005,7 +1005,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "ไม่มีผลของแบบนี้"}, 404)
             use_result(job, mode)
             return self.json({"ok": True})
-        if m := re.fullmatch(r"/api/job/([\w-]+)/comb/read", url.path):  # ปุ่ม "อ่านเลขจากช่องหวี (CPU)": กดเอง ทีละงาน
+        if m := re.fullmatch(r"/api/job/([\w-]+)/comb/read", url.path):  # ปุ่ม "อ่านเลขจากช่องกรอบเลข (CPU)": กดเอง ทีละงาน
             job = JOBS.get(m.group(1))
             if not job or not (Path(job["dir"]) / "final.png").is_file():
                 return self.json({"error": "งานนี้ยังไม่มีภาพ final"}, 404)

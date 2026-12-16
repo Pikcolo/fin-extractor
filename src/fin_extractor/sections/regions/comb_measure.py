@@ -1,7 +1,7 @@
-"""ตัววัดผู้สมัครช่องหวี (ช่องกรอกตัวเลขทีละหลัก) — เฟส 0 ของ docs/03-regions.md หัวข้อ "หวีช่องตัวเลข" (แผนเดิมอยู่ใน git ที่ docs/draft-13-comb-detector-tdd-plan.md)
+"""ตัววัดผู้สมัครช่องกรอบเลข (ช่องกรอกตัวเลขทีละหลัก) — เฟส 0 ของ docs/03-regions.md หัวข้อ "กรอบเลขช่องตัวเลข" (แผนเดิมอยู่ใน git ที่ docs/draft-13-comb-detector-tdd-plan.md)
 
 ไม่ใช่ตัวตรวจจริง: แค่หาผู้สมัครแบบหลวม ๆ (ชิ้นเส้นตั้งสั้นที่เรียงเป็นแถวระยะห่างสม่ำเสมอ) แล้ววัดเรขาคณิตออกมาให้คนดู
-ค่า keyword ของ ``measure`` เป็นแค่ตัวกรองสำรวจ ไม่ใช่ค่าคงที่ของระบบ และไม่ถูกเขียนลง pipeline.yaml ค่าที่ใช้จริงมาจากการวัดบนหวีที่ผู้ใช้ยืนยัน
+ค่า keyword ของ ``measure`` เป็นแค่ตัวกรองสำรวจ ไม่ใช่ค่าคงที่ของระบบ และไม่ถูกเขียนลง pipeline.yaml ค่าที่ใช้จริงมาจากการวัดบนกรอบเลขที่ผู้ใช้ยืนยัน
 ทุกกล่องเป็นพิกัดภาพที่ส่งเข้ามา (สำเนา normalize ที่ ref_dpi เมื่อเรียกจาก scripts/eval/measure_combs.py) ใช้ฟังก์ชันเดิมของแพ็กเกจนี้ทั้งหมด"""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ Piece = tuple[int, int, int, int]  # x, y0, w, h ของชิ้นเส้�
 
 def normalize_map(full: np.ndarray, src_dpi: float, rc_cfg: dict) -> tuple[np.ndarray, float, tuple[int, int]]:
     """``normalize`` + การแปลงพิกัดกลับ: (ภาพ normalize, scale ที่ย่อ, (ox, oy) มุมซ้ายบนของภาพที่ตัดบนภาพที่ย่อแล้ว)
-    พิกัดบนภาพ final = ((x + ox) / scale, (y + oy) / scale) ใช้ชี้ว่าหวีอยู่ในส่วน (section) ไหนของผังที่พิกัดอยู่บนภาพ final."""
+    พิกัดบนภาพ final = ((x + ox) / scale, (y + oy) / scale) ใช้ชี้ว่ากรอบเลขอยู่ในส่วน (section) ไหนของผังที่พิกัดอยู่บนภาพ final."""
     scale = min(1.0, rc_cfg["ref_dpi"] / src_dpi)
     work = cv2.resize(full, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else full
     cb = geometry.content_bbox(work)
@@ -65,12 +65,12 @@ def _even_runs(row: list[Piece], rel_tol: float, min_tol: int) -> list[list[Piec
             run.append(p)
             gaps.append(g)
         out.append(run)
-        i += len(run) - 1  # ชิ้นปลายชุดเป็นชิ้นแรกของชุดถัดไปได้ (หวีสองตัวชิดกัน)
+        i += len(run) - 1  # ชิ้นปลายชุดเป็นชิ้นแรกของชุดถัดไปได้ (กรอบเลขสองตัวชิดกัน)
     return out
 
 
 def _edge_run_frac(ink: np.ndarray, y: int, x: int, band: int) -> float:
-    """ความยาวเส้นนอนต่อเนื่องที่ผ่านจุด x ในแถบ y±band เป็นสัดส่วนของความกว้างหน้า (ขอบบน/ล่างของหวียาวกี่ % ของหน้า
+    """ความยาวเส้นนอนต่อเนื่องที่ผ่านจุด x ในแถบ y±band เป็นสัดส่วนของความกว้างหน้า (ขอบบน/ล่างของกรอบเลขยาวกี่ % ของหน้า
     ใช้ตัดสินว่า text_mask ลบทิ้งไหม)."""
     h, w = ink.shape
     best = 0
@@ -108,7 +108,7 @@ def thumbnail(img: np.ndarray, bbox, pad: int = 12, zoom: int = 3) -> np.ndarray
 
 def measure(img: np.ndarray, *, min_len: int = 15, max_len: int = 120, max_w: int = 10, row_tol: int = 3,
             pitch_rel_tol: float = 0.15, pitch_min_tol: int = 2, min_pieces: int = 2) -> list[dict]:
-    """ผู้สมัครหวี: ชิ้นเส้นตั้งสั้น ≥ ``min_pieces`` ชิ้นในแถวเดียวกันที่ระยะห่างสม่ำเสมอ (ค่า keyword เป็นแค่ตัวกรองสำรวจ ดูหัวไฟล์).
+    """ผู้สมัครกรอบเลข: ชิ้นเส้นตั้งสั้น ≥ ``min_pieces`` ชิ้นในแถวเดียวกันที่ระยะห่างสม่ำเสมอ (ค่า keyword เป็นแค่ตัวกรองสำรวจ ดูหัวไฟล์).
 
     แต่ละรายการ: bbox (x0, y0, x1, y1) · n_dividers · xs (x ศูนย์กลางเส้นคั่น) · pitch (ระยะห่างติดกัน) · cell_w (= pitch กลาง − ความหนาเส้น)
     · cell_h/div_len (ความยาวชิ้นเส้นตั้ง ซึ่งรวมความหนาขอบ) · div_thickness (มัธยฐานความกว้างชิ้น) · top_rule_frac/bottom_rule_frac
@@ -137,7 +137,7 @@ def measure(img: np.ndarray, *, min_len: int = 15, max_len: int = 120, max_w: in
 
 
 def existing_structure(img: np.ndarray, cfg: dict) -> dict:
-    """ผลเดิมของ run_page บนภาพเดียวกัน (เรียกฟังก์ชันเดียวกัน ไม่ตั้งค่าใหม่): vlines + ตาราง + region เพื่อดูว่าเส้นคั่นหวีซ้อนกับของเดิมไหม."""
+    """ผลเดิมของ run_page บนภาพเดียวกัน (เรียกฟังก์ชันเดียวกัน ไม่ตั้งค่าใหม่): vlines + ตาราง + region เพื่อดูว่าเส้นคั่นกรอบเลขซ้อนกับของเดิมไหม."""
     from . import split, tables
     opts, lc = cfg["defaults"], cfg["lines"]
     frame = geometry.content_bbox(img)
@@ -156,7 +156,7 @@ def existing_structure(img: np.ndarray, cfg: dict) -> dict:
 
 def compare_existing(cand: dict, existing: dict) -> dict:
     """เส้นคั่นของผู้สมัครเทียบกับของเดิม (รายงานอย่างเดียว): ระยะ x ถึง vline ใกล้สุดของแต่ละเส้นคั่น (None = ไม่มี vline ที่ช่วง y ซ้อน)
-    · n_on_vline = จำนวนเส้นคั่นที่ห่าง vline ไม่เกิน 3 px · id ตารางที่ครอบหวี · region ที่ครอบกล่องหวี."""
+    · n_on_vline = จำนวนเส้นคั่นที่ห่าง vline ไม่เกิน 3 px · id ตารางที่ครอบกรอบเลข · region ที่ครอบกล่องกรอบเลข."""
     x0, y0, x1, y1 = cand["bbox"]
     near = []
     for x in cand["xs"]:

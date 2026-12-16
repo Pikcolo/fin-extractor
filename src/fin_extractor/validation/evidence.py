@@ -194,7 +194,7 @@ def build_field_evidence(
 ) -> dict[str, FieldEvidence]:
     """``required`` และ ``profile`` มาจากโปรไฟล์ชนิดเอกสาร (ไม่ส่ง = กฎเดิมของใบกำกับภาษี) ``hints`` = {คีย์: คำใบ้ให้คนตรวจ} ฟิลด์ที่ไม่มีค่า
     และไม่บังคับได้ระดับ unverified พร้อมคำใบ้ (ไม่ใช่ missing: ไม่ได้บังคับ ไม่เปลี่ยนสถานะ)
-    ``independent`` = {คีย์: สัญญาณจากการอ่านอิสระที่ผู้เรียกรู้ เช่น หวี} รวมกับ ``agree`` (rules/LLM) และ ``sources`` (ตัวอ่านเสริม)."""
+    ``independent`` = {คีย์: สัญญาณจากการอ่านอิสระที่ผู้เรียกรู้ เช่น กรอบเลข} รวมกับ ``agree`` (rules/LLM) และ ``sources`` (ตัวอ่านเสริม)."""
     sources, agree, handwritten, independent = sources or {}, agree or {}, handwritten or [], independent or {}
     kinds = {DOC_PREFIX + f.key: f.type for f in profile.fields} if profile else {}
     passed: dict[str, list[str]] = {}

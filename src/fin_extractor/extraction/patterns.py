@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 TAX_ID_RE = re.compile(r"(?<![\d])\d(?:[ \-]?\d){12}(?![\d])")
 
 
-# ป้ายของเลขภาษี (ตัวสกัดใช้แยกบรรทัดป้ายออกจากหมายเหตุ · ตัดสินฟิลด์ของหวีใช้ชุดเดียวกัน extraction/comb_field.py)
+# ป้ายของเลขภาษี (ตัวสกัดใช้แยกบรรทัดป้ายออกจากหมายเหตุ · ตัดสินฟิลด์ของกรอบเลขใช้ชุดเดียวกัน extraction/comb_field.py)
 TAX_ID_LABEL_RE = re.compile(r"เลขประจำตัว|tax\s*id", re.I)
 
 

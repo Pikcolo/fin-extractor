@@ -1,4 +1,4 @@
-"""หวีที่พบ: ตัดสินเองว่าจะอ่านไหมและเป็นฟิลด์ไหน (combs.mode) จากป้ายข้างหวี + รูปเลขที่อ่านได้ — ตัวอ่านเป็นฟังก์ชันปลอม ข้อความ/พิกัดเป็นค่าตายตัว."""
+"""กรอบเลขที่พบ: ตัดสินเองว่าจะอ่านไหมและเป็นฟิลด์ไหน (combs.mode) จากป้ายข้างกรอบเลข + รูปเลขที่อ่านได้ — ตัวอ่านเป็นฟังก์ชันปลอม ข้อความ/พิกัดเป็นค่าตายตัว."""
 
 import numpy as np
 
@@ -76,7 +76,7 @@ def test_label_nearest_to_the_comb_wins_when_two_match():
     assert d.field == "document_fields.ref_no"
 
 
-# ---- ป้ายข้างหวี (พิกัด) ----
+# ---- ป้ายข้างกรอบเลข (พิกัด) ----
 def test_label_boxes_are_left_of_and_above_the_comb_in_its_own_height_units():
     left, above = label_boxes((300, 200, 800, 240), (1000, 900))
     assert left == (0, 200, 300, 240) and above == (0, 160, 800, 200)
@@ -184,7 +184,7 @@ def test_ten_cell_comb_without_label_fills_nothing_and_hint_names_cell_count():
 
 
 def test_ten_cell_comb_reads_through_the_whole_path_from_the_image():
-    """หวี 10 ช่อง 3-3-4 วาดจริง → find_combs → read_comb_row ได้ 10 หลัก (ตัวอ่านปลอม) โดยไม่มี 13 ในทางอ่าน."""
+    """กรอบเลข 10 ช่อง 3-3-4 วาดจริง → find_combs → read_comb_row ได้ 10 หลัก (ตัวอ่านปลอม) โดยไม่มี 13 ในทางอ่าน."""
     import cv2
     img = np.full((400, 900, 3), 255, np.uint8)
     x = 60

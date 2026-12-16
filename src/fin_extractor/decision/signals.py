@@ -16,7 +16,7 @@ def _sources(review: FieldReview | None) -> set[str]:
 
 
 def ocr_signal(review: FieldReview | None) -> str:
-    """agree / conflict / missing จากการอ่านอิสระที่ไม่ใช่ rules/LLM (หวี ตัวอ่านเสริม ข้อความอีกชุด)."""
+    """agree / conflict / missing จากการอ่านอิสระที่ไม่ใช่ rules/LLM (กรอบเลข ตัวอ่านเสริม ข้อความอีกชุด)."""
     ind = review.independent if review is not None else None
     if ind is None or not (_sources(review) - EXTRACTORS):
         return "missing"

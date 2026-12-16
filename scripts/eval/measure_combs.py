@@ -1,4 +1,4 @@
-"""วัดผู้สมัครช่องหวีบนภาพ final ของทุกหน้า (CPU อ่านแค่ PNG) พิมพ์ตาราง + บันทึก thumbnail ให้ผู้ใช้ติ๊กหวีจริง (เฟส 0 ของแผนหวี ดู docs/03-regions.md)
+"""วัดผู้สมัครช่องกรอบเลขบนภาพ final ของทุกหน้า (CPU อ่านแค่ PNG) พิมพ์ตาราง + บันทึก thumbnail ให้ผู้ใช้ติ๊กกรอบเลขจริง (เฟส 0 ของแผนกรอบเลข ดู docs/03-regions.md)
 
     python scripts/eval/measure_combs.py data/02_preprocess/finance_doc_scan/default/final [--only 1306 ...] [--out DIR] [--min-pieces 4]"""
 from __future__ import annotations
@@ -13,7 +13,7 @@ from fin_extractor.sections.regions import comb_measure as cm
 from fin_extractor.sections.regions.run import RegionConfig
 from fin_extractor.stages import read_meta
 
-SCRATCH = Path("data/etc/combs")  # thumbnail ของผู้สมัครหวี (ตั้งใหม่ได้ด้วย --out)
+SCRATCH = Path("data/etc/combs")  # thumbnail ของผู้สมัครกรอบเลข (ตั้งใหม่ได้ด้วย --out)
 
 
 def main() -> None:

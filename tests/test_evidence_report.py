@@ -52,7 +52,7 @@ def test_empty_field_is_separate_from_failed_field():
 def test_comb_sourced_field_is_flagged_as_one_independent_reading():
     r = result({"document_fields": {"payer_tax_id": "0905564002794"}}, [],
                {"document_fields.payer_tax_id": {"level": "unverified", "source": "comb",
-                                                 "reasons": ["เติมจากหวีในภาพ (0905564002794) ตรวจกับภาพอีกครั้ง"]}})
+                                                 "reasons": ["เติมจากกรอบเลขในภาพ (0905564002794) ตรวจกับภาพอีกครั้ง"]}})
     x = row(page_rows(r, "p1"), "document_fields.payer_tax_id")
     assert x["source"] == "comb" and "comb source, one independent reading" in x["flags"]
     assert x["agreement"] == "one_sided" and x["hints"]

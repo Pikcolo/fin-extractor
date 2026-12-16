@@ -69,13 +69,13 @@ def test_value_only_the_secondary_reader_saw_is_one_sided_and_highlighted():
 def test_comb_signals_agree_disagree_one_sided_via_apply_combs():
     p = _pipe()
     d = InvoiceData(document_profile=WT)
-    d.buyer.tax_id = GOOD  # ตรงกับหวี
-    d.vendor.tax_id = GOOD  # หวีที่สองอ่านได้ OTHER ผ่าน checksum: ไม่ตรง
+    d.buyer.tax_id = GOOD  # ตรงกับกรอบเลข
+    d.vendor.tax_id = GOOD  # กรอบเลขที่สองอ่านได้ OTHER ผ่าน checksum: ไม่ตรง
     p.apply_combs(d, [_rd(GOOD), _rd(OTHER)])
     sig = p.last_comb_signals
     assert sig["buyer.tax_id"].status == "agree" and sig["buyer.tax_id"].sources == ["text", "comb"]
     assert sig["vendor.tax_id"].status == "disagree" and OTHER in sig["vendor.tax_id"].reason
-    d2 = InvoiceData(document_profile=WT)  # ค่าว่าง → เติมจากหวี = มีการอ่านเดียว
+    d2 = InvoiceData(document_profile=WT)  # ค่าว่าง → เติมจากกรอบเลข = มีการอ่านเดียว
     p.apply_combs(d2, [_rd(GOOD), _rd(OTHER)])
     assert p.last_comb_signals["buyer.tax_id"].status == "one_sided" and p.last_comb_signals["buyer.tax_id"].sources == ["comb"]
 

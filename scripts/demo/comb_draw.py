@@ -1,5 +1,5 @@
-"""ส่วนกลางของหน้าดูช่องหวีเลขผู้เสียภาษี: หา + วาดภาพซ้อน + ตัดภาพรายช่อง จากภาพที่ normalize แล้ว (ใช้ร่วมกันระหว่าง
-``comb_view_app.py`` กับขั้น "หวีเลขภาษี" ของ ``ocr_demo_app.py``) CPU อย่างเดียว ไม่เรียก OCR และไม่แตะผลสกัด."""
+"""ส่วนกลางของหน้าดูช่องกรอบเลขผู้เสียภาษี: หา + วาดภาพซ้อน + ตัดภาพรายช่อง จากภาพที่ normalize แล้ว (ใช้ร่วมกันระหว่าง
+``comb_view_app.py`` กับขั้น "กรอบเลขภาษี" ของ ``ocr_demo_app.py``) CPU อย่างเดียว ไม่เรียก OCR และไม่แตะผลสกัด."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import numpy as np  # noqa: E402
 from fin_extractor.sections.regions import comb_contour as cc, comb_measure as cm  # noqa: E402
 
 GROUP_BGR = [(200, 80, 0), (0, 160, 0), (0, 0, 220), (200, 0, 200), (0, 150, 220)]  # สีกลุ่ม 1..5 (BGR)
-# ไม่มีตัวปรับ: ตัวหาหวีคิดเกณฑ์จากภาพนั้นเอง (ดู comb_contour.py หัวไฟล์) · ``min_cells`` มาจาก config combs.min_cells ผู้เรียกส่งเข้ามา ไม่ใช่ตัวเลื่อน
+# ไม่มีตัวปรับ: ตัวหากรอบเลขคิดเกณฑ์จากภาพนั้นเอง (ดู comb_contour.py หัวไฟล์) · ``min_cells`` มาจาก config combs.min_cells ผู้เรียกส่งเข้ามา ไม่ใช่ตัวเลื่อน
 
 
 def analyse(img: np.ndarray, min_cells: int | None = None) -> dict:
@@ -52,7 +52,7 @@ def overlay(img: np.ndarray, a: dict, full: bool = False) -> np.ndarray:
         cv2.putText(img, str(c["i"]), (x0 + 2, y0 - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.5, col, 1, cv2.LINE_AA)
     if a["found"] and not full:
         x0, y0, x1, y1 = a["comb"]["bbox"]
-        pad = 60  # ตัดรอบหวีให้ดูง่าย แล้วขยาย 2 เท่า
+        pad = 60  # ตัดรอบกรอบเลขให้ดูง่าย แล้วขยาย 2 เท่า
         sub = img[max(0, y0 - pad):y1 + pad, max(0, x0 - pad):x1 + pad]
         return cv2.resize(sub, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
     return img
