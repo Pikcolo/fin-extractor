@@ -29,7 +29,7 @@ class FakePipe:
         return ExtractionResult(source_file=source, page=page, engine=self.engine_name, data=InvoiceData(),
                                 status="check", raw_text=raw, ocr_confidence=0.5)
 
-    def process_raw(self, source, page, raw, meta=None):
+    def process_raw(self, source, page, raw, meta=None, comb_reads=None):
         FakePipe.log.append(("raw", page, raw, dict(meta or {})))
         return self._result(source, page, raw)
 

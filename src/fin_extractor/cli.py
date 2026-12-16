@@ -76,7 +76,9 @@ def cmd_extract(args, cfg) -> None:
             if not pages:
                 print(f"ข้าม {f.name}: ไม่มีข้อความดิบใน {raw_dir} (รัน sections --engine {args.engine} --to ocr ก่อน)")
                 continue
-            for page_no, r in ((no, pipe.process_raw(str(f), no, *load_raw(p))) for no, p in pages):
+            from .sections.combs import load_combs  # ผลกรอบเลขที่ขั้น ocr ของ sections เก็บไว้ข้างข้อความดิบ (ไม่มี = ไม่เติมจากกรอบเลข)
+
+            for page_no, r in ((no, pipe.process_raw(str(f), no, *load_raw(p), comb_reads=load_combs(p))) for no, p in pages):
                 seconds = round(time.perf_counter() - t0, 2)
                 if not args.keep_raw:
                     r.raw_text = None
@@ -175,6 +177,11 @@ def cmd_sections(args, cfg) -> None:
             checked = check_dataset(paths, cfg, dataset, stems, args.engine, args.variant, redo=args.redo)
             if checked:
                 print(f"ชั้นตรวจความครบ: {sum(bool(c['flagged']) for c in checked)}/{len(checked)} ไฟล์มีส่วนที่อ่านไม่ครบ (แนบข้อความเสริมใน .md)")
+        from .sections.combs import read_dataset_combs
+
+        done = read_dataset_combs(paths, cfg, dataset, stems, args.engine, args.variant, args.profile, redo=args.redo)  # CPU; combs.mode: off = ข้าม
+        if done:
+            print(f"กรอบเลข: อ่านใหม่ {len(done)} ไฟล์ (พบ {sum(d['combs'] for d in done)} กรอบ)")
     if "extract" in todo:
         banner("extract")
         a = parser.parse_args(extract_stage_argv(args))
