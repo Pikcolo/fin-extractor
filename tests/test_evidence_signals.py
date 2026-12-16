@@ -5,6 +5,7 @@
 ข้อผิดพลาดที่ฉีดเป็นชนิดที่รู้ล่วงหน้าว่าสัญญาณควรจับ ตัวเลข recall/precision ที่พิมพ์ออกมาบอกว่าสัญญาณทำงานตามที่ออกแบบ
 ไม่บอกว่าเอกสารจริงจะถูกจับได้เท่าไร และไม่มี threshold ที่ถือเป็น "ผ่าน" นอกจาก recall = 1 บนชนิดที่ออกแบบให้จับ."""
 
+import sys
 from decimal import Decimal
 
 from test_comb_extraction import GOOD, OTHER, WT, _pipe, _rd
@@ -184,6 +185,7 @@ def test_no_injected_field_is_verified_and_precision_recall_are_reported(capsys)
     recall = tp / (tp + fn)
     precision = tp / (tp + fp)  # fp รวมฟิลด์ที่ถูกต้องแต่อยู่ใน check เดียวกับฟิลด์ที่ผิด (check ชี้กลุ่ม ไม่ชี้ตัวที่ผิด)
     with capsys.disabled():
+        sys.stdout.reconfigure(errors="replace")  # คอนโซล Windows (cp1252) พิมพ์ไทยไม่ได้ ให้แทนด้วย ? แทนที่จะล้ม
         print("\nสัญญาณบนข้อผิดพลาดที่ฉีดเอง (ไม่ใช่ความถูกต้องจริง):")
         print("\n".join(lines))
         print(f"  n_injected={n_injected} recall={recall:.2f} precision={precision:.2f} verified_but_wrong={wrong_verified}")
