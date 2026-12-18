@@ -1,7 +1,7 @@
 """ขั้นที่ต้องโหลดโมเดลของหน้า OCR demo (``ocr_demo_app.py``) รันแยก process ทีละขั้น พิมพ์ความคืบหน้าเป็น JSON ทีละบรรทัดทาง stdout
 
     python -X utf8 scripts/demo/ocr_demo_worker.py preprocess <job_dir> [--orientation 0|90|180|270]
-    python -X utf8 scripts/demo/ocr_demo_worker.py ocr <job_dir> --engine openthai|typhoon|paddle
+    python -X utf8 scripts/demo/ocr_demo_worker.py ocr <job_dir> --engine openthai|openthai-text|paddle
     python -X utf8 scripts/demo/ocr_demo_worker.py split <job_dir> --engine openthai   (ชั้นตรวจความครบ: อ่านภาพครึ่งซ้าย/ขวา)
 
 แยก process เพราะตัวตรวจทิศ (Paddle) กับ OpenThai (torch) ใช้ cuDNN คนละรุ่น อยู่ process เดียวกันไม่ได้ (ดู preprocessing/orient.py)

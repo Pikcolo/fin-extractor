@@ -241,7 +241,7 @@ const data = key => (stage(key) || {}).data;
 
 const STEP_INFO = {
   original: ["ภาพต้นฉบับ", "ภาพที่โหลดจากไฟล์ (PDF ถูก render เป็นภาพที่ pdf_dpi) ยังไม่ได้แตะอะไร"],
-  color: ["คงสีไว้", "<code>keep_color: true</code> ไม่แปลงเป็นเทาตรงนี้ เพราะตัวอ่านแบบ VLM (OpenThai/Typhoon) อ่านภาพสีได้ดีกว่า และตัวตรวจจับข้อความของ Paddle ไม่เจอบางบรรทัดในภาพเทา (docs/02)"],
+  color: ["คงสีไว้", "<code>keep_color: true</code> ไม่แปลงเป็นเทาตรงนี้ เพราะตัวอ่านแบบ VLM (OpenThai) อ่านภาพสีได้ดีกว่า และตัวตรวจจับข้อความของ Paddle ไม่เจอบางบรรทัดในภาพเทา (docs/02)"],
   gray: ["แปลงเป็นเทา", "<code>keep_color: false</code> จึงแปลงเป็นภาพเทาช่องเดียว"],
   streaks: ["ลบเส้นสกปรก", "ลบเส้นยาวจากเครื่องสแกนที่แตะทั้งสองขอบภาพ (ต้องทำก่อนหมุน)"],
   upscale: ["ขยายภาพ", "ภาพเล็กกว่า <code>min_long_side</code> ถูกขยายให้ด้านยาวถึงเกณฑ์ ตัวอักษรเล็ก ๆ จะได้มีพิกเซลพอให้ OCR อ่าน"],
@@ -272,8 +272,8 @@ const LEVEL = { verified: ["ยืนยันแล้ว", "b-ok"], unverified
 const STATUS = { ready: ["พร้อม: ดูเทียบกับภาพคร่าว ๆ", "b-ok"], check: ["ตรวจช่องที่ไฮไลต์", "b-warn"], incomplete: ["ไม่ครบ: ต้องกรอกยอดหลักเอง", "b-bad"] };
 
 // ------------------------------------------------------------------ upload
-const ENGINE_LABEL = { openthai: "OpenThai 2.0 OCR Markdown (Nemotron-Parse 0.63B) · ค่าตั้งต้น", openthai21: "OpenThai 2.1 OCR Markdown",
-                       "openthai-text": "OpenThai 2.1 OCR Text (PP-OCRv6-tiny)", typhoon: "Typhoon OCR 1.5 (scb10x/typhoon-ocr1.5-3b)", paddle: "PaddleOCR" };
+const ENGINE_LABEL = { openthai: "OpenThai 2.0 OCR Markdown (Nemotron-Parse 0.63B) · ค่าตั้งต้น", 
+                       "openthai-text": "OpenThai 2.1 OCR Text (PP-OCRv6-tiny)", paddle: "PaddleOCR" };
 let llmModel = "";
 const LLM_LABEL = { off: "rules อย่างเดียว · ค่าตั้งต้น", hybrid: () => `hybrid: rules นำ LLM เติมช่องที่ขาด (${llmModel})`,
                     on: () => `winner: rules กับ LLM สกัดแยก เลือกชุดที่ check ดีกว่า (${llmModel})`, all: "ทั้ง 3 แบบ เทียบกัน (rules · hybrid · winner)" };
@@ -286,6 +286,8 @@ async function init() {
   $("#engine").innerHTML = info.engines.map(e => `<option value="${e}">${ENGINE_LABEL[e] || e}</option>`).join("");
   $("#llm").innerHTML = info.llm_modes.map(m => `<option value="${m}">${lab(m)}</option>`).join("")
     + `<option value="all">${lab("all")}</option>`;
+  $("#engine").value = info.default_engine;  // ค่าตั้งต้นตามเล่ม (กำหนดที่ ocr_demo_app.py)
+  $("#llm").value = info.default_llm;
   $("#file").accept = exts.join(",");
   showDrop();
   $("#codever").textContent = info.code ? `· branch ${info.code.branch} @ ${info.code.commit} (สลับ branch แล้วรีสตาร์ตเซิร์ฟเวอร์)` : "";
@@ -419,12 +421,10 @@ function renderPerf() {
     <div class="explain small">ตัวเลขนี้เทียบกับ<b>ค่าที่คุณตรวจเอง</b> ไม่ใช่เฉลยอิสระ ช่องที่คุณไม่ได้แก้จะนับว่าคุณยืนยันว่าถูก ถ้าตรวจผ่าน ๆ ตัวเลขจะสูงเกินจริง และเป็นผลของเอกสารใบเดียว ยังบอกความแม่นยำของระบบโดยรวมไม่ได้
       · <b>CER</b> (อัตราผิดระดับตัวอักษร) ยังไม่มีในหน้านี้ เพราะต้องมีข้อความเฉลยของเอกสารก่อน</div>`;
 }
-const OCR_HELP = `<div class="explain">openthai / openthai21: ต้องมีโมเดลที่ <code>models/OpenThai2.0-OCR-Markdown</code> / <code>models/OpenThai2.1-OCR-Markdown-20261118</code> + torch/CUDA · openthai-text: <code>models/OpenThai2.1-OCR-Text-20261118</code> + onnxruntime · typhoon: เปิด Ollama และ <code>ollama pull scb10x/typhoon-ocr1.5-3b</code> · paddle: ลง paddleocr ไว้ รายละเอียดเต็มอยู่ในไฟล์ <code>worker_ocr.log</code> ของโฟลเดอร์งาน</div>`;
+const OCR_HELP = `<div class="explain">openthai: ต้องมีโมเดลที่ <code>models/OpenThai2.0-OCR-Markdown</code> + torch/CUDA · openthai-text: <code>models/OpenThai2.1-OCR-Text-20261118</code> + onnxruntime · paddle: ลง paddleocr ไว้ รายละเอียดเต็มอยู่ในไฟล์ <code>worker_ocr.log</code> ของโฟลเดอร์งาน</div>`;
 const ENGINE_INFO = {
   openthai: "OpenThai 2.0 OCR Markdown (Nemotron-Parse 0.63B บน GPU) อ่านภาษาไทยและตารางเป็น HTML ไม่มีค่าความมั่นใจ — ค่าตั้งต้นของ flow",
-  openthai21: "OpenThai 2.1 OCR Markdown (รุ่นเดียวกับ 2.0 weights ใหม่ บน GPU) บน 18 ใบผลใกล้เคียง 2.0 ดีขึ้นบางฟิลด์ แย่ลงบางฟิลด์",
   "openthai-text": "OpenThai 2.1 OCR Text (PP-OCRv6-tiny ONNX บน CPU ไม่ใช้ GPU) คืนข้อความทีละบรรทัดพร้อมความมั่นใจ ไม่มีตาราง (ช่องซ้าย/ขวามักรวมเป็นบรรทัดเดียว) อ่านลายมือได้แย่",
-  typhoon: "Typhoon OCR ผ่าน Ollama/API (ใช้ GPU ผ่าน Ollama)",
   paddle: "PaddleOCR ตรวจจับบรรทัดแล้วอ่านทีละบรรทัด มีความมั่นใจรายคำ (เฉลี่ยให้ดู)",
 };
 const PRE_HELP = `<div class="explain">รายละเอียดเต็มอยู่ใน <code>worker_preprocess.log</code> ของโฟลเดอร์งาน (ตัวตรวจทิศของ Paddle ที่ล้มจะไม่ทำให้ขั้นนี้ล้ม: ใช้ 0° แล้วแจ้งเตือนในผล)</div>`;
@@ -717,7 +717,7 @@ RENDER.crops = d => `
   ${d.blank.length ? `<p class="small muted">ข้าม (ว่าง): ${d.blank.map(b => secChip(b.id, b.kind)).join(" ")}</p>` : ""}`;
 
 function renderOcrText(t) {
-  // OpenThai/Typhoon ตอบ Markdown ที่ตารางเป็น HTML: แสดงเฉพาะแท็กตาราง ที่เหลือเป็นข้อความ
+  // OpenThai ตอบ Markdown ที่ตารางเป็น HTML: แสดงเฉพาะแท็กตาราง ที่เหลือเป็นข้อความ
   return esc(t).replace(/&lt;(\/?)(table|thead|tbody|tr|td|th|br)((?:\s+(?:colspan|rowspan)=&quot;\d+&quot;)*)\s*\/?&gt;/gi,
     (m, sl, tag, attrs) => `<${sl}${tag}${attrs.replace(/&quot;/g, '"')}>`)
     // บรรทัดใหม่ติดกับแท็กตาราง: ถ้ากลายเป็น <br> เบราว์เซอร์จะดันออกไปนอกตารางเป็นช่องว่างใหญ่
