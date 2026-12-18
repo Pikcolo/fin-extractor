@@ -87,6 +87,8 @@ select { padding:5px 8px; border:1px solid var(--line); border-radius:6px; backg
 .opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px 20px; }
 .opts label { display:block; font-size:14px; font-weight:600; }
 .opts select { width:100%; margin-top:4px; font-weight:400; }
+.opts label.chk { font-weight:400; font-size:13px; grid-column:1 / -1; }
+.opts label.chk input { margin-right:6px; }
 .opts .hint { display:block; font-weight:400; font-size:13px; color:var(--muted); margin-top:3px; min-height:1.6em; }
 .runrow { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:16px; }
 .runrow button.primary { padding:9px 32px; font-size:16px; }
@@ -209,6 +211,7 @@ body.split #insp { right:auto; left:12px; width:min(calc(44vw - 24px), 560px); m
     <div class="opts">
       <label>ตัวอ่านข้อความ (OCR)<select id="engine"></select></label>
       <label>วิธีสกัดข้อมูล<select id="llm"></select></label>
+      <label class="chk"><input type="checkbox" id="dm"> ใช้ decision model (OpenThai-SystemOne บน CPU · ทดลอง · เพิ่มคำตอบให้คนดู ไม่เปลี่ยนค่าในผล)</label>
     </div>
     <div class="stephead"><span class="num">3</span>กดเริ่ม</div>
     <div class="runrow">
@@ -286,6 +289,10 @@ async function init() {
   $("#engine").innerHTML = info.engines.map(e => `<option value="${e}">${ENGINE_LABEL[e] || e}</option>`).join("");
   $("#llm").innerHTML = info.llm_modes.map(m => `<option value="${m}">${lab(m)}</option>`).join("")
     + `<option value="all">${lab("all")}</option>`;
+  const dmInfo = info.decision_model || {};
+  $("#dm").checked = !!dmInfo.default && !!dmInfo.model_present;
+  $("#dm").disabled = !dmInfo.model_present;
+  if (!dmInfo.model_present) $("#dm").parentElement.title = "ยังไม่มีโมเดล: python scripts/setup/download_models.py --only systemone";
   $("#engine").value = info.default_engine;  // ค่าตั้งต้นตามเล่ม (กำหนดที่ ocr_demo_app.py)
   $("#llm").value = info.default_llm;
   $("#file").accept = exts.join(",");
@@ -340,7 +347,7 @@ function pick(f) {
   if (file) $("#upload").scrollIntoView({ block: "nearest" });
 }
 $("#run").onclick = async () => {
-  const q = new URLSearchParams({ engine: $("#engine").value, llm: $("#llm").value });
+  const q = new URLSearchParams({ engine: $("#engine").value, llm: $("#llm").value, dm: $("#dm").checked ? "on" : "off" });
   $("#run").disabled = true; $("#msg").textContent = "กำลังอัปโหลด…";
   const r = await fetch("/api/run?" + q, { method: "POST", headers: { "X-Filename": encodeURIComponent(file.name) }, body: file });
   const j = await r.json();
@@ -979,8 +986,20 @@ RENDER.validate = d => {
 const CONF = { high: ["สูง", "b-ok"], medium: ["กลาง", ""], low: ["ต่ำ", "b-bad"] };
 const SIG_LABEL = { field_rules: "กฎรายฟิลด์", cross_rules: "กฎข้ามฟิลด์", rule_llm: "rules vs LLM", ocr_agree: "อ่านอิสระตรงกัน" };
 const sigShown = ([k, v]) => v && !["na", "single", "missing"].includes(v) && !(Array.isArray(v) && !v.length) && k !== "min_logprob";
+const TASK_LABEL = { doc_type: "ชนิดเอกสาร", name_only: "ชื่อล้วนไหม (ผู้ขาย/ผู้ซื้อ)", missing_hint: "ค่าที่หาไม่เจอ (เลือกจากบรรทัด OCR)", unmapped_line: "บรรทัดที่ไม่มีช่อง" };
+function modelSection(m) {
+  const head = `<h3>decision model (OpenThai-SystemOne · shadow)</h3>`;
+  if (!m || !m.present) return `${head}<p class="small muted">${esc((m || {}).why || "")}</p>`;
+  return `${head}<p class="small">โมเดลภาษา 0.8B ที่ตอบเป็นความน่าจะเป็นของตัวเลือกที่กำหนด <b>ไม่ใช่เฉลย</b> ยังไม่ได้ calibrate กับงานนี้ บันทึกไว้ใน <code>model_decisions</code> ไม่เปลี่ยนค่า ระดับ หรือสถานะ · "คำตอบพลิกตามลำดับ" = สลับลำดับตัวเลือกแล้วตอบไม่ตรงกัน เชื่อน้อยลง (${m.counts.disagree}/${m.counts.total} คำถามในใบนี้)</p>
+  <div class="tablewrap"><table><tr><th>งาน</th><th>ฟิลด์</th><th>คำตอบ</th><th>ความน่าจะเป็น</th><th>ตัวเลือกอันดับต้น</th><th>ลำดับ</th><th>กฎเดิมได้</th></tr>
+    ${m.rows.map(r => `<tr${r.agreed ? "" : ' class="sel"'}><td class="small">${esc(TASK_LABEL[r.task] || r.task)}</td><td class="mono">${esc(r.key)}</td>
+      <td class="mono"><b>${esc(r.answer)}</b></td><td>${r.probability != null ? r.probability.toFixed(2) : "—"}</td>
+      <td class="small mono">${r.top.map(([k, v]) => `${esc(k)} ${v.toFixed(2)}`).join("<br>")}</td>
+      <td class="small">${r.agreed ? '<span class="badge b-ok">ตรงกันทุกลำดับ</span>' : '<span class="badge b-warn">คำตอบพลิกตามลำดับ</span>'} ${r.orders} ลำดับ</td>
+      <td class="mono small">${r.rules_value != null ? esc(r.rules_value) : "—"}</td></tr>`).join("")}</table></div>`;
+}
 RENDER.decision = d => {
-  if (!d.present) return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> ไม่มีผล decision</p><p class="small">${esc(d.why)}</p></div>`;
+  if (!d.present) return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> ไม่มีผล decision engine แบบกฎ</p><p class="small">${esc(d.why)}</p></div>${modelSection(d.model)}`;
   const st = STATUS[d.status], was = STATUS[d.status_before];
   return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> อ่านหลักฐานที่มีอยู่แล้ว (ผลสกัด + checks + review) แล้วให้ระดับความมั่นใจรายฟิลด์ <b>เพื่อไฮไลต์ให้นักบัญชีดู ไม่ใช่ตัวบอกว่าถูก</b> ไม่อ่านภาพและไม่เรียกโมเดล</p>
     <details class="tech"><summary>รายละเอียดทางเทคนิค</summary>กฎล้วน อธิบายได้ (<code>decision/</code> ดู docs/16): ฟิลด์ที่ review เป็น conflict/missing ห้ามได้ high · rules กับ LLM ตรงกันไม่นับเป็นหลักฐาน (อ่านข้อความชุดเดียวกัน) · ไม่มี threshold ตัวเลข · <code>suggested_value</code> เป็นคำแนะนำ ไม่เขียนทับค่า · mode <code>shadow</code> = เพิ่มข้อมูลเฉยๆ <code>enabled</code> = status เข้มขึ้นได้อย่างเดียว</details></div>
@@ -991,7 +1010,7 @@ RENDER.decision = d => {
     ${d.fields.map(f => `<tr${f.status === "needs_review" ? ' class="sel"' : ""}><td class="mono">${esc(f.key)}</td><td><span class="badge ${CONF[f.confidence][1]}">${CONF[f.confidence][0]}</span></td>
       <td class="small">${esc(f.reason)}</td>
       <td class="small">${Object.entries(f.signals).filter(sigShown).map(([k, v]) => `${esc(SIG_LABEL[k] || k)}: <code>${esc(Array.isArray(v) ? v.join(", ") : v)}</code>`).join("<br>") || '<span class="muted">ไม่มีตัวยืนยัน/ตัวขัด</span>'}</td>
-      <td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>`;
+      <td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>${modelSection(d.model)}`;
 };
 
 // ------------------------------------------------------------------ handoff: มุมมองของระบบภายนอก (docs/20)
@@ -1002,7 +1021,8 @@ RENDER.handoff = d => {
   <h3>1. คิวรอตรวจ <code>GET /api/v1/ocr/review-queue</code></h3>
   ${q.length ? q.map(it => `<p class="small">หน้า ${it.page} · <code>${esc(it.source_file)}</code> · สถานะ ${esc(it.status)}${it.document_confidence ? " · ความมั่นใจทั้งใบ " + esc(it.document_confidence) : ""}</p>
     <div class="tablewrap"><table><tr><th>ฟิลด์</th><th>ระดับ</th><th>เหตุผล</th><th>ค่าแนะนำ</th></tr>
-    ${it.fields.map(f => `<tr><td class="mono">${esc(f.key)}</td><td>${esc(f.confidence || f.level || "")}</td><td class="small">${esc(f.reason)}</td><td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>`).join("")
+    ${it.fields.map(f => `<tr><td class="mono">${esc(f.key)}</td><td>${esc(f.confidence || f.level || "")}</td><td class="small">${esc(f.reason)}</td><td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>
+    ${(it.model_hints || []).length ? `<p class="small">ข้อเสนอจาก decision model (<code>model_hints</code> ไม่ได้เติมค่า): ${it.model_hints.map(h => `<code>${esc(h.key)}</code> → <code>${esc(h.answer)}</code> (${h.probability != null ? h.probability.toFixed(2) : "—"}${h.agreed ? "" : " · พลิกตามลำดับ"})`).join(" · ")}</p>` : ""}`).join("")
     : '<p class="small">ไม่มีฟิลด์ที่ต้องตรวจ — เอกสารนี้จะไม่ปรากฏในคิว</p>'}
   <h3>2. webhook (<code>POST callback_url</code>)</h3>
   <div class="kv small"><div>body</div><div>เหมือน <code>GET /tasks/{id}</code>: ${d.webhook.body_keys.map(k => `<code>${esc(k)}</code>`).join(" ")} · ${d.webhook.body_bytes.toLocaleString()} ไบต์ (ผลเต็มดูที่ขั้น JSON สุดท้าย)</div>

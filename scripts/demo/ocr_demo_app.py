@@ -66,6 +66,7 @@ from fin_extractor.validation.stats import NOTE_TH, checksum_false_pass, edit_co
 import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
 import stage_details as SD  # noqa: E402  (scripts/demo/stage_details.py)
+from fin_extractor.decision_model import override as dm_override  # noqa: E402
 
 WORKER = Path(__file__).with_name("ocr_demo_worker.py")
 PAGE = Path(__file__).with_name("ocr_demo.html").read_bytes()  # อ่านครั้งเดียวตอนเริ่ม: สลับ git branch ขณะเซิร์ฟเวอร์รัน หน้าเว็บกับเซิร์ฟเวอร์ยังมาจากรุ่นเดียวกัน
@@ -245,6 +246,7 @@ def comb_cfg(cfg: dict, job: dict) -> dict:
     """config ที่ใช้กับงานนี้: ``combs.mode`` ที่ผู้ใช้เลือกในขั้นกรอบเลข (``job["comb_mode"]``) ทับค่าใน config · ไม่เลือก = ตาม config
     (``combs.enabled: false`` ของเดิมยังเป็น off เสมอ ดู ``FinanceOCRPipeline.combs_mode``)."""
     mode = job.get("comb_mode")
+    cfg = dm_override(cfg, (job.get("options") or {}).get("decision_model"))  # decision model (shadow) เปิด/ปิดต่องาน ไม่ระบุ = ตาม config
     return cfg if not mode else {**cfg, "combs": {**(cfg.get("combs") or {}), "mode": mode}}
 
 
@@ -928,7 +930,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self.send(200, PAGE, "text/html; charset=utf-8")
         if path == "/api/info":
-            return self.json({"engines": DEMO_ENGINES, "default_engine": DEFAULT_ENGINE, "default_llm": DEFAULT_LLM, "llm_modes": LLM_MODES, "llm_model": load_config()["llm_extractor"]["model"],
+            return self.json({"engines": DEMO_ENGINES, "default_engine": DEFAULT_ENGINE, "default_llm": DEFAULT_LLM,
+                              "decision_model": {"default": bool((load_config().get("decision_model") or {}).get("enabled")),
+                                                "model_present": (ROOT / (load_config().get("decision_model") or {}).get("model", "models/OpenThai-SystemOne")).is_dir()}, "llm_modes": LLM_MODES, "llm_model": load_config()["llm_extractor"]["model"],
                               "busy": run_lock.locked(), "exts": sorted(SUPPORTED_EXTS), "code": CODE_VERSION})
         if path == "/api/latency":
             return self.json(latency_summary(parse_qs(urlparse(self.path).query).get("engine", [None])[0]))
@@ -990,12 +994,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": f"ขนาดไฟล์ต้องไม่เกิน {MAX_UPLOAD // 2**20} MB"}, 400)
             body = self.rfile.read(size)
             engine, llm = q.get("engine", DEFAULT_ENGINE), q.get("llm", DEFAULT_LLM)
+            dm = q.get("dm") if q.get("dm") in ("on", "off") else None  # decision model (CPU, ทดลอง) ไม่ระบุ = ตาม config
             if engine not in DEMO_ENGINES or llm not in (*LLM_MODES, "all"):
                 return self.json({"error": "ตัวเลือกไม่ถูกต้อง"}, 400)
             if not run_lock.acquire(blocking=False):
                 return self.json({"error": "มีงานกำลังรันอยู่ รอให้เสร็จก่อน (รันทีละงานเพื่อไม่ให้ GPU รับงานซ้อน)"}, 409)
             try:
-                job = new_job(name, body, {"engine": engine, "llm": llm, **FLOW_DEFAULTS})
+                job = new_job(name, body, {"engine": engine, "llm": llm, "decision_model": dm, **FLOW_DEFAULTS})
             except Exception:
                 run_lock.release()
                 raise

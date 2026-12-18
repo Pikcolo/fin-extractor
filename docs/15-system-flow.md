@@ -611,6 +611,10 @@ flowchart TD
 
 **LLM ล้ม:** `self.llm_failed = True` (ตั้งใหม่ทุกหน้าใน `_extract`) ผลเท่ากับ rules ล้วน และ `engine_name` เปลี่ยน `llm:` เป็น `llm-failed:` เช่น `{ชื่อตัวอ่าน}+rules+llm-failed:qwen2.5:3b` ส่วน `status` `review` `checks` และ schema ไม่เปลี่ยน งานยังเป็น `done` (`tests/test_llm_failed_engine.py`: hybrid, winner, และไม่รั่วข้ามหน้า) เมื่อ LLM สำเร็จชื่อคือ `{ชื่อตัวอ่าน}+rules+llm:qwen2.5:3b`
 
+### 3.4c decision model แบบ shadow (ปิดเป็นค่าตั้งต้น)
+
+`build_result` ท้ายสุด (หลัง decision engine แบบกฎ) เรียก `apply_model_decisions`: ถ้า `decision_model.enabled` ถามโมเดล OpenThai-SystemOne บน **CPU** (`decision_model/`) แล้วแนบ `model_decisions` **ไม่เปลี่ยน** `data` / `review` / `decision` / `status` (ตรวจบนสแกนจริง 18 ใบ: ผลเหมือนเดิมทุกไบต์เมื่อไม่นับคีย์นี้) งานที่ถาม: `doc_type` · `name_only` · `missing_hint` · `unmapped_line` ([22](22-decision-model-plan.md)) ทุกคำถาม choice ถามสามลำดับตัวเลือกแล้วเฉลี่ย มี `agreed` บอกว่าคำตอบพลิกตามลำดับไหม · โมเดลล้ม = ไม่มีคีย์ ไม่ล้ม flow · เปิดด้วย config หรือ `extract --decision-model on` · ใน service (`create_cli_app`) เปิดได้ผ่าน config เท่านั้น (child อ่าน config เดียวกัน) เพิ่มเวลาโหลดโมเดลราว 3 วินาทีและไม่กี่วินาทีต่อใบ (ผลลอง P0) ภายใน `api.timeout_s` · **ยังไม่ได้ตรวจ** เส้นทาง service ที่เปิดโมเดลจริง
+
 ### 3.5 ขั้น 6: validation → สถานะ → review → JSON
 
 โค้ด: `pipeline.py` `apply_combs` / `assess` / `build_result` / `apply_decision` · `validation/checks.py` · `validation/scoring.py` `decide_status` · `validation/evidence.py` · `decision/engine.py` `decide`
@@ -785,6 +789,7 @@ data/                                      <- paths.data_dir  (ลบโดย r
 | `validation.amount_tolerance` / `default_vat_rate` | 0.02 / 0.07 | ความคลาดเคลื่อนที่ยอมในการเทียบยอด (บาท) · VAT 7% | yaml: ปัดเศษ / อัตรา VAT |
 | `document_kinds`, `document_types`, `core_labels` | (ตารางยาว) | ชนิดเอกสาร โปรไฟล์ required/checks/primary_amount | yaml ระบุ source เป็นรหัสสแกนที่เห็นป้ายนั้น |
 | `combs.*` | enabled true · mode auto · min_cells 8 | หา/อ่านกรอบเลขในขั้น ocr (3.3b) และการเติมฟิลด์ใน `apply_combs` (3.5) | yaml: `min_cells` 8 = กันชนที่อิงภาพ final 18 หน้า (กรอบเลขจริงเล็กสุด 10 ช่อง แถวช่องที่ไม่ใช่กรอบเลขมากสุด 7 ช่อง) |
+| `decision_model.enabled` / `model` / `device` / `tasks` | `false` / `models/OpenThai-SystemOne` / `cpu` / 4 งาน | decision model แบบ shadow (3.4c) ปิดเป็นค่าตั้งต้น | yaml: ยังไม่ได้วัดความแม่นยำ (ไม่มีเฉลย) |
 | `decision.mode` / `disabled_rules` | `shadow` / `[]` | off = ไม่แนบ decision · shadow = แนบ ไม่เปลี่ยน status · enabled = status เข้มขึ้นได้อย่างเดียว · ปิดกฎทีละข้อไว้ทำ ablation | yaml: ไม่มี threshold ตัวเลข ([16](16-decision-engine.md)) |
 | `configs/regions/pipeline.yaml` | `ref_dpi` 200 · `min_len_frac` 0.25 · `min_lines` 3 · `keep_ruled_tables` true · `min_ink_frac` 0.002 · `min_text_components` 4 · `trim_pad_px` 6 · `max_piece_frac` 0.3 | ผัง region/ตาราง | ที่มาของแต่ละค่าอยู่ในคอมเมนต์ของไฟล์ (บางค่า "ยืม" มา ยังไม่ได้วัดกับโหมดนี้) |
 

@@ -21,3 +21,13 @@ def test_demo_defaults_to_openthai_and_hybrid_extraction(monkeypatch):
     app = _demo(monkeypatch)
     assert app.DEFAULT_ENGINE == "openthai" and app.DEFAULT_LLM == "hybrid"
     assert app.DEFAULT_LLM in app.LLM_MODES
+
+
+def test_job_can_turn_the_decision_model_on_or_off_over_config(monkeypatch):
+    app = _demo(monkeypatch)
+    base = {"decision_model": {"enabled": False, "tasks": []}, "combs": {}}
+    assert app.comb_cfg(base, {})["decision_model"]["enabled"] is False
+    assert app.comb_cfg(base, {"options": {"decision_model": "on"}})["decision_model"]["enabled"] is True
+    assert base["decision_model"]["enabled"] is False  # ไม่แก้ config เดิม
+    both = app.comb_cfg(base, {"comb_mode": "off", "options": {"decision_model": "on"}})
+    assert both["combs"]["mode"] == "off" and both["decision_model"]["enabled"] is True

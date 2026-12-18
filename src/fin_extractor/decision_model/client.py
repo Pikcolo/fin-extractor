@@ -29,18 +29,20 @@ class Backend(Protocol):
 class SystemOneBackend:
     """แพ็กเกจ ``openthai-systemone`` โหลด weights ในเครื่อง (ไม่ส่งข้อมูลออกนอกเครื่อง) **CPU ตั้งต้น** ด้วย float32."""
 
+    _clients: dict[tuple[str, str], Any] = {}  # โหลดโมเดลครั้งเดียวต่อ (โมเดล, device) ต่อโปรเซส (เดโมสร้าง pipeline หลายตัวต่อหนึ่งงาน; ค้างในหน่วยความจำจนปิดโปรเซส)
+
     def __init__(self, model: str, device: str = "cpu"):
         self.model, self.device = model, device
         self.name = f"systemone:{resolve_path(model).name}"
-        self._client = None
 
     def _load(self):
-        if self._client is None:
+        key = (str(resolve_path(self.model)), self.device)
+        if key not in self._clients:
             import torch
             from openthai_systemone import SystemOneClient
 
-            self._client = SystemOneClient(str(resolve_path(self.model)), device=self.device, dtype=torch.float32)
-        return self._client
+            self._clients[key] = SystemOneClient(key[0], device=self.device, dtype=torch.float32)
+        return self._clients[key]
 
     def choice(self, state, instructions, options):
         from openthai_systemone import Choice

@@ -150,6 +150,8 @@ ExtractionResult                     ผลของ 1 หน้า
 }
 ```
 
+**schema 4.3** เพิ่ม `model_decisions` แบบ optional (คำตอบของ decision model แบบ shadow: task, key, answer, probabilities, agreed ฯลฯ ไม่มีคีย์เมื่อปิดหรือว่าง ไม่เปลี่ยน `data`/`review`/`status` ดู [22](22-decision-model-plan.md))
+
 **schema 4.2** เพิ่มบล็อก `decision` แบบ optional (ไม่ใช่ breaking: ไม่มีคีย์ = ปิดอยู่หรือไฟล์ก่อน 4.2) = ผลของ decision engine (`src/fin_extractor/decision/`, `pipeline.apply_decision` หรือคำสั่ง `python -m fin_extractor decide <ไฟล์หรือโฟลเดอร์ผล>`):
 `DecisionResult` = `version`, `mode` (`shadow` / `enabled`), `document_confidence` (ระดับต่ำสุดของฟิลด์บังคับ), `status` ของ engine, `needs_review` (ฟิลด์ confidence `low`), `fields{คีย์: FieldDecision}`
 `FieldDecision` = `value`, `confidence` (`high` / `medium` / `low`), `status` (`ok` / `needs_review`), `reason`, `signals` (`ocr_agree`, `rule_llm`, `field_rules`, `cross_rules`, `rule_names`, `min_logprob` ซึ่งเป็น null เสมอ) และ `suggested_value`

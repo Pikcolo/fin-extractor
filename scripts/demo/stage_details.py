@@ -16,7 +16,26 @@ from fin_extractor.sections.reread import reread_config, tax_id_findings
 LEVELS = ("high", "medium", "low")
 
 
+def model_decisions_view(out: dict[str, Any]) -> dict[str, Any]:
+    """คำตอบของ decision model (OpenThai-SystemOne, shadow ดู docs/22) ตามที่อยู่ใน ``result.model_decisions`` ไม่คำนวณเอง."""
+    ds = out.get("model_decisions") or []
+    if not ds:
+        return {"present": False, "why": "ไม่มีคำตอบจาก decision model: ปิดอยู่ (decision_model.enabled เป็น false ใน configs/default.yaml หรือไม่ได้ติ๊กเปิดตอนเริ่มงาน) "
+                                         "โมเดลล้ม หรือไม่มีคำถามที่ถามได้ในใบนี้"}
+    data = out.get("data") or {}
+    rules = {"document_type": data.get("document_type")}
+    rows = [{"task": d["task"], "key": d["key"], "type": d["type"], "answer": d["answer"], "probability": d["probabilities"].get(d["answer"]),
+             "top": sorted(d["probabilities"].items(), key=lambda kv: -kv[1])[:3], "agreed": d.get("agreed", True), "orders": d.get("orders", 1),
+             "abstain": d.get("abstain"), "rules_value": rules.get(d["key"]) if d["task"] == "doc_type" else None, "model": d.get("model"),
+             "instructions": d.get("instructions", "")} for d in ds]
+    return {"present": True, "rows": rows, "counts": {"total": len(rows), "disagree": sum(not r["agreed"] for r in rows)}}
+
+
 def decision_view(out: dict[str, Any]) -> dict[str, Any]:
+    return {**_rule_decision_view(out), "model": model_decisions_view(out)}
+
+
+def _rule_decision_view(out: dict[str, Any]) -> dict[str, Any]:
     d = out.get("decision")
     if not d:
         return {"present": False, "why": "ผลนี้ไม่มีบล็อก decision (decision.mode เป็น off ใน configs/default.yaml หรือผลเก่าก่อน schema 4.2)"}

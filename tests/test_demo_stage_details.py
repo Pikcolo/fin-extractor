@@ -68,3 +68,37 @@ def test_handoff_reread_preview_marks_pieces_that_would_trigger_and_config_state
     assert [(p["section"], p["would_trigger"]) for p in off["pieces"]] == [("S1", True), ("S2", False)]
     on = SD.handoff_view(_out(), {"api": {}, "preprocessing": {"min_long_side": 1600}, "reread": {"enabled": True, "variants": ["clahe"]}}, "openthai", secs)["reread"]
     assert on["enabled"] is True and on["variants"] == ["clahe"]
+
+
+# ---- decision model (shadow, docs/22) ----
+def _md(task, key, answer, p=0.8, agreed=True, **over):
+    return {"task": task, "key": key, "type": "choice", "answer": answer, "probabilities": {answer: p, "b": round((1 - p) * 0.7, 4), "c": round((1 - p) * 0.3, 4)},
+            "abstain": 0.02, "orders": 3, "agreed": agreed, "model": "systemone:fake", **over}
+
+
+def test_decision_view_carries_model_section_even_without_rule_decision_block():
+    out = _out(decision=False)
+    out["data"] = {"document_type": "receipt", "document_profile": "generic"}
+    out["model_decisions"] = [_md("doc_type", "document_type", "tax_invoice", p=0.6, agreed=False),
+                              _md("missing_hint", "total_amount", "107.00")]
+    v = SD.decision_view(out)
+    assert v["present"] is False and v["model"]["present"] is True
+    rows = v["model"]["rows"]
+    assert [r["task"] for r in rows] == ["doc_type", "missing_hint"]
+    assert rows[0]["answer"] == "tax_invoice" and rows[0]["probability"] == 0.6 and rows[0]["agreed"] is False
+    assert rows[0]["rules_value"] == "receipt" and rows[1]["rules_value"] is None
+    assert [k for k, _ in rows[0]["top"]] == ["tax_invoice", "b", "c"]
+    assert v["model"]["counts"] == {"total": 2, "disagree": 1}
+
+
+def test_model_section_explains_absence_instead_of_inventing():
+    v = SD.decision_view(_out())
+    assert v["model"]["present"] is False and "decision_model.enabled" in v["model"]["why"]
+
+
+def test_handoff_queue_items_include_model_hints_when_present():
+    out = _out()
+    out["model_decisions"] = [_md("missing_hint", "total_amount", "107.00", p=0.9), _md("doc_type", "document_type", "receipt")]
+    cfg = {"api": {}, "preprocessing": {"min_long_side": 1600}}
+    [item] = SD.handoff_view(out, cfg, "openthai", [])["review_queue"]
+    assert item["model_hints"] == [{"task": "missing_hint", "key": "total_amount", "answer": "107.00", "probability": 0.9, "agreed": True}]

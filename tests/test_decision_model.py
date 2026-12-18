@@ -2,7 +2,6 @@
 
 import json
 
-import pytest
 
 from fin_extractor.config import load_config
 from fin_extractor.decision_model import Decider, make_decider
@@ -181,3 +180,24 @@ def test_override_flag_turns_the_model_on_or_off_without_mutating_the_original_c
     assert on["decision_model"]["enabled"] is True and CFG["decision_model"]["enabled"] is False
     assert override(on, "off")["decision_model"]["enabled"] is False
     assert override(CFG, None) is CFG  # ไม่ระบุ = ตาม config
+
+
+# ---- backend เก็บตัวโมเดลไว้ใช้ซ้ำ (เดโมสร้าง pipeline หลายตัวต่อหนึ่งงาน) ----
+def test_systemone_backend_loads_the_model_once_per_model_and_device(monkeypatch):
+    import sys
+    import types
+
+    from fin_extractor.decision_model import client as C
+
+    built = []
+
+    class FakeClient:
+        def __init__(self, path, device=None, dtype=None):
+            built.append((path, device))
+
+    monkeypatch.setitem(sys.modules, "openthai_systemone", types.SimpleNamespace(SystemOneClient=FakeClient))
+    monkeypatch.setattr(C.SystemOneBackend, "_clients", {})
+    a, b = C.SystemOneBackend("models/x", "cpu"), C.SystemOneBackend("models/x", "cpu")
+    assert a._load() is b._load() and len(built) == 1
+    C.SystemOneBackend("models/y", "cpu")._load()
+    assert len(built) == 2
