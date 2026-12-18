@@ -438,6 +438,8 @@ const INTRO = {
   text: "นำข้อความทุกส่วนมาต่อกันเป็นเอกสารเดียว",
   extract: "หาค่าแต่ละช่องจากข้อความ (และให้ AI ช่วยถ้าเลือกไว้)",
   validate: "ตรวจเลขภาษีและยอดเงินว่าสอดคล้องกัน แล้วสรุปสถานะ",
+  decision: "อ่านหลักฐานที่มีแล้วให้ระดับ high/medium/low รายฟิลด์ พร้อมเหตุผลและสัญญาณ (ไม่อ่านภาพ ไม่เรียกโมเดล)",
+  handoff: "สิ่งที่ระบบบัญชีภายนอกจะเห็นผ่าน API: คิวรอตรวจ, webhook, อ่านซ้ำ, engine สำรอง",
   review: "ดูช่องที่ควรตรวจก่อน แก้ค่าได้ แล้วระบบตรวจใหม่ให้ทันที",
   result: "ผลตาม schema 3.0",
 };
@@ -905,7 +907,7 @@ async function useMode(m) {
   const r = await fetch(`/api/job/${jobId}/use?mode=${m}`, { method: "POST" });
   if (!r.ok) { alertMsg((await r.json()).error); return; }
   reviewEdits = {}; reviewData = null; reviewErr = {}; reviewSaved = null; reviewEval = null;
-  ["extract", "validate", "review", "result"].forEach(k => { rendered[k] = null; });
+  ["extract", "validate", "decision", "review", "handoff", "result"].forEach(k => { rendered[k] = null; });
   rev = -1; poll();
 }
 function alertMsg(t) { $("#msg").textContent = t; }
@@ -971,6 +973,47 @@ RENDER.validate = d => {
   <div class="flow">${d.rules.map((r, i) => `<div class="${i === fired ? "fired" : ""}">${r.ok ? '<span class="badge b-ok">✓</span>' : '<span class="badge b-bad">✗</span>'} ${esc(r.rule)} ${!r.ok ? `<span class="small muted">→ ${STATUS[r.fail_to][0]}</span>` : ""}</div>`).join("")}</div>
   ${d.missing.length ? `<p class="small">ฟิลด์ที่ต้องมีแต่หาไม่เจอ: ${d.missing.map(m => `<code>${esc(m)}</code>`).join(" ")}</p>` : ""}
   <p>สถานะ: <span class="bigstatus badge ${st[1]}">${st[0]}</span> <span class="mono small muted">${d.status}</span></p>`;
+};
+
+// ------------------------------------------------------------------ decision engine (docs/16): แสดงตามที่อยู่ใน result.decision
+const CONF = { high: ["สูง", "b-ok"], medium: ["กลาง", ""], low: ["ต่ำ", "b-bad"] };
+const SIG_LABEL = { field_rules: "กฎรายฟิลด์", cross_rules: "กฎข้ามฟิลด์", rule_llm: "rules vs LLM", ocr_agree: "อ่านอิสระตรงกัน" };
+const sigShown = ([k, v]) => v && !["na", "single", "missing"].includes(v) && !(Array.isArray(v) && !v.length) && k !== "min_logprob";
+RENDER.decision = d => {
+  if (!d.present) return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> ไม่มีผล decision</p><p class="small">${esc(d.why)}</p></div>`;
+  const st = STATUS[d.status], was = STATUS[d.status_before];
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> อ่านหลักฐานที่มีอยู่แล้ว (ผลสกัด + checks + review) แล้วให้ระดับความมั่นใจรายฟิลด์ <b>เพื่อไฮไลต์ให้นักบัญชีดู ไม่ใช่ตัวบอกว่าถูก</b> ไม่อ่านภาพและไม่เรียกโมเดล</p>
+    <details class="tech"><summary>รายละเอียดทางเทคนิค</summary>กฎล้วน อธิบายได้ (<code>decision/</code> ดู docs/16): ฟิลด์ที่ review เป็น conflict/missing ห้ามได้ high · rules กับ LLM ตรงกันไม่นับเป็นหลักฐาน (อ่านข้อความชุดเดียวกัน) · ไม่มี threshold ตัวเลข · <code>suggested_value</code> เป็นคำแนะนำ ไม่เขียนทับค่า · mode <code>shadow</code> = เพิ่มข้อมูลเฉยๆ <code>enabled</code> = status เข้มขึ้นได้อย่างเดียว</details></div>
+  <p>mode <code>${esc(d.mode)}</code> · ความมั่นใจทั้งใบ ${d.document_confidence ? `<span class="badge ${CONF[d.document_confidence][1]}">${CONF[d.document_confidence][0]}</span>` : "—"} · สถานะของ decision <span class="badge ${st[1]}">${esc(d.status)}</span>
+    ${d.status !== d.status_before ? ` (สถานะจากขั้นตรวจ <span class="badge ${was[1]}">${esc(d.status_before)}</span>${d.mode === "shadow" ? " — shadow: ไม่เปลี่ยนสถานะจริง" : ""})` : ""}</p>
+  <p class="small">สูง ${d.counts.high} · กลาง ${d.counts.medium} · ต่ำ ${d.counts.low} · ต้องให้คนดู ${d.needs_review.length}: ${d.needs_review.map(k => `<code>${esc(k)}</code>`).join(" ") || "—"}</p>
+  <div class="tablewrap"><table><tr><th>ฟิลด์</th><th>ระดับ</th><th>เหตุผล</th><th>สัญญาณ</th><th>ค่าแนะนำ</th></tr>
+    ${d.fields.map(f => `<tr${f.status === "needs_review" ? ' class="sel"' : ""}><td class="mono">${esc(f.key)}</td><td><span class="badge ${CONF[f.confidence][1]}">${CONF[f.confidence][0]}</span></td>
+      <td class="small">${esc(f.reason)}</td>
+      <td class="small">${Object.entries(f.signals).filter(sigShown).map(([k, v]) => `${esc(SIG_LABEL[k] || k)}: <code>${esc(Array.isArray(v) ? v.join(", ") : v)}</code>`).join("<br>") || '<span class="muted">ไม่มีตัวยืนยัน/ตัวขัด</span>'}</td>
+      <td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>`;
+};
+
+// ------------------------------------------------------------------ handoff: มุมมองของระบบภายนอก (docs/20)
+RENDER.handoff = d => {
+  const q = d.review_queue, r = d.reread;
+  return `<div class="explain"><p class="lead"><b>ขั้นนี้:</b> ดูว่าระบบบัญชีภายนอกจะได้อะไรจาก API เมื่อเอกสารนี้ประมวลผลเสร็จ (เดโมไม่ส่งออกจริง)</p>
+    <details class="tech"><summary>รายละเอียดทางเทคนิค</summary><code>api/review_queue.py</code> (GET /api/v1/ocr/review-queue) · <code>api/webhook.py</code> (POST callback_url + X-Signature) · <code>api/runner.py</code> (engine_fallback) · <code>sections/reread.py</code> — ดู docs/20 · คิวอยู่ในหน่วยความจำของ service หายเมื่อรีสตาร์ท/หมด TTL</details></div>
+  <h3>1. คิวรอตรวจ <code>GET /api/v1/ocr/review-queue</code></h3>
+  ${q.length ? q.map(it => `<p class="small">หน้า ${it.page} · <code>${esc(it.source_file)}</code> · สถานะ ${esc(it.status)}${it.document_confidence ? " · ความมั่นใจทั้งใบ " + esc(it.document_confidence) : ""}</p>
+    <div class="tablewrap"><table><tr><th>ฟิลด์</th><th>ระดับ</th><th>เหตุผล</th><th>ค่าแนะนำ</th></tr>
+    ${it.fields.map(f => `<tr><td class="mono">${esc(f.key)}</td><td>${esc(f.confidence || f.level || "")}</td><td class="small">${esc(f.reason)}</td><td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>`).join("")
+    : '<p class="small">ไม่มีฟิลด์ที่ต้องตรวจ — เอกสารนี้จะไม่ปรากฏในคิว</p>'}
+  <h3>2. webhook (<code>POST callback_url</code>)</h3>
+  <div class="kv small"><div>body</div><div>เหมือน <code>GET /tasks/{id}</code>: ${d.webhook.body_keys.map(k => `<code>${esc(k)}</code>`).join(" ")} · ${d.webhook.body_bytes.toLocaleString()} ไบต์ (ผลเต็มดูที่ขั้น JSON สุดท้าย)</div>
+    <div>ลายเซ็น</div><div>${esc(d.webhook.signature_note)}</div></div>
+  <h3>3. ลำดับ engine ถ้า engine แรกล้ม (<code>api.engine_fallback</code>)</h3>
+  <p class="small">${d.fallback.chain.map((e, i) => `${i ? " → " : ""}<code>${esc(e)}</code>`).join("")} · ${d.fallback.configured ? "ตั้งค่าไว้แล้ว" : "ปิดอยู่ (ค่าว่าง = ใช้ engine เดียว ล้มแล้วงานล้ม)"} · engine ที่รองรับ: ${d.engines.map(e => `<code>${esc(e)}</code>`).join(" ")}</p>
+  <h3>4. อ่านซ้ำท่อนที่เลขภาษีไม่ผ่าน checksum (<code>reread</code>)</h3>
+  <p class="small">สถานะ: ${r.enabled ? `<span class="badge b-warn">เปิด</span> ตัวแปรภาพ ${r.variants.map(v => `<code>${esc(v)}</code>`).join(" ")} (upscale ไปที่ด้านยาว ${r.min_long_side}px)` : '<span class="badge">ปิด (ค่าตั้งต้น ยังไม่ได้วัดบนสแกนจริง)</span>'} · เดโมนี้ไม่อ่านซ้ำจริง ตารางข้างล่างคือ <b>ท่อนที่จะเข้าตัวกระตุ้น</b> ถ้าเปิดในโหมด <code>sections</code></p>
+  ${r.pieces.length ? `<div class="tablewrap"><table><tr><th>ส่วน</th><th>เลข 13 หลักที่พบ</th><th>จะอ่านซ้ำ</th></tr>
+    ${r.pieces.map(p => `<tr><td>${secChip(p.section)}</td><td class="mono">${p.ids.map(i => `${esc(i.digits)} ${i.valid ? '<span class="badge b-ok">checksum ผ่าน</span>' : '<span class="badge b-bad">checksum ไม่ผ่าน</span>'}`).join("<br>")}</td>
+    <td>${p.would_trigger ? '<span class="badge b-warn">จะอ่านซ้ำ</span>' : "ไม่"}</td></tr>`).join("")}</table></div>` : '<p class="small muted">ไม่พบเลข 13 หลักในข้อความที่อ่านได้</p>'}`;
 };
 
 // ------------------------------------------------------------------ ตรวจ/แก้รายฟิลด์ (ไม่ใช้ decision engine: เรียงตามหลักฐานที่ระบบมี)

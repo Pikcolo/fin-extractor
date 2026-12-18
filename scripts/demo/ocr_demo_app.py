@@ -65,6 +65,7 @@ from fin_extractor.validation.stats import NOTE_TH, checksum_false_pass, edit_co
 
 import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
+import stage_details as SD  # noqa: E402  (scripts/demo/stage_details.py)
 
 WORKER = Path(__file__).with_name("ocr_demo_worker.py")
 PAGE = Path(__file__).with_name("ocr_demo.html").read_bytes()  # อ่านครั้งเดียวตอนเริ่ม: สลับ git branch ขณะเซิร์ฟเวอร์รัน หน้าเว็บกับเซิร์ฟเวอร์ยังมาจากรุ่นเดียวกัน
@@ -87,8 +88,8 @@ FLOW_DEFAULTS = {"layout": "regions", "orientation": "auto", "fill": False, "dot
 
 STAGES = [("input", "อินพุต"), ("preprocess", "ปรับภาพ (preprocess)"), ("layout", "แบ่งเป็นส่วน (layout)"),
           ("comb", "กรอบเลขภาษี (อ่านด้วย CPU ป้อน OCR/สกัด)"), ("crops", "ภาพรายส่วนก่อน OCR"), ("ocr", "OCR ทีละส่วน"), ("text", "รวมข้อความ → บรรทัด"),
-          ("extract", "สกัดฟิลด์"), ("validate", "ตรวจความสอดคล้อง + สถานะ"), ("review", "ตรวจ/แก้รายฟิลด์"),
-          ("result", "JSON สุดท้าย")]
+          ("extract", "สกัดฟิลด์"), ("validate", "ตรวจความสอดคล้อง + สถานะ"), ("decision", "ระดับความมั่นใจ (decision engine)"),
+          ("review", "ตรวจ/แก้รายฟิลด์"), ("handoff", "ส่งต่อระบบภายนอก (API)"), ("result", "JSON สุดท้าย")]
 
 state_lock = threading.RLock()  # กันอ่านสถานะงาน (หน้าเว็บ poll) ระหว่างที่เธรดงานกำลังแก้ (RLock: ขั้น 8–10 ประกาศพร้อมกันในล็อกเดียว)
 run_lock = threading.Lock()  # ทีละงาน: OCR สองงานพร้อมกันบน GPU 6 GB ไม่ไหว
@@ -681,6 +682,8 @@ def use_result(job: dict, mode: str) -> None:
                 {"rule": "มี check ที่ผ่านอย่างน้อย 1 ข้อ", "ok": any(c.passed is True for c in checks), "fail_to": "check"},
             ],
         })
+        set_stage(job, "decision", "done", SD.decision_view(out))
+        set_stage(job, "handoff", "done", SD.handoff_view(out, cfg, job["options"]["engine"], job_stage(job, "ocr")["data"]["sections"]))
         set_stage(job, "result", "done", {"json": out, "path": (d / "result.json").relative_to(ROOT).as_posix()})
         text_lines = job_stage(job, "text")["data"]["lines"]
         sections = {f["key"]: sorted({text_lines[i]["section"] for i in f["found"] if text_lines[i]["section"]}) for f in fields}
@@ -778,7 +781,7 @@ def run_job(job: dict) -> None:
     cfg = load_config()
     try:
         for key, _title in STAGES:
-            if key in ("validate", "review", "result"):
+            if key in ("validate", "decision", "review", "handoff", "result"):
                 continue  # เขียนพร้อมกับ extract
             set_stage(job, key, "running", started=time.time())
             t = time.perf_counter()
