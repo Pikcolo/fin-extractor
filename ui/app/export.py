@@ -5,7 +5,6 @@
 (กันเลข 0 นำหน้าหาย) และข้อความที่ขึ้นต้นด้วย = + - @ ไม่ถูกตีเป็นสูตร
 """
 import io
-import re
 from decimal import Decimal, InvalidOperation
 
 from openpyxl import Workbook

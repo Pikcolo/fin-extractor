@@ -8,7 +8,7 @@ from fin_extractor.extraction.comb_tax_id import CombRead, read_page_combs
 from fin_extractor.pipeline import FinanceOCRPipeline
 from fin_extractor.schema import InvoiceData
 from fin_extractor.doctypes import FieldSpec, Profile
-from test_comb_extraction import GOOD, OTHER, _digits_comb, make_id
+from test_comb_extraction import GOOD, OTHER, _digits_comb
 
 TAX_LABEL = "เลขประจำตัวผู้เสียภาษี"
 TEN = "1234567890"
