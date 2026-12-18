@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from fin_extractor.api.app import create_app
 from fin_extractor.api.store import TaskStore
 
+from api_helpers import poll_until
+
 TASKS = "/api/v1/ocr/tasks"
 SECRET = "test-secret"
 HOOK = "https://accounting.local/hooks/ocr"
@@ -39,13 +41,10 @@ def _app(runner=None, allowed=("accounting.local",), secret=SECRET, sender=None,
 
 
 def _wait(predicate, what="เงื่อนไข"):
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        v = predicate()
-        if v:
-            return v
-        time.sleep(0.01)
-    raise AssertionError(f"หมดเวลารอ {what}")
+    v = poll_until(predicate)
+    if not v:
+        raise AssertionError(f"หมดเวลารอ {what}")
+    return v
 
 
 def _post(client, **data):

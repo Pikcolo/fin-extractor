@@ -13,6 +13,8 @@ from fin_extractor.api.app import create_app, create_cli_app
 from fin_extractor.api.runner import SubprocessRunner
 from fin_extractor.api.store import TaskStore
 
+from api_helpers import TASKS, FakeClock, poll_until, wait_for_task
+
 
 def _png_bytes() -> bytes:
     img = np.full((8, 8, 3), 255, dtype=np.uint8)
@@ -135,25 +137,12 @@ def test_get_unknown_task_returns_404():
 
 
 URL = "/api/v1/ocr/extract"
-TASKS = "/api/v1/ocr/tasks/"
 
 
 def _submit(client) -> str:
     resp = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
     assert resp.status_code == 202
     return resp.json()["task_id"]
-
-
-def _wait_for(client, task_id, statuses, timeout_s=5.0):
-    """โพลผ่าน HTTP จน status อยู่ใน statuses หรือหมดเวลา (ไม่ sleep ตายตัว)."""
-    deadline = time.monotonic() + timeout_s
-    body = None
-    while time.monotonic() < deadline:
-        body = client.get(TASKS + task_id).json()
-        if body["status"] in statuses:
-            return body
-        time.sleep(0.01)
-    raise AssertionError(f"หมดเวลารอ {statuses}; ล่าสุด={body}")
 
 
 _VALID_RESULT = {"source_file": "doc.png", "engine": "paddle+rules", "data": {}, "status": "ready"}
@@ -164,7 +153,7 @@ def test_task_becomes_done_with_runner_results():
     client = TestClient(create_app(runner=runner))
     task_id = _submit(client)
 
-    body = _wait_for(client, task_id, {"done", "failed"})
+    body = wait_for_task(client, task_id, {"done", "failed"})
 
     assert body["status"] == "done"
     assert body["results"][0]["status"] == "ready"
@@ -179,7 +168,7 @@ def test_task_fails_without_traceback_when_runner_raises():
     client = TestClient(create_app(runner=runner))
     task_id = _submit(client)
 
-    body = _wait_for(client, task_id, {"done", "failed"})
+    body = wait_for_task(client, task_id, {"done", "failed"})
 
     assert body["status"] == "failed"
     assert "OCR engine crashed" in body["error"]
@@ -200,7 +189,7 @@ def test_task_fails_and_child_is_killed_when_subprocess_exceeds_timeout(tmp_path
     client = TestClient(create_app(store=TaskStore(runner=runner, root=tmp_path)))
     task_id = _submit(client)
 
-    body = _wait_for(client, task_id, {"done", "failed"})
+    body = wait_for_task(client, task_id, {"done", "failed"})
 
     assert body["status"] == "failed"
     assert "timed out" in body["error"]
@@ -208,20 +197,12 @@ def test_task_fails_and_child_is_killed_when_subprocess_exceeds_timeout(tmp_path
     assert not psutil.pid_exists(pid)
 
 
-class _FakeClock:
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
-
-
 def test_expire_removes_finished_task_and_its_temp_dir_after_ttl(tmp_path):
-    clock = _FakeClock()
+    clock = FakeClock()
     store = TaskStore(runner=lambda path, engine: [dict(_VALID_RESULT)], root=tmp_path, ttl_seconds=60, clock=clock)
     client = TestClient(create_app(store=store))
     task_id = _submit(client)
-    _wait_for(client, task_id, {"done"})
+    wait_for_task(client, task_id, {"done"})
     assert (tmp_path / task_id).exists()
 
     clock.now += 61
@@ -243,14 +224,14 @@ def test_second_task_stays_queued_until_first_finishes():
     client = TestClient(create_app(runner=runner))
     first = _submit(client)
     second = _submit(client)
-    _wait_for(client, first, {"running"})
+    wait_for_task(client, first, {"running"})
     assert started.is_set()
 
     assert client.get(TASKS + second).json()["status"] == "queued"
 
     release.set()
-    _wait_for(client, first, {"done"})
-    assert _wait_for(client, second, {"done"})["status"] == "done"
+    wait_for_task(client, first, {"done"})
+    assert wait_for_task(client, second, {"done"})["status"] == "done"
 
 
 def test_cli_app_post_returns_final_body_with_results_from_fake_cli_output(tmp_path):
@@ -297,7 +278,7 @@ def test_task_body_keys_are_exactly_those_present_per_status():
     assert queued_or_running["status"] in {"queued", "running"}
     assert set(queued_or_running) == {"task_id", "status"}
     release.set()
-    done = _wait_for(client, task_id, {"done"})
+    done = wait_for_task(client, task_id, {"done"})
     assert set(done) == {"task_id", "status", "results", "duration_s"}  # duration_s มีเมื่องานจบเท่านั้น (tests/test_api_duration.py)
     assert done["results"][0]["source_file"] == "doc.png"
     assert done["results"][0]["engine"] == "paddle+rules"
@@ -307,7 +288,7 @@ def test_task_body_keys_are_exactly_those_present_per_status():
         raise RuntimeError("boom")
 
     client2 = TestClient(create_app(runner=bad_runner))
-    failed = _wait_for(client2, _submit(client2), {"failed"})
+    failed = wait_for_task(client2, _submit(client2), {"failed"})
     assert set(failed) == {"task_id", "status", "error", "duration_s"}
 
 
@@ -315,7 +296,7 @@ def test_done_result_serializes_money_as_string_and_keeps_null_fields_as_null():
     result = {"source_file": "doc.png", "engine": "paddle+rules", "status": "ready", "data": {"total_amount": "47.56"}}
     client = TestClient(create_app(runner=lambda path, engine: [dict(result)]))
 
-    body = _wait_for(client, _submit(client), {"done"})
+    body = wait_for_task(client, _submit(client), {"done"})
 
     data = body["results"][0]["data"]
     assert data["total_amount"] == "47.56"
@@ -353,27 +334,18 @@ def test_cli_app_takes_upload_limit_from_config_in_megabytes(tmp_path):
     assert over.status_code == 413
 
 
-def _wait_until(predicate, timeout_s=5.0):
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        if predicate():
-            return True
-        time.sleep(0.01)
-    return False
-
-
 def test_background_sweeper_removes_expired_task_and_dir_without_manual_expire(tmp_path):
-    clock = _FakeClock()
+    clock = FakeClock()
     store = TaskStore(runner=lambda path, engine: [dict(_VALID_RESULT)], root=tmp_path, ttl_seconds=60, clock=clock)
     with TestClient(create_app(store=store, sweep_interval_s=0.01)) as client:
         task_id = _submit(client)
-        _wait_for(client, task_id, {"done"})
+        wait_for_task(client, task_id, {"done"})
         assert (tmp_path / task_id).exists()
 
         clock.now += 61
 
-        assert _wait_until(lambda: client.get(TASKS + task_id).status_code == 404)
-        assert _wait_until(lambda: not (tmp_path / task_id).exists())
+        assert poll_until(lambda: client.get(TASKS + task_id).status_code == 404)
+        assert poll_until(lambda: not (tmp_path / task_id).exists())
 
 
 def test_cli_app_expires_finished_task_after_ttl_from_config(tmp_path):
@@ -385,7 +357,7 @@ def test_cli_app_expires_finished_task_after_ttl_from_config(tmp_path):
         "(out / 'doc_p1.json').write_text(json.dumps({'source_file': 'doc.png', 'engine': 'openthai+rules', 'data': {}, 'status': 'ready'}))"
     )
     cfg = {"api": {"timeout_s": 120, "max_upload_mb": 10, "ttl_seconds": 60}, "paths": {"data_dir": str(tmp_path / "data")}}
-    clock = _FakeClock()
+    clock = FakeClock()
     app = create_cli_app(cfg, base_argv=[sys.executable, "-c", code], clock=clock, sweep_interval_s=0.01)
     with TestClient(app) as client:
         posted = client.post(URL, files={"file": ("doc.png", _png_bytes(), "image/png")})
@@ -395,7 +367,7 @@ def test_cli_app_expires_finished_task_after_ttl_from_config(tmp_path):
 
         clock.now += 61
 
-        assert _wait_until(lambda: client.get(TASKS + task_id).status_code == 404)
+        assert poll_until(lambda: client.get(TASKS + task_id).status_code == 404)
 
 
 def test_store_startup_removes_leftovers_from_earlier_runs_in_default_root(tmp_path, monkeypatch):
@@ -458,7 +430,7 @@ def test_cli_app_passes_config_path_to_the_child_command(tmp_path):
 
 
 def test_many_threads_submitting_and_polling_while_sweeper_runs_lose_no_task(tmp_path):
-    clock = _FakeClock()
+    clock = FakeClock()
 
     def runner(path, engine):
         if path.name.startswith("bad"):
@@ -501,7 +473,7 @@ def test_many_threads_submitting_and_polling_while_sweeper_runs_lose_no_task(tmp
     assert len(submitted) == submitters * per_thread
     client = TestClient(app)
     for task_id, (name, engine) in submitted.items():
-        body = _wait_for(client, task_id, {"done", "failed"}, timeout_s=30)
+        body = wait_for_task(client, task_id, {"done", "failed"}, timeout_s=30)
         if name.startswith("bad"):
             assert body["status"] == "failed" and body["error"] == "boom " + name
         else:
@@ -509,7 +481,7 @@ def test_many_threads_submitting_and_polling_while_sweeper_runs_lose_no_task(tmp
             assert [(r["source_file"], r["engine"]) for r in body["results"]] == [(name, engine)]
 
     clock.now += 61
-    assert _wait_until(lambda: all(client.get(TASKS + t).status_code == 404 for t in submitted), timeout_s=30)
+    assert poll_until(lambda: all(client.get(TASKS + t).status_code == 404 for t in submitted), timeout_s=30)
     stop.set()
     sweeper.join()
     assert list(tmp_path.iterdir()) == []
