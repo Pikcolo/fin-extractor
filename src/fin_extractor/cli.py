@@ -55,6 +55,9 @@ def cmd_extract(args, cfg) -> None:
 
     paths, dataset = DataPaths(cfg), dataset_of(args.input)
     use_llm = {"on": True, "off": False, "auto": True, "hybrid": True}[args.llm]
+    from .decision_model import override
+
+    cfg = override(cfg, getattr(args, "decision_model", None))  # sections เรียก cmd_extract ด้วย args ที่ไม่มีแฟล็กนี้ = ตาม config
     pipe = FinanceOCRPipeline(cfg, engine=args.engine, use_llm=use_llm,
                               strategy="hybrid" if args.llm == "hybrid" else None)
     extractor = ("hybrid" if pipe.strategy == "hybrid" else "llm") if pipe.llm else "rules"
@@ -264,6 +267,8 @@ def build_parser() -> argparse.ArgumentParser:
     profile_arg(s)
     s.add_argument("--only", nargs="*", help="สกัดเฉพาะไฟล์ที่ชื่อลงท้ายด้วยเลขเหล่านี้ เช่น 1309 (ไม่ใส่ = ทุกไฟล์ในอินพุต)")
     s.add_argument("--keep-raw", action="store_true", help="เก็บข้อความดิบใน JSON ผลสุดท้ายด้วย")
+    s.add_argument("--decision-model", choices=["on", "off"], default=None,
+                   help="decision model (OpenThai-SystemOne) แบบ shadow บน CPU: แนบ model_decisions ในผล (ค่าตั้งต้นตาม decision_model.enabled ใน config; docs/22)")
     s.add_argument("--out", help="โฟลเดอร์ปลายทางเอง (อ่านจาก <out>/04_ocr/<วิธี>/ เขียนที่ <out>/05_extract/<วิธี>/<extractor>/)")
     s.set_defaults(func=cmd_extract)
 

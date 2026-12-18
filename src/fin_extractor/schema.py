@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
-SCHEMA_VERSION = "4.2"  # 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
+SCHEMA_VERSION = "4.3"  # 4.3: model_decisions (optional: คำตอบของ decision model แบบ shadow ต่อคำถาม ไม่เปลี่ยน data/review/status ดู docs/22) · 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
 _CENT = Decimal("0.01")
 
 
@@ -209,6 +209,22 @@ class DecisionResult(BaseModel):
     fields: dict[str, FieldDecision] = Field(default_factory=dict)
 
 
+class ModelDecision(BaseModel):
+    """คำตอบของ decision model (OpenThai-SystemOne) ต่อหนึ่งคำถาม **shadow: บันทึกอย่างเดียว** ไม่เปลี่ยน data / review / decision / status (docs/08, docs/22)."""
+
+    task: str = Field(description="doc_type | name_only | missing_hint | unmapped_line")
+    key: str = Field(description="ฟิลด์ที่คำถามนี้เกี่ยวข้อง เช่น document_type, vendor.name, total_amount, remark[0]")
+    type: Literal["choice", "noul"]
+    answer: str = Field(description="ตัวเลือกที่ความน่าจะเป็นสูงสุด (noul: yes/no)")
+    probabilities: dict[str, float] = Field(description="ความน่าจะเป็นของทุกตัวเลือก (choice: เฉลี่ยจากทุกลำดับตัวเลือก)")
+    abstain: float | None = Field(None, description="ความน่าจะเป็นของช่อง abstain ที่โมเดลรายงาน (สูงสุดจากทุกลำดับ) choice เท่านั้น")
+    orders: int = Field(1, description="จำนวนลำดับตัวเลือกที่ถาม (ลำดับเปลี่ยนคำตอบได้ จึงถามหลายลำดับ)")
+    agreed: bool = Field(True, description="ทุกลำดับเลือกตัวเลือกเดียวกันไหม False = คำตอบพลิกตามลำดับ ควรเชื่อน้อยลง")
+    model: str
+    instructions: str = Field("", description="คำถามที่ถามโมเดล")
+    state: dict = Field(default_factory=dict, description="ข้อมูลที่ป้อนเข้าโมเดลจริง (ไว้ตรวจย้อนหลัง)")
+
+
 class ExtractionResult(BaseModel):
     schema_version: str = SCHEMA_VERSION
     source_file: str
@@ -225,6 +241,7 @@ class ExtractionResult(BaseModel):
     ocr_confidence: float | None = Field(None, ge=0, le=1, description="ค่าเฉลี่ยที่ OCR engine รายงานเอง (มีเฉพาะ Paddle / OpenThai Text) ไม่มี = ไม่มีคีย์")
     raw_text: str | None = Field(None, description="ข้อความดิบจากตัวอ่าน (เฉพาะเมื่อสั่ง --keep-raw) ไว้ debug")
     rejected: list[RejectedValue] = Field(default_factory=list, description="ค่าที่ LLM เสนอแต่ไม่ถูกรับ (โหมด hybrid) พร้อมเหตุผล ไม่มี = ไม่มีคีย์")
+    model_decisions: list[ModelDecision] = Field(default_factory=list, description="คำตอบของ decision model แบบ shadow (decision_model.enabled) ว่าง = ไม่มีคีย์")
     decision: DecisionResult | None = Field(None, description="ผลของ decision engine (ไม่มีคีย์ = ปิดอยู่ หรือไฟล์เก่าก่อน 4.2)")
 
     @property
@@ -243,4 +260,6 @@ class ExtractionResult(BaseModel):
             d.pop("rejected", None)
         if d.get("decision") is None:
             d.pop("decision", None)
+        if not d.get("model_decisions"):
+            d.pop("model_decisions", None)
         return d

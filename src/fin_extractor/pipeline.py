@@ -21,6 +21,7 @@ from .doctypes import (
     load_profiles,
     squash,
 )
+from .decision_model import make_decider, questions as decision_questions
 from .extraction import extract_fields, lines_with_chunks, markdown_to_lines
 from .extraction.rule_extractor import SUPPLEMENT, chunk_lines
 from .extraction.core_labels import extract_party_name
@@ -86,6 +87,7 @@ def comb_mode(cfg: dict) -> str:
 
 
 class FinanceOCRPipeline:
+    model_decider = None  # decision model แบบ shadow (docs/22) ตั้งใน __init__ ตาม config ค่าระดับคลาสไว้ให้ pipeline ที่สร้างแบบข้าม __init__ (เทสต์) ใช้ได้
     strategy: str = "winner"  # ค่าตั้งต้นระดับ class (พฤติกรรมเดิม) ``__init__`` ตั้งทับตาม config / --llm hybrid
     last_rejected: list = []
     llm_failed: bool = False  # LLM ล่มในหน้าล่าสุด (ผลใช้ rules ล้วน) ตั้งใหม่ทุกหน้าใน _extract
@@ -109,6 +111,7 @@ class FinanceOCRPipeline:
 
         self.reader = SimpleNamespace(name=reader_label(engine, cfg))  # ชื่อเดียวกับตัวอ่านจริง ให้ engine_name ตรงกับตอนอ่าน
         self.profiles = load_profiles(cfg.get("document_types") or {})
+        self.model_decider = make_decider(cfg)  # decision model แบบ shadow (docs/22) None = ปิด (ค่าตั้งต้น) ไม่โหลดโมเดลจนกว่าจะถาม
         self.kinds = load_kinds(cfg.get("document_kinds"))
         self.core_labels = load_core_labels(cfg.get("core_labels"))
 
@@ -465,7 +468,15 @@ class FinanceOCRPipeline:
             status=status, raw_text=raw_text,
             rejected=[RejectedValue(key=k, reason=why) for k, why in (self.last_rejected if self.strategy == "hybrid" else [])],
         )
-        return self.apply_decision(result)
+        return self.apply_model_decisions(self.apply_decision(result), raw_text)
+
+    def apply_model_decisions(self, result: ExtractionResult, raw_text: str | None) -> ExtractionResult:
+        """แนบคำตอบของ decision model (shadow: เพิ่ม ``model_decisions`` อย่างเดียว ไม่แตะ data/review/decision/status) ปิดอยู่หรือโมเดลล้ม = ผลเดิม."""
+        if self.model_decider is None:
+            return result
+        qs = decision_questions.build(result.data, raw_text, self.profiles, self.cfg, missing=result.missing_fields)
+        decisions = self.model_decider.ask(qs) if qs else []
+        return result.model_copy(update={"model_decisions": decisions}) if decisions else result
 
     def apply_decision(self, result: ExtractionResult) -> ExtractionResult:
         """ต่อ decision engine ท้ายผล (``decision.mode``: off | shadow | enabled) shadow ไม่แตะอย่างอื่น enabled ทำให้ status เข้มขึ้นได้อย่างเดียว."""

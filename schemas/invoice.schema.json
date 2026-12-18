@@ -608,6 +608,93 @@
       "title": "LineItem",
       "type": "object"
     },
+    "ModelDecision": {
+      "description": "คำตอบของ decision model (OpenThai-SystemOne) ต่อหนึ่งคำถาม **shadow: บันทึกอย่างเดียว** ไม่เปลี่ยน data / review / decision / status (docs/08, docs/22).",
+      "properties": {
+        "task": {
+          "description": "doc_type | name_only | missing_hint | unmapped_line",
+          "title": "Task",
+          "type": "string"
+        },
+        "key": {
+          "description": "ฟิลด์ที่คำถามนี้เกี่ยวข้อง เช่น document_type, vendor.name, total_amount, remark[0]",
+          "title": "Key",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "choice",
+            "noul"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "answer": {
+          "description": "ตัวเลือกที่ความน่าจะเป็นสูงสุด (noul: yes/no)",
+          "title": "Answer",
+          "type": "string"
+        },
+        "probabilities": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "ความน่าจะเป็นของทุกตัวเลือก (choice: เฉลี่ยจากทุกลำดับตัวเลือก)",
+          "title": "Probabilities",
+          "type": "object"
+        },
+        "abstain": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "ความน่าจะเป็นของช่อง abstain ที่โมเดลรายงาน (สูงสุดจากทุกลำดับ) choice เท่านั้น",
+          "title": "Abstain"
+        },
+        "orders": {
+          "default": 1,
+          "description": "จำนวนลำดับตัวเลือกที่ถาม (ลำดับเปลี่ยนคำตอบได้ จึงถามหลายลำดับ)",
+          "title": "Orders",
+          "type": "integer"
+        },
+        "agreed": {
+          "default": true,
+          "description": "ทุกลำดับเลือกตัวเลือกเดียวกันไหม False = คำตอบพลิกตามลำดับ ควรเชื่อน้อยลง",
+          "title": "Agreed",
+          "type": "boolean"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "instructions": {
+          "default": "",
+          "description": "คำถามที่ถามโมเดล",
+          "title": "Instructions",
+          "type": "string"
+        },
+        "state": {
+          "additionalProperties": true,
+          "description": "ข้อมูลที่ป้อนเข้าโมเดลจริง (ไว้ตรวจย้อนหลัง)",
+          "title": "State",
+          "type": "object"
+        }
+      },
+      "required": [
+        "task",
+        "key",
+        "type",
+        "answer",
+        "probabilities",
+        "model"
+      ],
+      "title": "ModelDecision",
+      "type": "object"
+    },
     "Party": {
       "properties": {
         "name": {
@@ -727,7 +814,7 @@
   },
   "properties": {
     "schema_version": {
-      "default": "4.2",
+      "default": "4.3",
       "title": "Schema Version",
       "type": "string"
     },
@@ -806,6 +893,14 @@
         "$ref": "#/$defs/RejectedValue"
       },
       "title": "Rejected",
+      "type": "array"
+    },
+    "model_decisions": {
+      "description": "คำตอบของ decision model แบบ shadow (decision_model.enabled) ว่าง = ไม่มีคีย์",
+      "items": {
+        "$ref": "#/$defs/ModelDecision"
+      },
+      "title": "Model Decisions",
       "type": "array"
     },
     "decision": {

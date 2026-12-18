@@ -8,6 +8,13 @@ from __future__ import annotations
 from typing import Any
 
 FALLBACK_LEVELS = ("conflict", "missing")
+HINT_TASKS = ("missing_hint", "unmapped_line")  # คำตอบของ decision model ที่เป็นข้อเสนอต่อฟิลด์ (doc_type/name_only ไม่ใช่ข้อเสนอค่า)
+
+
+def _model_hints(page: dict[str, Any]) -> list[dict[str, Any]]:
+    """ข้อเสนอของ decision model (shadow) เป็นข้อมูลให้คนดู ไม่ได้ถูกนำไปเติมค่า (docs/22)."""
+    return [{"task": d["task"], "key": d["key"], "answer": d["answer"], "probability": d["probabilities"].get(d["answer"]), "agreed": d.get("agreed", True)}
+            for d in page.get("model_decisions") or [] if d.get("task") in HINT_TASKS]
 
 
 def _fields_from_decision(decision: dict[str, Any]) -> list[dict[str, Any]]:
@@ -42,5 +49,7 @@ def build_review_queue(tasks: dict[str, dict[str, Any]]) -> list[dict[str, Any]]
             item = {"task_id": task_id, "page": page["page"], "source_file": page["source_file"], "status": page["status"], "fields": fields}
             if decision and decision.get("document_confidence") is not None:
                 item["document_confidence"] = decision["document_confidence"]
+            if hints := _model_hints(page):
+                item["model_hints"] = hints
             items.append(item)
     return items

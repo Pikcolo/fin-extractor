@@ -39,6 +39,14 @@ class ReviewField(BaseModel):
     suggested_value: str | None = None
 
 
+class ModelHint(BaseModel):
+    task: str
+    key: str
+    answer: str
+    probability: float | None = Field(None, description="ความน่าจะเป็นของคำตอบ (เฉลี่ยจากทุกลำดับตัวเลือก) ยังไม่ได้ calibrate กับงานนี้")
+    agreed: bool = Field(True, description="False = คำตอบพลิกตามลำดับตัวเลือก ควรเชื่อน้อยลง")
+
+
 class ReviewItem(BaseModel):
     task_id: str
     page: int
@@ -46,6 +54,7 @@ class ReviewItem(BaseModel):
     status: Literal["ready", "check", "incomplete"]
     document_confidence: str | None = None
     fields: list[ReviewField]
+    model_hints: list[ModelHint] | None = Field(None, description="ข้อเสนอของ decision model แบบ shadow (decision_model.enabled) ไม่มี = ไม่มีคีย์ ไม่เปลี่ยนค่าในผล")
 
 
 class ReviewQueue(BaseModel):

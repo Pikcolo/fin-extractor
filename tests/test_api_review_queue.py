@@ -96,3 +96,44 @@ def test_order_follows_task_arrival_and_expired_tasks_leave_the_queue():
     clock.now += 11
     store.expire()
     assert client.get(QUEUE).json() == {"items": []}
+
+
+# ---- decision model (shadow, docs/22) ----
+def _md(task, key, answer, agreed=True, p=0.8):
+    return {"task": task, "key": key, "type": "choice", "answer": answer, "probabilities": {answer: p, "x": 1 - p}, "agreed": agreed, "model": "fake"}
+
+
+def test_task_result_carries_model_decisions_through_the_api():
+    page = _page(decision=_decision([]), status="ready")
+    page["model_decisions"] = [_md("doc_type", "document_type", "tax_invoice")]
+    client, _ = _client([[page]])
+    [tid] = _run(client)
+
+    got = client.get(f"/api/v1/ocr/tasks/{tid}").json()["results"][0]["model_decisions"]
+
+    assert got[0]["task"] == "doc_type" and got[0]["answer"] == "tax_invoice" and got[0]["agreed"] is True
+
+
+def test_review_item_lists_model_hints_for_missing_and_unmapped_only():
+    page = _page(decision=_decision(["total_amount"]), status="check")
+    page["model_decisions"] = [
+        _md("doc_type", "document_type", "receipt"),
+        _md("missing_hint", "total_amount", "107.00", agreed=False, p=0.55),
+        _md("unmapped_line", "remark[0]", "vat_amount"),
+    ]
+    client, _ = _client([[page]])
+    _run(client)
+
+    [it] = client.get(QUEUE).json()["items"]
+
+    assert it["model_hints"] == [
+        {"task": "missing_hint", "key": "total_amount", "answer": "107.00", "probability": 0.55, "agreed": False},
+        {"task": "unmapped_line", "key": "remark[0]", "answer": "vat_amount", "probability": 0.8, "agreed": True},
+    ]
+
+
+def test_review_item_without_model_decisions_has_no_model_hints_key():
+    client, _ = _client([[_page(decision=_decision(["total_amount"]), status="check")]])
+    _run(client)
+    [it] = client.get(QUEUE).json()["items"]
+    assert "model_hints" not in it
