@@ -277,6 +277,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8000/api/v1/ocr/extract" -
 - การเชื่อมต่อเปิดค้างนาน: ที่วัดบนเครื่องนี้ราว 1 นาทีต่อหน้า (`BITKUB-001.jpg` ~52 วินาที) งานที่เข้าคิวหลังงานอื่นต้องรองานก่อนหน้าจบก่อน ไม่มี timeout เพิ่ม (ใช้ `api.timeout_s` ต่องานเดิม) · client ต้องตั้ง timeout ของตัวเองให้ยาวพอ
 - ตรวจไฟล์ (422/413) ก่อนรอเหมือนเดิม · ถ้า client ตัดการเชื่อมต่อ งานยังรันต่อ
 - `GET /api/v1/ocr/tasks/{task_id}` ยังใช้อ่านผลซ้ำได้ภายใน TTL (`api.ttl_seconds`) หลังนั้น 404
+- `api.engine_fallback` (ค่าตั้งต้นว่าง = ปิด): engine ที่ลองต่อเมื่อ engine แรกล้มทั้งงาน เช่น `[typhoon, paddle]` `timeout_s` นับต่อ engine ที่ลอง engine ที่ใช้จริงอยู่ที่ `results[].engine` ([20](20-review-queue-fallback-plan.md))
 - โหมด 202 + `task_id` ที่ `POST /api/v1/ocr/extract` (มีพารามิเตอร์ `wait` ให้เลือกรอ) มีเฉพาะใน `create_app` ที่ไม่ได้ส่ง `always_wait=True` (ใช้ในเทสต์/ผู้เรียกอื่น) service จริง (`create_cli_app`) ไม่มีพารามิเตอร์ `wait` ที่ endpoint นี้ ต้องการแบบไม่รอให้ใช้ `/api/v1/ocr/tasks` ด้านล่างแทน
 
 ### แบบ async และ webhook

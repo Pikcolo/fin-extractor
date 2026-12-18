@@ -19,6 +19,7 @@ from ..extraction.rule_extractor import SUPPLEMENT
 from ..io import read_image
 from ..paths import DataPaths, doc_dir
 from ..readers import TORCH_ENGINES, make_reader
+from .reread import reread_config, reread_tax_ids
 from .crops import load_final_image, masked_final
 from .layout import crop_full, resize_to_work
 
@@ -226,6 +227,7 @@ def read_dataset(paths: DataPaths, cfg: dict, dataset: str, stems: list[str], en
     if not redo and all(_is_done(doc_dir(raw_dir, s, nest=True) / f"{s}_p1.sections.json", layout_file(paths, dataset, s, variant)) for s in stems):
         print(f"ข้ามขั้น OCR: ทุกไฟล์ ({len(stems)}) มีผลที่ตรงกับผังปัจจุบันแล้ว ไม่โหลดโมเดล → {raw_dir}", flush=True)
         return []
+    rc = reread_config(cfg)  # None = ปิด (ค่าตั้งต้น)
     reader = make_reader(engine, cfg)
     print(f"{len(stems)} ไฟล์ → {raw_dir}", flush=True)
     t0 = time.perf_counter()
@@ -283,6 +285,10 @@ def read_dataset(paths: DataPaths, cfg: dict, dataset: str, stems: list[str], en
             try:
                 res = reader.recognize(img)
                 row.update(text=res.text, truncated=res.truncated, **({"blocks": res.blocks} if res.blocks is not None else {}))
+                if rc is not None and (fix := reread_tax_ids(res.text, img, lambda im: reader.recognize(im).text, rc)):
+                    row.update(reread=fix["reread"])  # เลขภาษีไม่ผ่าน checksum: ข้อความเดิมคงไว้ใน text_original เมื่อรับค่าใหม่
+                    if fix["reread"]["accepted"]:
+                        row.update(text_original=res.text, text=fix["text"])
             except Exception as e:  # noqa: BLE001
                 row.update(text=None, error=repr(e)[:300])
                 rows.append(row)

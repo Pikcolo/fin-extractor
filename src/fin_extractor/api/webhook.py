@@ -35,6 +35,13 @@ def sign(secret: str, body: bytes) -> str:
     return "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 
 
+def verify_signature(secret: str, body: bytes, header: str | None) -> bool:
+    """ฝั่งผู้รับ: ``header`` (X-Signature) ตรงกับ HMAC ของ body ไหม (เทียบแบบ constant-time)."""
+    if not header:
+        return False
+    return hmac.compare_digest(sign(secret, body).encode(), header.encode())  # เทียบเป็นไบต์: header ที่ไม่ใช่ ASCII ต้องไม่ทำให้ TypeError
+
+
 def default_sender(timeout_s: float):
     """ตัวส่ง HTTP จริง (httpx ใน extra api) timeout ต้องระบุ ไม่มีค่าตั้งต้นให้เดา."""
     if timeout_s is None:

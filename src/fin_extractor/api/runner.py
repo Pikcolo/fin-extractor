@@ -12,10 +12,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 
 import psutil
 
+from fin_extractor.readers import ENGINES
 from fin_extractor.paths import DataPaths, dataset_of, iter_results
 from fin_extractor.sections.read import REGIONS_VARIANT
 
@@ -68,8 +69,11 @@ class SubprocessRunner:
         collect: Callable[[Path, str], list[dict]],
         cleanup: Callable[[Path, str], None] | None = None,
         default_engine: str | None = None,
+        fallback: Sequence[str] = (),
     ) -> None:
+        """``fallback`` = engine ที่ลองต่อตามลำดับเมื่อตัวแรก **ล้มทั้งงาน** (ว่าง = ปิด) · ``timeout_s`` นับต่อครั้งที่ลอง"""
         self._default_engine = default_engine
+        self._fallback = tuple(fallback)
         self._cleanup = cleanup
         self._argv_factory = argv_factory
         self._timeout_s = timeout_s
@@ -83,8 +87,24 @@ class SubprocessRunner:
     def timeout_s(self) -> float:
         return self._timeout_s
 
+    @property
+    def fallback(self) -> tuple[str, ...]:
+        return self._fallback
+
     def __call__(self, input_path: Path, engine: str | None = None) -> list[dict]:
         engine = engine if engine is not None else self._default_engine
+        order = list(dict.fromkeys([engine, *self._fallback]))  # ไม่ลอง engine เดิมซ้ำ (รวมซ้ำกันเองใน fallback)
+        errors: list[str] = []
+        for eng in order:
+            try:
+                return self._run_once(input_path, eng)
+            except RuntimeError as exc:
+                if len(order) == 1:
+                    raise
+                errors.append(f"{eng}: {exc}")
+        raise RuntimeError("ทุก engine ล้ม: " + " | ".join(errors))
+
+    def _run_once(self, input_path: Path, engine: str | None) -> list[dict]:
         out_dir = input_path.parent / "out"
         out_dir.mkdir(exist_ok=True)
         try:
@@ -145,6 +165,10 @@ def make_cli_runner(
         extractor = cfg.get("api", {}).get("extractor", "rules")
     if extractor not in ("rules", "hybrid"):
         raise ValueError(f"extractor ต้องเป็น rules หรือ hybrid ไม่ใช่ {extractor!r}")
+    fallback = tuple(cfg.get("api", {}).get("engine_fallback") or ())
+    unknown = [e for e in fallback if e not in ENGINES]
+    if unknown:
+        raise ValueError(f"api.engine_fallback มี engine ที่ไม่รู้จัก {unknown} เลือกจาก {ENGINES}")
     paths = DataPaths(cfg)
 
     def argv_factory(input_path: Path, out_dir: Path, engine: str) -> list[str]:
@@ -168,4 +192,4 @@ def make_cli_runner(
         ):
             shutil.rmtree(d, ignore_errors=True)
 
-    return SubprocessRunner(argv_factory=argv_factory, timeout_s=timeout_s, collect=collect, cleanup=cleanup, default_engine=engine)
+    return SubprocessRunner(argv_factory=argv_factory, timeout_s=timeout_s, collect=collect, cleanup=cleanup, default_engine=engine, fallback=fallback)

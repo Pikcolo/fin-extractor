@@ -12,7 +12,8 @@ OXR ลองแล้วอ่านภาษาไทยไม่ได้ จ
 
 1. **ตัวอ่านหลัก** (`--engine`) อ่านภาพย่อยทีละภาพ (`sections/read.py: read_dataset`) → `<ไฟล์>_p1.sections.json` `.md` `.chunks.json` ใน `data/04_ocr/<dataset>/<engine>/<วิธี>/<ไฟล์>/` (`<วิธี>` = `regions-luma` ค่าตั้งต้น)
 2. **ชั้นตรวจความครบ** (`sections/coverage.py: check_dataset` ปิดด้วย `--no-coverage-check` หรือ `coverage_check.enabled: false`): OpenThai Text อ่านภาพชุดเดียวกันซ้ำบน CPU → `.coverage.json` ภาพที่อ่านไม่ครบอาจถูกแยกซ้าย/ขวาให้ตัวอ่านหลักอ่านใหม่ → `.split.json` แล้วเขียน `.md` ใหม่ รายละเอียด [04-openthai-ocr.md](04-openthai-ocr.md) หัวข้อ 7
-3. **อ่านกรอบเลข** (`sections/combs.py: read_dataset_combs` ปิดด้วย `combs.mode: off`): หากรอบเลขจากภาพ final แล้วอ่านบน CPU → `.combs.json` รายละเอียด [03-regions.md](03-regions.md) หัวข้อ "กรอบเลขช่องตัวเลข"
+3. **อ่านซ้ำท่อนที่เลขภาษีไม่ผ่าน checksum** (`sections/reread.py` เปิดด้วย `reread.enabled: true` ปิดเป็นค่าตั้งต้น ยังไม่ได้วัดบนสแกนจริง): ท่อนที่มีเลข 13 หลักผิด checksum ถูกอ่านซ้ำด้วยภาพ upscale/CLAHE รับค่าใหม่เมื่อผ่าน checksum และตัวแปรที่ได้ค่าที่ผ่านตรงกันทุกตัว ข้อความเดิมเก็บใน `text_original` ผลที่ครบแล้วจะถูกข้าม ต้องใช้ `--redo` ถึงจะอ่านซ้ำไฟล์เก่า ยังไม่ได้ตรวจ: การต่อใน `read_dataset` ไม่มีเทสต์ครอบ ([20](20-review-queue-fallback-plan.md) งาน 4)
+4. **อ่านกรอบเลข** (`sections/combs.py: read_dataset_combs` ปิดด้วย `combs.mode: off`): หากรอบเลขจากภาพ final แล้วอ่านบน CPU → `.combs.json` รายละเอียด [03-regions.md](03-regions.md) หัวข้อ "กรอบเลขช่องตัวเลข"
 
 ## ตัวอ่านทุกตัวใช้ทางเดียวกัน (`src/fin_extractor/readers/`)
 

@@ -29,3 +29,24 @@ class TaskStatus(BaseModel):
             if d.get(k) is None:
                 d.pop(k, None)
         return d
+
+
+class ReviewField(BaseModel):
+    key: str
+    confidence: str | None = Field(None, description="ระดับจาก decision engine (มีเมื่อมีบล็อก decision)")
+    level: str | None = Field(None, description="ระดับจาก review (conflict/missing) ใช้เมื่อไม่มีบล็อก decision")
+    reason: str = ""
+    suggested_value: str | None = None
+
+
+class ReviewItem(BaseModel):
+    task_id: str
+    page: int
+    source_file: str
+    status: Literal["ready", "check", "incomplete"]
+    document_confidence: str | None = None
+    fields: list[ReviewField]
+
+
+class ReviewQueue(BaseModel):
+    items: list[ReviewItem]

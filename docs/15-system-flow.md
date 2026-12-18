@@ -123,6 +123,7 @@ flowchart LR
 | | | `.pdf` ที่มีหน้ามากกว่า `api.max_pages` → "PDF มี N หน้า รับได้ไม่เกิน M หน้า" · เปิด PDF ไม่ได้ → "เปิดไฟล์ PDF ไม่ได้" (ตรวจเฉพาะเมื่อตั้ง `max_pages`) | | **422** (`test_pdf_with_more_pages_than_the_limit_is_rejected_with_422`, `test_unreadable_pdf_is_rejected_with_422_when_a_page_limit_is_set`; ไม่เกินรับ: `test_pdf_within_the_page_limit_is_accepted`) |
 | | | ไม่ส่ง field `file` | | 422 จากการตรวจของ FastAPI เอง (ยังไม่ได้ตรวจด้วยเทสต์) |
 | GET | `/api/v1/ocr/tasks/{task_id}` | path = `task_id` (uuid4 hex 32 ตัว) | `TaskStatus` | 200 · **404** `detail` "ไม่พบงาน" เมื่อไม่รู้จัก id หรือหมดอายุแล้ว (`test_get_unknown_task_returns_404`) |
+| GET | `/api/v1/ocr/review-queue` | ไม่มี | `{items: [{task_id, page, source_file, status, document_confidence?, fields: [{key, confidence?, level?, reason, suggested_value?}]}]}` | 200 · ฟิลด์ที่ต้องให้คนตรวจของงานที่ `done` (ใช้ `decision.needs_review` ไม่มี decision = `review` conflict/missing) อยู่ในหน่วยความจำ หายเมื่อรีสตาร์ท/หมด TTL ([20](20-review-queue-fallback-plan.md)) |
 
 ลำดับด่านไฟล์ใน `_read_upload`: นามสกุล (422) → อ่านทีละก้อนนับขนาด (413) → ว่าง (422) → จำนวนหน้า PDF (422) สำหรับ `/tasks` ด่าน `callback_url` และ `WEBHOOK_SECRET` ทำ **ก่อน** อ่านไฟล์ จึง `callback_url` ที่ไม่ผ่านได้ 422 แม้ไฟล์ถูกต้อง
 

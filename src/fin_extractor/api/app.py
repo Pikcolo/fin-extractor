@@ -19,7 +19,8 @@ from fin_extractor.io.loader import SUPPORTED_EXTS, pdf_page_count_from_bytes
 
 from fin_extractor.config import get_secret, load_config
 
-from .models import ExtractAccepted, TaskStatus
+from .models import ExtractAccepted, ReviewQueue, TaskStatus
+from .review_queue import build_review_queue
 from .runner import make_cli_runner, sweep_orphan_datasets
 from .store import TaskStore
 from .webhook import default_sender, sign, validate_callback_url
@@ -159,6 +160,11 @@ def create_app(
         if task is None:
             raise HTTPException(status_code=404, detail="ไม่พบงาน")
         return _task_body(task_id, task)
+
+    @app.get("/api/v1/ocr/review-queue", response_model=ReviewQueue, response_model_exclude_none=True)
+    def review_queue() -> dict[str, Any]:
+        """ฟิลด์ที่ต้องให้คนตรวจของงานที่จบแล้ว (ระบบบัญชีดึงไปแสดง) อยู่ในหน่วยความจำ: หายเมื่อรีสตาร์ท/หมดอายุตาม ttl."""
+        return {"items": build_review_queue(store.tasks)}
 
     return app
 
