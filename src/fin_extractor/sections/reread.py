@@ -41,6 +41,11 @@ def _spans(text: str) -> list[tuple[int, int, str]]:
     return [(m.start(), m.end(), "".join(c for c in m.group() if c.isdigit())) for m in TAX_ID_RE.finditer(norm)]
 
 
+def tax_id_findings(text: str) -> list[dict[str, Any]]:
+    """เลขภาษี 13 หลักทุกตัวในข้อความ + ผล checksum (ให้หน้าเดโมดูว่าท่อนไหนจะเข้าตัวกระตุ้น ไม่ OCR ซ้ำ)."""
+    return [{"digits": d, "valid": is_valid_thai_tax_id(d)} for _, _, d in _spans(text)]
+
+
 def _variant_image(name: str, img: np.ndarray, min_long_side: int) -> np.ndarray | None:
     if name == "upscale":
         out, scale = upscale(img, min_long_side)

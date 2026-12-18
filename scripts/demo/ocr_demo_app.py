@@ -3,7 +3,7 @@
     .venv/Scripts/python -X utf8 scripts/demo/ocr_demo_app.py
     .venv/Scripts/python -X utf8 scripts/demo/ocr_demo_app.py --port 8766
 
-เปิด http://127.0.0.1:8766 (ผูกกับ 127.0.0.1 เท่านั้น ไม่มีอะไรส่งออกนอกเครื่อง ยกเว้นเลือก engine typhoon หรือ LLM ที่ตั้ง provider เป็น API)
+เปิด http://127.0.0.1:8766 (ผูกกับ 127.0.0.1 เท่านั้น ไม่มีอะไรส่งออกนอกเครื่อง ยกเว้น LLM ที่ตั้ง provider เป็น API)
 ขั้นที่แสดง = flow ของคำสั่ง ``sections`` ด้วยค่าตั้งต้นเสมอ (``FLOW_DEFAULTS``: ผัง regions) เลือกได้แค่ตัวอ่าน และวิธีสกัด (rules / hybrid / winner เหมือน ``extract --llm``) ใช้ฟังก์ชันเดียวกับ pipeline จริง ไม่ได้เขียนตรรกะใหม่
     1 อินพุต → 2 preprocess* → 3 ผังแบ่งส่วน → 4 กรอบเลขภาษี → 5 ภาพรายส่วน → 6 OCR ทีละส่วน* → 7 รวมข้อความ → 8 สกัดฟิลด์ → 9 ตรวจ/สถานะ → 10 JSON
     (* รันใน ``ocr_demo_worker.py`` แยก process: Paddle กับ torch อยู่ process เดียวกันไม่ได้ และโมเดลล้มแล้วเซิร์ฟเวอร์ไม่ล้มตาม)
@@ -65,6 +65,7 @@ from fin_extractor.validation.stats import NOTE_TH, checksum_false_pass, edit_co
 
 import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
+import stage_details as SD  # noqa: E402  (scripts/demo/stage_details.py)
 
 WORKER = Path(__file__).with_name("ocr_demo_worker.py")
 PAGE = Path(__file__).with_name("ocr_demo.html").read_bytes()  # อ่านครั้งเดียวตอนเริ่ม: สลับ git branch ขณะเซิร์ฟเวอร์รัน หน้าเว็บกับเซิร์ฟเวอร์ยังมาจากรุ่นเดียวกัน
@@ -82,13 +83,18 @@ FONTS = ROOT / "assets" / "fonts"
 MAX_UPLOAD = 50 * 2**20
 # ตั้งค่าของขั้น preprocess/แบ่งส่วน = ค่าตั้งต้นของคำสั่ง sections (ไม่ให้เลือกบนหน้าเว็บ): ตรวจทิศอัตโนมัติ · ไม่ใช้ --fill-aware / --dotted-rules · ระบาย QR/บาร์โค้ด
 # layout = ผังที่ใช้ (ค่าตั้งต้นของ flow = regions) · ตัวเลือกที่เหลือใช้กับผัง sections แบบเดิมเท่านั้น (เปลี่ยน layout เป็น "sections" เพื่อดูแบบเดิม)
-LLM_MODES = ("off", "hybrid", "on")  # เหมือน extract --llm (auto = on) off เป็นค่าตั้งต้นของ flow · หน้าเว็บมี "all" = สกัดทั้งสามแบบเทียบกัน
+LLM_MODES = ("off", "hybrid", "on")  # เหมือน extract --llm (auto = on) · หน้าเว็บมี "all" = สกัดทั้งสามแบบเทียบกัน
+# ค่าตั้งต้นตามเล่มรายงาน (docs/report/วัตถุดิบบทที่3.md): ตัวอ่านหลัก OpenThai OCR Markdown 2.0 · สกัดแบบกฎนำ + LLM เติมช่องที่ขาด (hybrid เหมือน api.extractor)
+# ตัวอ่านในเดโมมีเฉพาะที่เล่มใช้ (openthai · openthai-text = ตัวอ่านเสริม CPU · paddle = ทางเลือกตามโจทย์) typhoon/openthai21 ยังอยู่ใน readers/ ของ CLI แต่ไม่แสดงที่นี่
+DEMO_ENGINES = ("openthai", "openthai-text", "paddle")
+DEFAULT_ENGINE = "openthai"
+DEFAULT_LLM = "hybrid"
 FLOW_DEFAULTS = {"layout": "regions", "orientation": "auto", "fill": False, "dotted": False, "codes": True, "trim": None}
 
 STAGES = [("input", "อินพุต"), ("preprocess", "ปรับภาพ (preprocess)"), ("layout", "แบ่งเป็นส่วน (layout)"),
           ("comb", "กรอบเลขภาษี (อ่านด้วย CPU ป้อน OCR/สกัด)"), ("crops", "ภาพรายส่วนก่อน OCR"), ("ocr", "OCR ทีละส่วน"), ("text", "รวมข้อความ → บรรทัด"),
-          ("extract", "สกัดฟิลด์"), ("validate", "ตรวจความสอดคล้อง + สถานะ"), ("review", "ตรวจ/แก้รายฟิลด์"),
-          ("result", "JSON สุดท้าย")]
+          ("extract", "สกัดฟิลด์"), ("validate", "ตรวจความสอดคล้อง + สถานะ"), ("decision", "ระดับความมั่นใจ (decision engine)"),
+          ("review", "ตรวจ/แก้รายฟิลด์"), ("handoff", "ส่งต่อระบบภายนอก (API)"), ("result", "JSON สุดท้าย")]
 
 state_lock = threading.RLock()  # กันอ่านสถานะงาน (หน้าเว็บ poll) ระหว่างที่เธรดงานกำลังแก้ (RLock: ขั้น 8–10 ประกาศพร้อมกันในล็อกเดียว)
 run_lock = threading.Lock()  # ทีละงาน: OCR สองงานพร้อมกันบน GPU 6 GB ไม่ไหว
@@ -681,6 +687,8 @@ def use_result(job: dict, mode: str) -> None:
                 {"rule": "มี check ที่ผ่านอย่างน้อย 1 ข้อ", "ok": any(c.passed is True for c in checks), "fail_to": "check"},
             ],
         })
+        set_stage(job, "decision", "done", SD.decision_view(out))
+        set_stage(job, "handoff", "done", SD.handoff_view(out, cfg, job["options"]["engine"], job_stage(job, "ocr")["data"]["sections"]))
         set_stage(job, "result", "done", {"json": out, "path": (d / "result.json").relative_to(ROOT).as_posix()})
         text_lines = job_stage(job, "text")["data"]["lines"]
         sections = {f["key"]: sorted({text_lines[i]["section"] for i in f["found"] if text_lines[i]["section"]}) for f in fields}
@@ -778,7 +786,7 @@ def run_job(job: dict) -> None:
     cfg = load_config()
     try:
         for key, _title in STAGES:
-            if key in ("validate", "review", "result"):
+            if key in ("validate", "decision", "review", "handoff", "result"):
                 continue  # เขียนพร้อมกับ extract
             set_stage(job, key, "running", started=time.time())
             t = time.perf_counter()
@@ -920,7 +928,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self.send(200, PAGE, "text/html; charset=utf-8")
         if path == "/api/info":
-            return self.json({"engines": ENGINES, "llm_modes": LLM_MODES, "llm_model": load_config()["llm_extractor"]["model"],
+            return self.json({"engines": DEMO_ENGINES, "default_engine": DEFAULT_ENGINE, "default_llm": DEFAULT_LLM, "llm_modes": LLM_MODES, "llm_model": load_config()["llm_extractor"]["model"],
                               "busy": run_lock.locked(), "exts": sorted(SUPPORTED_EXTS), "code": CODE_VERSION})
         if path == "/api/latency":
             return self.json(latency_summary(parse_qs(urlparse(self.path).query).get("engine", [None])[0]))
@@ -981,8 +989,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= MAX_UPLOAD:
                 return self.json({"error": f"ขนาดไฟล์ต้องไม่เกิน {MAX_UPLOAD // 2**20} MB"}, 400)
             body = self.rfile.read(size)
-            engine, llm = q.get("engine", "openthai"), q.get("llm", "off")
-            if engine not in ENGINES or llm not in (*LLM_MODES, "all"):
+            engine, llm = q.get("engine", DEFAULT_ENGINE), q.get("llm", DEFAULT_LLM)
+            if engine not in DEMO_ENGINES or llm not in (*LLM_MODES, "all"):
                 return self.json({"error": "ตัวเลือกไม่ถูกต้อง"}, 400)
             if not run_lock.acquire(blocking=False):
                 return self.json({"error": "มีงานกำลังรันอยู่ รอให้เสร็จก่อน (รันทีละงานเพื่อไม่ให้ GPU รับงานซ้อน)"}, 409)
