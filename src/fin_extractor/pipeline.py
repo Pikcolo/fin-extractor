@@ -468,10 +468,11 @@ class FinanceOCRPipeline:
             status=status, raw_text=raw_text,
             rejected=[RejectedValue(key=k, reason=why) for k, why in (self.last_rejected if self.strategy == "hybrid" else [])],
         )
-        return self.apply_model_decisions(self.apply_decision(result), raw_text)
+        return self.apply_decision(self.apply_model_decisions(result, raw_text))  # ถามโมเดลก่อน: decision engine อ่าน model_decisions เป็นสัญญาณ (เข้มขึ้นอย่างเดียว)
 
     def apply_model_decisions(self, result: ExtractionResult, raw_text: str | None) -> ExtractionResult:
-        """แนบคำตอบของ decision model (shadow: เพิ่ม ``model_decisions`` อย่างเดียว ไม่แตะ data/review/decision/status) ปิดอยู่หรือโมเดลล้ม = ผลเดิม."""
+        """แนบคำตอบของ decision model เป็น ``model_decisions`` (ไม่แตะ data/review/checks/status) ปิดอยู่หรือโมเดลล้ม = ผลเดิม
+        ส่วนสัญญาณ ``model_check`` ที่ decision engine ทำให้ confidence เข้มขึ้นหนึ่งขั้นเมื่อโมเดลตอบต่าง คำนวณในขั้น ``apply_decision``."""
         if self.model_decider is None:
             return result
         qs = decision_questions.build(result.data, raw_text, self.profiles, self.cfg, missing=result.missing_fields)

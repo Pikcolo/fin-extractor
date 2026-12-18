@@ -17,7 +17,7 @@ from ..schema import Confidence, DecisionSignals
 ORDER = {"low": 0, "medium": 1, "high": 2}
 
 
-def field_confidence(*, has_value: bool, signals: DecisionSignals, review_level: str | None, suggested: bool,
+def _base_confidence(*, has_value: bool, signals: DecisionSignals, review_level: str | None, suggested: bool,
                      unresolved: bool, resolved_conflict: bool) -> tuple[Confidence, list[str]]:
     """(ระดับ, เหตุผลที่ทำให้ต่ำ ว่างถ้าไม่ต่ำ) ``unresolved`` = M1 เลือกระหว่างสองค่าไม่ได้ · ``resolved_conflict`` = M1 เลือกได้จากกฎรายฟิลด์."""
     why: list[str] = []
@@ -41,6 +41,18 @@ def field_confidence(*, has_value: bool, signals: DecisionSignals, review_level:
     if corroborated and not resolved_conflict and signals.rule_llm != "conflict":
         return "high", []
     return "medium", []
+
+
+def field_confidence(*, has_value: bool, signals: DecisionSignals, review_level: str | None, suggested: bool,
+                     unresolved: bool, resolved_conflict: bool) -> tuple[Confidence, list[str]]:
+    """ระดับจากหลักฐานเดิม แล้ว decision model ตอบต่างจากค่าที่ระบบเลือก (``signals.model_check == "disagree"``) ลดลงหนึ่งขั้น (high→medium, medium→low)
+    ตรงกันหรือไม่ได้ถามไม่เปลี่ยนอะไร: สัญญาณนี้ทำให้เข้มขึ้นได้อย่างเดียว ไม่ผ่อนระดับ ความน่าจะเป็นของโมเดลยังไม่ได้ calibrate (docs/22)"""
+    level, why = _base_confidence(has_value=has_value, signals=signals, review_level=review_level, suggested=suggested,
+                                  unresolved=unresolved, resolved_conflict=resolved_conflict)
+    if signals.model_check == "disagree" and level != "low":
+        level = "medium" if level == "high" else "low"
+        why = [*why, "decision model ตอบต่างจากค่าที่ระบบเลือก (ทุกลำดับตัวเลือกตอบตรงกัน) ลดระดับลงหนึ่งขั้น"]
+    return level, why
 
 
 def lowest(levels: list[Confidence]) -> Confidence | None:

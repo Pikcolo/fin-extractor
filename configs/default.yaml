@@ -251,14 +251,17 @@ decision:
   mode: shadow
   disabled_rules: []      # ปิดกฎทีละข้อไว้ทำ ablation: tax_id_checksum date_valid amount_non_negative arithmetic written_amounts party_distinct
 
-# decision model (OpenThai-SystemOne, docs/08 และ docs/22): แนบคำตอบรายคำถามใน model_decisions แบบ shadow ไม่เปลี่ยน data/review/decision/status
+# decision model (OpenThai-SystemOne, docs/08 และ docs/22): แนบคำตอบรายคำถามใน model_decisions · ไม่เปลี่ยน data/review/checks/status
+# คำตอบที่ต่างจากค่าที่ระบบเลือก (ทุกลำดับตัวเลือกตอบตรงกัน) ทำให้ decision.fields[*] เข้มขึ้นหนึ่งขั้นเท่านั้น (signals.model_check) ตรงกันไม่ทำให้สูงขึ้น
 # ปิดเป็นค่าตั้งต้น: ผลเหมือนเดิมทุกไบต์ ไม่โหลดโมเดล · เปิดแล้วรันบน CPU (float32) ราว 3 วินาทีโหลด + ไม่กี่วินาทีต่อใบ (ผลลอง P0 บน 18 ใบ ดู docs/08 หัวข้อ 6b)
 # โหลดโมเดลด้วย scripts/setup/download_models.py --only systemone · ยังไม่ได้วัดความแม่นยำ (ไม่มีเฉลย) จึงเป็นสัญญาณให้คนดูเท่านั้น
 decision_model:
   enabled: false
   model: models/OpenThai-SystemOne
   device: cpu
-  tasks: [doc_type, name_only, missing_hint, unmapped_line]   # ปิดทีละงานได้ (ลบชื่อออก)
+  # ถามรายฟิลด์ด้วยคำถามที่ข้อความตอบได้ (docs/22): ปิดทีละงานได้ (ลบชื่อออก) · unmapped_line ปิดไว้: คำตอบพลิกตามลำดับ 9/35 ข้อบนสแกนจริง 18 ใบ
+  # date_kind ปิดไว้: บนสแกนจริง 18 ใบโมเดลตอบต่างจากวันที่ที่ระบบเลือก 12 จาก 15 ใบ (ตอบ due/other เป็นส่วนใหญ่) จนเตือนท่วม จึงยังไม่เชื่อถือคำถามนี้
+  tasks: [doc_type, name_only, money_label, tax_id_owner, invoice_no, missing_hint]
 
 # บริการ FastAPI (src/fin_extractor/api/)
 api:

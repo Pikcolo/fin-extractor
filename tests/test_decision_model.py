@@ -28,7 +28,7 @@ def cfg_with(**over):
 
 # ---- slice 1: schema ----
 def test_schema_version_bumped_and_model_decisions_dropped_when_empty():
-    assert SCHEMA_VERSION == "4.3"
+    assert SCHEMA_VERSION == "4.4"
     r = ExtractionResult(source_file="d.png", engine="x", data=InvoiceData(), status="ready")
     assert "model_decisions" not in json.loads(r.model_dump_json())
     r2 = r.model_copy(update={"model_decisions": [dm()]})
@@ -39,7 +39,7 @@ def test_schema_version_bumped_and_model_decisions_dropped_when_empty():
 def test_config_default_is_off_with_cpu_and_known_tasks():
     c = CFG["decision_model"]
     assert c["enabled"] is False and c["device"] == "cpu"
-    assert set(c["tasks"]) <= {"doc_type", "name_only", "missing_hint", "unmapped_line"}
+    assert set(c["tasks"]) <= {"doc_type", "name_only", "money_label", "tax_id_owner", "date_kind", "invoice_no", "missing_hint", "unmapped_line"}
 
 
 # ---- slice 2: questions ----
@@ -158,12 +158,15 @@ def test_disabled_leaves_the_result_exactly_as_before():
     assert _pipe(False).model_decider is None
 
 
-def test_enabled_attaches_decisions_without_touching_data_review_decision_or_status():
+def test_enabled_attaches_decisions_without_touching_data_review_checks_or_status():
     off = _pipe(False).process_raw("d.png", 1, RAW)
     on = _pipe(True, FakeBackend()).process_raw("d.png", 1, RAW)
     assert on.model_decisions and {d.task for d in on.model_decisions} >= {"doc_type"}
     a, b = json.loads(off.model_dump_json()), json.loads(on.model_dump_json())
     b.pop("model_decisions")
+    # decision (confidence รายฟิลด์) อาจเข้มขึ้นจากสัญญาณ model_check ได้อย่างเดียว: ตรวจใน tests/test_decision_model_fields.py
+    a.pop("decision", None)
+    b.pop("decision", None)
     assert a == b
 
 

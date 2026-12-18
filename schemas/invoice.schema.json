@@ -134,6 +134,17 @@
           "default": null,
           "description": "logprob ต่ำสุดของ token ของค่านี้ใน OCR · ยังไม่เก็บ (ต้อง OCR ใหม่บน GPU) จึงเป็น null เสมอ",
           "title": "Min Logprob"
+        },
+        "model_check": {
+          "default": "na",
+          "description": "decision model (shadow) ตอบคำถามรายฟิลด์ตรงกับค่าที่ระบบเลือกไหม · disagree = ทุกคำถามตอบต่างและตอบเหมือนกันทุกลำดับตัวเลือก (ทำให้ระดับเข้มขึ้นหนึ่งขั้น) · agree ไม่ทำให้ระดับสูงขึ้น · na = ไม่ได้ถาม/ไม่พอจะสรุป (ไม่มีคีย์ใน JSON)",
+          "enum": [
+            "agree",
+            "disagree",
+            "na"
+          ],
+          "title": "Model Check",
+          "type": "string"
         }
       },
       "title": "DecisionSignals",
@@ -667,6 +678,19 @@
           "title": "Agreed",
           "type": "boolean"
         },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "คำตอบที่ค่าของระบบบ่งชี้ (เช่น ช่อง total_amount → total_amount) ใช้เทียบว่าโมเดลตอบตรงกับที่ระบบเลือกไหม ไม่มี = ไม่ใช่คำถามเทียบค่า",
+          "title": "Expected"
+        },
         "model": {
           "title": "Model",
           "type": "string"
@@ -814,7 +838,7 @@
   },
   "properties": {
     "schema_version": {
-      "default": "4.3",
+      "default": "4.4",
       "title": "Schema Version",
       "type": "string"
     },

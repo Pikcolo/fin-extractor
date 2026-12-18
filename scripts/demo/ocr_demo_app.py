@@ -67,6 +67,7 @@ import comb_draw as CD  # noqa: E402  (scripts/demo/comb_draw.py)
 import review as R  # noqa: E402  (scripts/demo/review.py)
 import stage_details as SD  # noqa: E402  (scripts/demo/stage_details.py)
 from fin_extractor.decision_model import override as dm_override  # noqa: E402
+from fin_extractor.decision_model.questions import options as dm_options  # noqa: E402
 
 WORKER = Path(__file__).with_name("ocr_demo_worker.py")
 PAGE = Path(__file__).with_name("ocr_demo.html").read_bytes()  # อ่านครั้งเดียวตอนเริ่ม: สลับ git branch ขณะเซิร์ฟเวอร์รัน หน้าเว็บกับเซิร์ฟเวอร์ยังมาจากรุ่นเดียวกัน
@@ -689,7 +690,7 @@ def use_result(job: dict, mode: str) -> None:
                 {"rule": "มี check ที่ผ่านอย่างน้อย 1 ข้อ", "ok": any(c.passed is True for c in checks), "fail_to": "check"},
             ],
         })
-        set_stage(job, "decision", "done", SD.decision_view(out))
+        set_stage(job, "decision", "done", SD.decision_view(out, dm_options(cfg)))
         set_stage(job, "handoff", "done", SD.handoff_view(out, cfg, job["options"]["engine"], job_stage(job, "ocr")["data"]["sections"]))
         set_stage(job, "result", "done", {"json": out, "path": (d / "result.json").relative_to(ROOT).as_posix()})
         text_lines = job_stage(job, "text")["data"]["lines"]

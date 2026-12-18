@@ -19,4 +19,5 @@ class DecisionInput:
     status: str  # status เดิมของผล (ใช้เทียบ/ทำให้เข้มขึ้น ไม่ใช้ตัดสินค่า)
     candidates: dict[str, dict[str, Any]] = field(default_factory=dict)  # {คีย์: {"rules": ค่า, "llm": ค่า}} ว่าง = ไม่มีสองแหล่งแยกกัน (ใช้ review[*].independent แทน)
     rejected: list[RejectedValue] = field(default_factory=list)
+    model_checks: dict[str, str] = field(default_factory=dict)  # {คีย์: agree|disagree} จาก decision model (shadow) ว่าง = ไม่มี/ปิด (docs/22)
     today: date = field(default_factory=date.today)  # ส่งเข้ามาเพื่อให้ decide เป็น pure function (เทสต์กำหนดวันได้)

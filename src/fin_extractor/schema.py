@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
-SCHEMA_VERSION = "4.3"  # 4.3: model_decisions (optional: คำตอบของ decision model แบบ shadow ต่อคำถาม ไม่เปลี่ยน data/review/status ดู docs/22) · 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
+SCHEMA_VERSION = "4.4"  # 4.4: decision.fields[*].signals.model_check (optional: decision model ตอบตรง/ต่างจากค่าที่ระบบเลือก ทำให้ confidence เข้มขึ้นได้อย่างเดียว) · model_decisions[*].expected · 4.3: model_decisions (optional: คำตอบของ decision model แบบ shadow ต่อคำถาม ไม่เปลี่ยน data/review/status ดู docs/22) · 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
 _CENT = Decimal("0.01")
 
 
@@ -187,6 +187,15 @@ class DecisionSignals(BaseModel):
     cross_rules: Literal["pass", "fail", "na"] = Field("na", description="กฎข้ามฟิลด์ (check ผลรวม/VAT/ตัวอักษร) ที่ใช้ฟิลด์นี้ · pass = มี check ที่ยืนยันค่านี้ได้")
     rule_names: list[str] = Field(default_factory=list, description="ชื่อกฎที่ไม่ผ่าน (หรือที่ยืนยันค่านี้ เมื่อไม่มีกฎที่ไม่ผ่าน)")
     min_logprob: float | None = Field(None, description="logprob ต่ำสุดของ token ของค่านี้ใน OCR · ยังไม่เก็บ (ต้อง OCR ใหม่บน GPU) จึงเป็น null เสมอ")
+    model_check: Literal["agree", "disagree", "na"] = Field(
+        "na", description="decision model (shadow) ตอบคำถามรายฟิลด์ตรงกับค่าที่ระบบเลือกไหม · disagree = ทุกคำถามตอบต่างและตอบเหมือนกันทุกลำดับตัวเลือก (ทำให้ระดับเข้มขึ้นหนึ่งขั้น) · agree ไม่ทำให้ระดับสูงขึ้น · na = ไม่ได้ถาม/ไม่พอจะสรุป (ไม่มีคีย์ใน JSON)")
+
+    @model_serializer(mode="wrap")
+    def _drop_na_model_check(self, handler):
+        d = handler(self)
+        if d.get("model_check") == "na":
+            d.pop("model_check", None)
+        return d
 
 
 class FieldDecision(BaseModel):
@@ -220,6 +229,7 @@ class ModelDecision(BaseModel):
     abstain: float | None = Field(None, description="ความน่าจะเป็นของช่อง abstain ที่โมเดลรายงาน (สูงสุดจากทุกลำดับ) choice เท่านั้น")
     orders: int = Field(1, description="จำนวนลำดับตัวเลือกที่ถาม (ลำดับเปลี่ยนคำตอบได้ จึงถามหลายลำดับ)")
     agreed: bool = Field(True, description="ทุกลำดับเลือกตัวเลือกเดียวกันไหม False = คำตอบพลิกตามลำดับ ควรเชื่อน้อยลง")
+    expected: str | None = Field(None, description="คำตอบที่ค่าของระบบบ่งชี้ (เช่น ช่อง total_amount → total_amount) ใช้เทียบว่าโมเดลตอบตรงกับที่ระบบเลือกไหม ไม่มี = ไม่ใช่คำถามเทียบค่า")
     model: str
     instructions: str = Field("", description="คำถามที่ถามโมเดล")
     state: dict = Field(default_factory=dict, description="ข้อมูลที่ป้อนเข้าโมเดลจริง (ไว้ตรวจย้อนหลัง)")

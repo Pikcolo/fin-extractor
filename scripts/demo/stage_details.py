@@ -16,23 +16,25 @@ from fin_extractor.sections.reread import reread_config, tax_id_findings
 LEVELS = ("high", "medium", "low")
 
 
-def model_decisions_view(out: dict[str, Any]) -> dict[str, Any]:
+def model_decisions_view(out: dict[str, Any], labels: dict[str, str] | None = None) -> dict[str, Any]:
     """คำตอบของ decision model (OpenThai-SystemOne, shadow ดู docs/22) ตามที่อยู่ใน ``result.model_decisions`` ไม่คำนวณเอง."""
     ds = out.get("model_decisions") or []
     if not ds:
         return {"present": False, "why": "ไม่มีคำตอบจาก decision model: ปิดอยู่ (decision_model.enabled เป็น false ใน configs/default.yaml หรือไม่ได้ติ๊กเปิดตอนเริ่มงาน) "
                                          "โมเดลล้ม หรือไม่มีคำถามที่ถามได้ในใบนี้"}
-    data = out.get("data") or {}
-    rules = {"document_type": data.get("document_type")}
+    labels = labels or {}
     rows = [{"task": d["task"], "key": d["key"], "type": d["type"], "answer": d["answer"], "probability": d["probabilities"].get(d["answer"]),
              "top": sorted(d["probabilities"].items(), key=lambda kv: -kv[1])[:3], "agreed": d.get("agreed", True), "orders": d.get("orders", 1),
-             "abstain": d.get("abstain"), "rules_value": rules.get(d["key"]) if d["task"] == "doc_type" else None, "model": d.get("model"),
-             "instructions": d.get("instructions", "")} for d in ds]
-    return {"present": True, "rows": rows, "counts": {"total": len(rows), "disagree": sum(not r["agreed"] for r in rows)}}
+             "abstain": d.get("abstain"), "expected": d.get("expected"), "matches": None if d.get("expected") is None else d["answer"] == d["expected"],
+             "answer_th": labels.get(d["answer"]) if d["task"] == "doc_type" else None,  # ชื่อไทยของชนิดจาก config เฉพาะที่ส่งมา ไม่แปลเอง
+             "expected_th": labels.get(d.get("expected")) if d["task"] == "doc_type" and d.get("expected") else None,
+             "model": d.get("model"), "instructions": d.get("instructions", "")} for d in ds]
+    return {"present": True, "rows": rows,
+            "counts": {"total": len(rows), "disagree": sum(not r["agreed"] for r in rows), "mismatch": sum(r["matches"] is False for r in rows)}}
 
 
-def decision_view(out: dict[str, Any]) -> dict[str, Any]:
-    return {**_rule_decision_view(out), "model": model_decisions_view(out)}
+def decision_view(out: dict[str, Any], labels: dict[str, str] | None = None) -> dict[str, Any]:
+    return {**_rule_decision_view(out), "model": model_decisions_view(out, labels)}
 
 
 def _rule_decision_view(out: dict[str, Any]) -> dict[str, Any]:

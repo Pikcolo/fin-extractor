@@ -86,9 +86,9 @@ def test_decision_view_carries_model_section_even_without_rule_decision_block():
     rows = v["model"]["rows"]
     assert [r["task"] for r in rows] == ["doc_type", "missing_hint"]
     assert rows[0]["answer"] == "tax_invoice" and rows[0]["probability"] == 0.6 and rows[0]["agreed"] is False
-    assert rows[0]["rules_value"] == "receipt" and rows[1]["rules_value"] is None
+    assert rows[0]["expected"] is None and rows[0]["matches"] is None  # คำถามที่ไม่ได้ส่ง expected มา = ไม่เทียบ
     assert [k for k, _ in rows[0]["top"]] == ["tax_invoice", "b", "c"]
-    assert v["model"]["counts"] == {"total": 2, "disagree": 1}
+    assert v["model"]["counts"] == {"total": 2, "disagree": 1, "mismatch": 0}
 
 
 def test_model_section_explains_absence_instead_of_inventing():
@@ -102,3 +102,21 @@ def test_handoff_queue_items_include_model_hints_when_present():
     cfg = {"api": {}, "preprocessing": {"min_long_side": 1600}}
     [item] = SD.handoff_view(out, cfg, "openthai", [])["review_queue"]
     assert item["model_hints"] == [{"task": "missing_hint", "key": "total_amount", "answer": "107.00", "probability": 0.9, "agreed": True}]
+
+
+def test_model_rows_show_expected_and_whether_the_model_matched_the_system():
+    out = _out(decision=False)
+    out["model_decisions"] = [_md("money_label", "total_amount", "total_amount", expected="total_amount"),
+                              _md("money_label", "vat_amount", "other_money", expected="vat_amount"),
+                              _md("missing_hint", "total_amount", "107.00")]
+    rows = SD.decision_view(out)["model"]["rows"]
+    assert [(r["expected"], r["matches"]) for r in rows] == [("total_amount", True), ("vat_amount", False), (None, None)]
+    assert SD.decision_view(out)["model"]["counts"]["mismatch"] == 1
+
+
+def test_doc_type_answer_keeps_the_key_and_adds_the_thai_label_from_config():
+    out = _out(decision=False)
+    out["model_decisions"] = [_md("doc_type", "document_type", "invoice", expected="receipt")]
+    row = SD.decision_view(out, {"invoice": "ใบแจ้งหนี้", "receipt": "ใบเสร็จ"})["model"]["rows"][0]
+    assert row["task"] == "doc_type" and row["answer"] == "invoice" and row["answer_th"] == "ใบแจ้งหนี้" and row["expected_th"] == "ใบเสร็จ"
+    assert SD.decision_view(out)["model"]["rows"][0]["answer_th"] is None  # ไม่ส่งป้ายมา = ไม่แปลเอง

@@ -150,6 +150,8 @@ ExtractionResult                     ผลของ 1 หน้า
 }
 ```
 
+**schema 4.4** เพิ่ม `decision.fields[*].signals.model_check` (agree/disagree ไม่มีคีย์เมื่อ na: decision model ตอบตรง/ต่างจากค่าที่ระบบเลือก ทำให้ระดับเข้มขึ้นหนึ่งขั้นเมื่อ disagree เท่านั้น) และ `model_decisions[*].expected` ([22](22-decision-model-plan.md))
+
 **schema 4.3** เพิ่ม `model_decisions` แบบ optional (คำตอบของ decision model แบบ shadow: task, key, answer, probabilities, agreed ฯลฯ ไม่มีคีย์เมื่อปิดหรือว่าง ไม่เปลี่ยน `data`/`review`/`status` ดู [22](22-decision-model-plan.md))
 
 **schema 4.2** เพิ่มบล็อก `decision` แบบ optional (ไม่ใช่ breaking: ไม่มีคีย์ = ปิดอยู่หรือไฟล์ก่อน 4.2) = ผลของ decision engine (`src/fin_extractor/decision/`, `pipeline.apply_decision` หรือคำสั่ง `python -m fin_extractor decide <ไฟล์หรือโฟลเดอร์ผล>`):

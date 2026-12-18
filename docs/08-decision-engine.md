@@ -101,7 +101,7 @@ flowchart TD
 
 ## 6c. ต่อเข้า pipeline แล้ว (2026-12-18)
 
-P2 (shadow) ทำแล้วบน branch ปัจจุบันภายใต้ชื่อ `decision_model/` และ `ExtractionResult.model_decisions` (schema 4.3) ไม่ใช่ `decision/` ที่เป็นกฎล้วน รายละเอียดและผลบนสแกนจริง 18 ใบดู [22](22-decision-model-plan.md) งานที่ถาม: `doc_type` (T1) · `name_only` (T2 แบบแคบ) · `missing_hint` (T3 ตามแบบ `exp/decision-engine` ไม่ใช่ "ป้ายกำกวม" ในตาราง T3) · `unmapped_line` (T4) · **ยังไม่ทำ:** P4 (เติมค่าลง `data`), T5/T6, ตั้งเกณฑ์จากผลวัด · ปิดเป็นค่าตั้งต้น (`decision_model.enabled: false`)
+P2 (shadow) ทำแล้วบน branch ปัจจุบันภายใต้ชื่อ `decision_model/` และ `ExtractionResult.model_decisions` (schema 4.3) ไม่ใช่ `decision/` ที่เป็นกฎล้วน รายละเอียดและผลบนสแกนจริง 18 ใบดู [22](22-decision-model-plan.md) งานที่ถาม: `doc_type` (T1) · `name_only` (T2 แบบแคบ) · `missing_hint` (T3 ตามแบบ `exp/decision-engine` ไม่ใช่ "ป้ายกำกวม" ในตาราง T3) · `unmapped_line` (T4) · รอบสอง: ถามรายฟิลด์ (`money_label`, `tax_id_owner`, `invoice_no`) และใช้ผลเป็นสัญญาณลดระดับ confidence ได้อย่างเดียว (22) · **ยังไม่ทำ:** P4 (เติมค่าลง `data`), T5/T6, ตั้งเกณฑ์จากผลวัด · ปิดเป็นค่าตั้งต้น (`decision_model.enabled: false`)
 
 ## 7. แผนเป็นขั้น (draft: ยังไม่ทำ)
 

@@ -95,7 +95,7 @@ def decide(inp: DecisionInput, cfg: dict[str, Any], mode: str | None = None) -> 
             suggested = None  # เสนอค่าที่มีอยู่แล้ว = ไม่ใช่คำแนะนำ
 
         signals = DecisionSignals(
-            ocr_agree=ocr_signal(review), rule_llm=merge.rule_llm, field_rules=field_sig,
+            ocr_agree=ocr_signal(review), rule_llm=merge.rule_llm, field_rules=field_sig, model_check=inp.model_checks.get(key, "na"),
             cross_rules=_signal(cross_passed, cross_failed),
             rule_names=[*failed, *cross_failed] if (failed or cross_failed) else [*passed, *cross_passed])
         conf, why = field_confidence(

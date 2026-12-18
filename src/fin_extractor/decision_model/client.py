@@ -97,9 +97,10 @@ class Decider:
         picks = {max(p, key=p.get) for p, _a in runs}
         return ModelDecision(task=q["task"], key=q["key"], type="choice", answer=max(avg, key=avg.get),
                              probabilities={k: round(v, 4) for k, v in avg.items()}, abstain=round(max(a for _p, a in runs), 4),
-                             orders=len(runs), agreed=len(picks) == 1, model=self.backend.name, state=q["state"], instructions=q["instructions"])
+                             orders=len(runs), agreed=len(picks) == 1, expected=q.get("expected"), model=self.backend.name, state=q["state"],
+                             instructions=q["instructions"])
 
     def _noul(self, q: dict, p: float) -> ModelDecision:
         return ModelDecision(task=q["task"], key=q["key"], type="noul", answer="yes" if p >= 1 - p else "no",
                              probabilities={"yes": round(p, 4), "no": round(1 - p, 4)}, orders=1, agreed=True,
-                             model=self.backend.name, state=q["state"], instructions=q["instructions"])
+                             expected=q.get("expected"), model=self.backend.name, state=q["state"], instructions=q["instructions"])

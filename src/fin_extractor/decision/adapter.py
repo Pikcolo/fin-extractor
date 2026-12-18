@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from ..decision_model.checks import model_checks
 from ..doctypes import GENERIC_PROFILE, Profile, load_profiles
 from ..schema import ExtractionResult
 from ..validation.evidence import flatten
@@ -27,7 +28,8 @@ def profile_of(res: ExtractionResult, cfg: dict[str, Any]) -> Profile:
 def from_result(res: ExtractionResult, cfg: dict[str, Any], candidates: dict[str, dict[str, Any]] | None = None,
                 today: date | None = None) -> DecisionInput:
     return DecisionInput(profile=profile_of(res, cfg), data=res.data, checks=res.checks, review=res.review, status=res.status,
-                         candidates=candidates or {}, rejected=res.rejected, today=today or date.today())
+                         candidates=candidates or {}, rejected=res.rejected, today=today or date.today(),
+                         model_checks=model_checks(res.model_decisions))
 
 
 def sibling_path(path: Path, source: str) -> Path | None:
