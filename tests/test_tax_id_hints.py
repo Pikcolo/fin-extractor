@@ -110,3 +110,11 @@ def test_a_valid_id_in_the_first_block_is_kept_over_a_later_one():
 
 def test_llm_is_told_not_to_complete_a_short_id():
     assert "ห้ามเติมหลักเอง" in EXTRACTION_SYSTEM_PROMPT
+
+
+def test_check_digit_matches_hand_computed_vector():
+    # Σ d[i]*(13-i) สำหรับ 123456789012 = 352 = 11*32 → (11-0)%10 = 1 (คำนวณมือ ไม่ผ่านโค้ด)
+    from fin_extractor.validation.tax_id import check_digit
+
+    assert check_digit("123456789012") == check_digit([1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2]) == 1
+    assert is_valid_thai_tax_id("1234567890121")

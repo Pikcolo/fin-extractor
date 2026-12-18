@@ -132,7 +132,7 @@ def _is_grounded(key: str, value: Any, text: str, squashed: str,
     return None  # document_type, branch, items[].description: ค่าถูกแปลง/ประกอบจากหลายบรรทัด ไม่ใช่ข้อความตรง ๆ
 
 
-def _show(v: Any) -> str:
+def show_value(v: Any) -> str:
     return v.isoformat() if isinstance(v, date) else str(v)
 
 
@@ -216,7 +216,7 @@ def build_field_evidence(
         fmt = is_valid_thai_tax_id(value) if key.endswith("tax_id") or kinds.get(key) == "tax_id" else None
         grounded = _is_grounded(key, value, text, squashed, numbers, percents, dates, tax_ids, kinds)
         ev = FieldEvidence(
-            level="unverified", value=_show(value), format_valid=fmt,
+            level="unverified", value=show_value(value), format_valid=fmt,
             checks_passed=passed.get(key, []), checks_failed=failed.get(key, []),
             grounded=grounded, sources_agree=agree.get(key),
             handwritten=True if key in handwritten else None, source=sources.get(key),

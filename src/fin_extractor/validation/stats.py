@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .evidence_report import generic_key
-from .tax_id import is_valid_thai_tax_id
+from .tax_id import check_digit, is_valid_thai_tax_id
 
 Z95 = 1.96
 TAX_ID_FIELDS = {"vendor.tax_id", "buyer.tax_id"}
@@ -37,8 +37,7 @@ def wilson(k: int, n: int, z: float = Z95) -> tuple[float, float] | None:
 
 
 def _with_check_digit(first12: list[int]) -> list[int]:
-    s = sum(d * (13 - i) for i, d in enumerate(first12))
-    return first12 + [(11 - s % 11) % 10]
+    return first12 + [check_digit(first12)]
 
 
 @lru_cache(maxsize=4)

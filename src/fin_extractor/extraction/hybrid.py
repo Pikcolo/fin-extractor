@@ -12,11 +12,10 @@ remark ใช้ของ rules เท่านั้น (LLM ไม่ถูก
 from __future__ import annotations
 
 from collections.abc import Callable, Collection
-from datetime import date
 
 from ..doctypes import DOC_PREFIX, Profile
 from ..schema import CORE_AMOUNT_KEYS, InvoiceData, ValidationCheck
-from ..validation.evidence import agree_value, comparable, field_grounding, flatten, valid_branch
+from ..validation.evidence import agree_value, comparable, field_grounding, flatten, show_value, valid_branch
 from ..validation.scoring import _get, missing_fields
 from ..validation.tax_id import is_valid_thai_tax_id
 
@@ -43,13 +42,9 @@ def unresolved_keys(
     return list(dict.fromkeys(keys))
 
 
-def _show(v) -> str:
-    return v.isoformat() if isinstance(v, date) else str(v)
-
-
 def known_context(rules: InvoiceData, unresolved: Collection[str]) -> dict[str, str]:
     """ค่าที่ rules ได้และไม่ติดใจ — ส่งให้ LLM เป็นบริบท (ไม่รวมรายการ/หมายเหตุที่ยาว)."""
-    return {k: _show(v) for k, v in flatten(rules).items()
+    return {k: show_value(v) for k, v in flatten(rules).items()
             if k not in unresolved and not k.startswith(("items[", *SKIP_PREFIXES))}
 
 

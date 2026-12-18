@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any
 
 from ...schema import InvoiceData, ValidationCheck
+from ...validation.checks import amounts_close
 from ..normalize import normalize
 from .registry import Ctx, Finding, rule
 
@@ -16,10 +17,6 @@ WRITTEN = ("amount_in_words", "income_rows_sum")
 
 def _fmt(v: Decimal) -> str:
     return str(v.quantize(Decimal("0.01")))
-
-
-def _close(a: Decimal, b: Decimal, tol: Decimal) -> bool:
-    return abs(a - b) <= tol
 
 
 def amount_suggestions(d: InvoiceData, ctx: Ctx) -> dict[str, str]:
@@ -33,7 +30,7 @@ def amount_suggestions(d: InvoiceData, ctx: Ctx) -> dict[str, str]:
     # ฐานก่อน VAT ตามที่ validation/checks.py ข้อ 4 ใช้: amount_before_vat ถ้ามี ไม่งั้น subtotal (ไม่มีส่วนลด และไม่เท่ายอดรวม = ราคารวม VAT แล้ว ไม่ใช่ฐาน)
     if d.amount_before_vat is not None:
         bkey, b = "amount_before_vat", d.amount_before_vat
-    elif d.subtotal is not None and not d.discount and (t is None or not _close(d.subtotal, t, ctx.tol)):
+    elif d.subtotal is not None and not d.discount and (t is None or not amounts_close(d.subtotal, t, ctx.tol)):
         bkey, b = "subtotal", d.subtotal
     else:
         bkey, b = "amount_before_vat", None
@@ -44,10 +41,10 @@ def amount_suggestions(d: InvoiceData, ctx: Ctx) -> dict[str, str]:
         out["vat_amount"] = _fmt(t - nt - b)
     elif v is not None and t is not None and b is None:
         out["amount_before_vat"] = _fmt(t - nt - v)
-    elif b is not None and v is not None and t is not None and not _close(b + v + nt, t, ctx.tol):
-        bv_ok = _close(v, b * rate, ctx.tol)  # ก่อน VAT กับ VAT สอดคล้องกันเอง → ยอดรวมน่าจะผิด
-        bt_ok = _close(t - nt, b * (1 + rate), ctx.tol)  # ก่อน VAT กับยอดรวมสอดคล้องกัน → VAT น่าจะผิด
-        vt_ok = rate > 0 and _close(t - nt, v / rate * (1 + rate), ctx.tol)  # VAT กับยอดรวมสอดคล้องกัน → ก่อน VAT น่าจะผิด
+    elif b is not None and v is not None and t is not None and not amounts_close(b + v + nt, t, ctx.tol):
+        bv_ok = amounts_close(v, b * rate, ctx.tol)  # ก่อน VAT กับ VAT สอดคล้องกันเอง → ยอดรวมน่าจะผิด
+        bt_ok = amounts_close(t - nt, b * (1 + rate), ctx.tol)  # ก่อน VAT กับยอดรวมสอดคล้องกัน → VAT น่าจะผิด
+        vt_ok = rate > 0 and amounts_close(t - nt, v / rate * (1 + rate), ctx.tol)  # VAT กับยอดรวมสอดคล้องกัน → ก่อน VAT น่าจะผิด
         if sum([bv_ok, bt_ok, vt_ok]) == 1:
             if bv_ok:
                 out["total_amount"] = _fmt(b + v + nt)

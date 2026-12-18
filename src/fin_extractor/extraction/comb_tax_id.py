@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
+from ..decision.normalize import thai_to_arabic_digits
 from ..schema import IndependentEvidence
 from ..validation.tax_id import is_valid_thai_tax_id
 from .patterns import normalize_tax_id
@@ -43,15 +44,10 @@ def read_comb_row(has_digit: list[bool], row_img, reader: Callable[[object], str
     if not any(has_digit):
         return CombRead(None, [], True, n_cells=len(has_digit))
     text = (reader(row_img) or "").strip()
-    digits = re.sub(r"\D", "", normalize_digits_th(text))
+    digits = re.sub(r"\D", "", thai_to_arabic_digits(text))
     if len(digits) == len(has_digit):
         return CombRead(digits, [], False, text, n_cells=len(has_digit))
     return CombRead(None, [i for i, h in enumerate(has_digit) if not h], False, text, n_cells=len(has_digit))
-
-
-def normalize_digits_th(text: str) -> str:
-    """เลขไทย ๐-๙ → 0-9 (ตัวอ่านอาจตอบเลขไทย)."""
-    return text.translate(str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789"))
 
 
 def read_page_combs(img, reader: Callable[[object], str], patterns=None, read_labels: bool = False, min_cells: int | None = None) -> list[CombRead | None]:

@@ -10,8 +10,13 @@
 from __future__ import annotations
 
 
+def check_digit(first12) -> int:
+    """หลักที่ 13 จาก 12 หลักแรก (ลำดับของ int หรือสตริงตัวเลข)."""
+    total = sum(int(d) * (13 - i) for i, d in enumerate(first12))
+    return (11 - total % 11) % 10
+
+
 def is_valid_thai_tax_id(tax_id: str | None) -> bool:
     if not tax_id or len(tax_id) != 13 or not tax_id.isdigit():
         return False
-    total = sum(int(tax_id[i]) * (13 - i) for i in range(12))
-    return (11 - total % 11) % 10 == int(tax_id[12])
+    return check_digit(tax_id[:12]) == int(tax_id[12])

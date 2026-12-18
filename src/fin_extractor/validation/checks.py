@@ -18,7 +18,7 @@ from .tax_id import is_valid_thai_tax_id
 from .thai_amount import words_to_amount
 
 
-def _close(a: Decimal, b: Decimal, tol: Decimal) -> bool:
+def amounts_close(a: Decimal, b: Decimal, tol: Decimal) -> bool:
     return abs(a - b) <= tol
 
 
@@ -73,7 +73,7 @@ def _run_all_checks(
                         d.amount_before_vat + d.non_taxable_amount))
     if item_amounts and targets:
         s = sum(item_amounts)
-        matched = [f for fs, _n, v in targets if _close(s, v, tol) for f in fs]
+        matched = [f for fs, _n, v in targets if amounts_close(s, v, tol) for f in fs]
         add("items_sum", bool(matched), f"sum(items)={s} vs {' / '.join(f'{n} {v}' for _fs, n, v in targets)}",
             [*item_fields, *dict.fromkeys(matched or [f for fs, _n, _v in targets for f in fs])])
     else:
@@ -84,7 +84,7 @@ def _run_all_checks(
         net = d.subtotal - d.discount
         candidates = [(n, v) for n, v in (("amount_before_vat", d.amount_before_vat),
                                           ("total_amount", d.total_amount)) if v is not None]
-        matched = [n for n, v in candidates if _close(net, v, tol)]
+        matched = [n for n, v in candidates if amounts_close(net, v, tol)]
         add("discount", bool(matched) if candidates else None,
             f"{d.subtotal} - {d.discount} = {net} vs {[str(v) for _, v in candidates]}",
             ["subtotal", "discount", *(matched or [n for n, _ in candidates])] if candidates else [])
@@ -94,13 +94,13 @@ def _run_all_checks(
     base_name, base = ("amount_before_vat", d.amount_before_vat) if d.amount_before_vat is not None else (None, None)
     if base is None and d.subtotal is not None:
         net = d.subtotal - (d.discount or 0)
-        if d.total_amount is None or not _close(net, d.total_amount, tol):
+        if d.total_amount is None or not amounts_close(net, d.total_amount, tol):
             base_name, base = "subtotal", net
     if None not in (base, d.vat_amount, d.total_amount):
         exempt = d.non_taxable_amount or 0  # ยอดที่ไม่เสียภาษีอยู่ในยอดรวมแต่ไม่อยู่ในฐาน VAT
         s = base + d.vat_amount + exempt
         used = [base_name, *(["discount"] if base_name == "subtotal" and d.discount else []), *(["non_taxable_amount"] if exempt else [])]
-        add("before_vat_plus_vat", _close(s, d.total_amount, tol),
+        add("before_vat_plus_vat", amounts_close(s, d.total_amount, tol),
             f"{base} + {d.vat_amount}{f' + {exempt}' if exempt else ''} = {s} vs {d.total_amount}", [*used, "vat_amount", "total_amount"])
     else:
         add("before_vat_plus_vat", None, "ข้อมูลไม่ครบ")
@@ -119,7 +119,7 @@ def _run_all_checks(
             expected = expected.quantize(Decimal("0.01"))
         # vat_rate เป็น input ของสูตรเฉพาะเมื่อเอกสารระบุเอง ถ้าใช้ค่าตั้งต้นของระบบก็ไม่ได้ยืนยันค่าที่อ่านมา
         used = ["vat_amount", *([base_name] if base_name else []), *(["vat_rate"] if d.vat_rate else [])]
-        add("vat_rate", _close(d.vat_amount, expected, tol) if expected is not None else None,
+        add("vat_rate", amounts_close(d.vat_amount, expected, tol) if expected is not None else None,
             f"expected {expected} at {rate:.0%}, got {d.vat_amount}", used if expected is not None else [])
 
     # 6) วันที่สมเหตุสมผล
@@ -161,7 +161,7 @@ def amount_in_words(d: InvoiceData, words: Collection[tuple[str, str]], tol: flo
         if parsed is None:
             details.append(f"{text_key}: อ่านตัวอักษรเป็นจำนวนเงินไม่ได้ ({text})")
             continue
-        ok = _close(parsed, _dec(money), tol)
+        ok = amounts_close(parsed, _dec(money), tol)
         results.append(ok)
         used += [text_key, money_key]
         details.append(f"{text_key} = {parsed} {'ตรงกับ' if ok else 'ไม่ตรงกับ'} {money_key} = {money}")
@@ -190,5 +190,5 @@ def income_rows_sum(lines: list[str], d: InvoiceData, paid_key: str = "document_
     detail = f"แถวรายการ {len(rows)} แถว รวมจ่าย {sp} ภาษี {st}"
     if paid in (None, "") or tax in (None, ""):
         return ValidationCheck(name="income_rows_sum", passed=None, detail=detail + " · ไม่มียอดรวมให้เทียบ")
-    ok = _close(sp, _dec(paid), tol) and _close(st, _dec(tax), tol)
+    ok = amounts_close(sp, _dec(paid), tol) and amounts_close(st, _dec(tax), tol)
     return ValidationCheck(name="income_rows_sum", passed=ok, detail=f"{detail} เทียบยอดรวม {paid} / {tax}", fields=[paid_key, tax_key])
