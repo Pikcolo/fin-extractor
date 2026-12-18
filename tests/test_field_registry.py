@@ -89,3 +89,18 @@ def test_demo_page_has_a_label_for_every_core_field():
 def test_amount_keys_are_decimals_in_the_models():
     d = InvoiceData(**{k: Decimal("1.00") for k in MONEY_KEYS})
     assert all(getattr(d, k) == Decimal("1.00") for k in MONEY_KEYS)
+
+
+def test_published_json_schema_matches_model():
+    """schemas/invoice.schema.json ต้อง export ใหม่ (fin-extractor schema) ทุกครั้งที่แก้โมเดลหรือขึ้น SCHEMA_VERSION."""
+    from fin_extractor.schema import ExtractionResult
+
+    published = json.loads((ROOT / "schemas" / "invoice.schema.json").read_text(encoding="utf-8"))
+    assert published == ExtractionResult.model_json_schema()
+
+
+def test_readme_names_current_schema_version():
+    from fin_extractor.schema import SCHEMA_VERSION
+
+    intro = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()[3]
+    assert f"schema {SCHEMA_VERSION}" in intro

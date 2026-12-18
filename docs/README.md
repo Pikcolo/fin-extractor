@@ -31,6 +31,7 @@
 | ลายมือและ confidence รายฟิลด์ (ทำแล้ว: กฎ corroboration, `review.independent`, decision แบบกฎ · draft ยังไม่ทำ: ตัวตรวจลายมือ, `model_conf`) | [07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md) |
 | แผน TDD ของ FastAPI service (seam, ข้อควรระวัง RQ บน Windows, ค่าที่ผู้ใช้เลือก) | [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md) |
 | แผนปิดช่องว่างกับโจทย์ 5 เฟส (async + webhook · Dockerfile · วัดผล): ทำครบแล้ว เก็บเป็นประวัติและที่มาของค่าในคอมเมนต์ config | [18-roadmap-gap-plan.md](18-roadmap-gap-plan.md) |
+| แผนกัน `schemas/invoice.schema.json` และ README ล้าหลังเวอร์ชันใน `schema.py` (งานทดลองใช้ skill `.claude/skills/feature-workflow`) | [19-schema-drift-guard-plan.md](19-schema-drift-guard-plan.md) |
 | **draft** Decision *model* (Jev / Laya / OpenThai-SystemOne): พักไว้ โค้ดอยู่บน branch `exp/decision-engine` ไม่ใช่ตัวเดียวกับ decision แบบกฎใน 16 | [08-decision-engine.md](08-decision-engine.md) |
 | เอกสารการเงินไทยมีข้อมูลอะไรบ้าง: ค้นคว้าและเทียบกับระบบ | [12-document-fields-research.md](12-document-fields-research.md) |
 | **draft** แผนวัดความถูกต้องรายฟิลด์โดยไม่มีเฉลยทำมือ (หลักฐาน 4 ชั้น · ขั้น 2–4 ทำแล้ว · ขั้น 1, 5, 6 ยังไม่ทำ) | [draft-14-field-accuracy-no-labels-plan.md](draft-14-field-accuracy-no-labels-plan.md) |
