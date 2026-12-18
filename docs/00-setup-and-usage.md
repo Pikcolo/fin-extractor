@@ -35,6 +35,19 @@ pytest                                                                     # ต
   (PowerShell: `$env:PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK = "True"`)
 - Windows: ใส่ `-X utf8` (`python -X utf8 -m fin_extractor ...`) ถ้าคอนโซลแสดงภาษาไทยเพี้ยนหรือ error `charmap`
 
+### โหลดโมเดล (สคริปต์เดียว)
+
+โมเดลไม่อยู่ใน git (`models/**` ถูก ignore) ใช้สคริปต์นี้โหลดจาก Hugging Face ลง `models/` ตามตำแหน่งที่ `configs/default.yaml` ชี้:
+
+```powershell
+python scripts/setup/download_models.py --list      # ดูว่ามีอะไรแล้ว ขนาดเท่าไร (ไม่โหลด)
+python scripts/setup/download_models.py             # openthai (2.6 GB) + openthai-text (9 MB) ที่ service ต้องใช้
+python scripts/setup/download_models.py --all       # รวม systemone (1.5 GB, decision model ทดลอง docs/08)
+python scripts/setup/download_models.py --ollama    # ดึง LLM สกัด qwen2.5:3b ผ่าน ollama ด้วย (ต้องติดตั้ง Ollama ก่อน)
+```
+
+ข้ามตัวที่มีไฟล์ครบแล้ว (`--force` โหลดใหม่ · `--dry-run` ดูแผนเฉย ๆ) ต้องมี `huggingface_hub` (มากับ `pip install -e ".[openthai]"`) ไม่รวม torch/paddlepaddle (ต้องเลือกให้ตรง CUDA ของเครื่อง ดูตารางด้านล่าง) และโมเดล Paddle (paddleocr โหลดเองลง `models/paddlex/` ครั้งแรกที่ใช้) ขนาดในตารางวัดจากเครื่องผู้พัฒนา **ยังไม่ได้ทดสอบการดาวน์โหลดจริงด้วยสคริปต์นี้** (ตรวจแล้วเฉพาะ `--list` กับเทสต์ที่ฉีดตัวโหลดปลอม)
+
 ### ส่วนเสริม (ตามที่จะใช้)
 
 | สิ่งที่ต้องมี | ใช้กับ | ติดตั้ง |

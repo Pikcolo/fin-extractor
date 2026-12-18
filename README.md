@@ -30,6 +30,7 @@ pip install paddlepaddle                                                        
 
 pip install -e ".[all]"
 pytest                                    # ต้องผ่านทั้งหมด (ไม่ต้องใช้ GPU / Ollama / ข้อมูล)
+python scripts/setup/download_models.py   # โหลดโมเดล OCR (ไม่อยู่ใน git) ดู docs/00 "โหลดโมเดล"
 ```
 
 `.[all]` = paddle + vlm + pytest ยังไม่รวมตัวอ่านค่าตั้งต้น OpenThai (torch + `.[openthai]` + โมเดล) และ `onnxruntime` ของชั้นตรวจความครบ ลงตามตาราง "ส่วนเสริม" ใน [docs/00-setup-and-usage.md](docs/00-setup-and-usage.md)
