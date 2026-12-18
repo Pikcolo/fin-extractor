@@ -29,6 +29,17 @@ KNOWN_CHECKS = ("vendor_tax_id_checksum", "buyer_tax_id_checksum", "items_sum", 
 DOC_PREFIX = "document_fields."
 
 
+def get_field(d: Any, key: str, *, strict: bool = True) -> Any:
+    """ค่าของ field แบบ ``vendor.name`` หรือ ``document_fields.total_paid`` (ฟิลด์ประจำชนิดอยู่ใน dict ไม่มีคีย์ = None).
+    strict=True: key ที่ไม่มีในโมเดลโยน AttributeError (สถานะ/ความครบ: key ผิดต้องไม่เงียบ) · strict=False: ได้ None (check ที่ถือว่า "ข้อมูลไม่ครบ")."""
+    if key.startswith(DOC_PREFIX):
+        return d.document_fields.get(key[len(DOC_PREFIX):])
+    obj = d
+    for part in key.split("."):
+        obj = getattr(obj, part) if strict else getattr(obj, part, None)
+    return obj
+
+
 def squash(text: str) -> str:
     """ตัดช่องว่างทุกชนิดและ ``|`` แล้วทำเป็นตัวพิมพ์เล็ก — OCR ไทยแทรกช่องว่างกลางคำได้."""
     return "".join(str(text).replace("|", " ").split()).casefold()

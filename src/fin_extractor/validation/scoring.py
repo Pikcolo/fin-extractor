@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Literal
 
-from ..doctypes import DOC_PREFIX, KEY_FIELDS
+from ..doctypes import KEY_FIELDS, get_field
 from ..schema import InvoiceData, ValidationCheck
 
 
@@ -23,20 +23,10 @@ CORROBORATING_CHECKS = {
 Status = Literal["ready", "check", "incomplete"]
 
 
-def _get(d: InvoiceData, dotted: str):
-    """ค่าของ field แบบ ``vendor.name`` หรือ ``document_fields.total_paid`` (ฟิลด์ประจำชนิดอยู่ใน dict)."""
-    if dotted.startswith(DOC_PREFIX):
-        return d.document_fields.get(dotted[len(DOC_PREFIX):])
-    obj = d
-    for part in dotted.split("."):
-        obj = getattr(obj, part)
-    return obj
-
-
 def missing_fields(
     d: InvoiceData, not_applicable: Collection[str] = (), required: Collection[str] = KEY_FIELDS
 ) -> list[str]:
-    return [f for f in required if f not in not_applicable and _get(d, f) in (None, "")]
+    return [f for f in required if f not in not_applicable and get_field(d, f) in (None, "")]
 
 
 def uncorroborated(handwritten: list[str], checks: list[ValidationCheck]) -> list[str]:
@@ -64,7 +54,7 @@ def decide_status(
     - check: กรณีอื่น (มีช่องขัดแย้ง/หาไม่เจอ หรือ field ที่อ่านจากลายมือไม่มี check ยืนยัน) → ดูช่องที่ไฮไลต์
     """
     missing = missing_fields(d, not_applicable, required)
-    if primary_amount and primary_amount not in not_applicable and _get(d, primary_amount) in (None, ""):
+    if primary_amount and primary_amount not in not_applicable and get_field(d, primary_amount) in (None, ""):
         return missing, "incomplete"
     from .evidence import NOT_CORROBORATING  # กฎเดียวกับระดับรายฟิลด์: date_range / checksum เลขภาษีผ่านไม่นับเป็นตัวยืนยัน
 

@@ -365,3 +365,17 @@ def test_llm_schema_omits_fields_the_profile_does_not_have():
     assert "vendor" in props and "buyer" in props and "document_fields" in props and "remark" in props
     assert "total_amount" in profile_schema(GENERIC_PROFILE)["properties"]
     assert "vat_amount" in profile_schema(BY_NAME["customs_receipt"])["properties"] and "total_amount" not in profile_schema(BY_NAME["customs_receipt"])["properties"]
+
+
+def test_dotted_key_lookup_strict_for_status_lenient_for_checks():
+    """สองทางอ่าน key แบบจุด: สถานะ (strict) พังเสียงดังเมื่อ key ผิด ส่วน amount_in_words (lenient) ถือว่าข้อมูลไม่ครบ ไม่ใช่ error."""
+    from fin_extractor.validation.checks import amount_in_words
+    from fin_extractor.validation.scoring import missing_fields
+
+    d = InvoiceData(document_fields={"total_paid": "10.00"})
+    assert missing_fields(d, required=("document_fields.total_paid", "document_fields.absent", "vendor.name")) == [
+        "document_fields.absent", "vendor.name"]
+    with pytest.raises(AttributeError):
+        missing_fields(d, required=("total_amout",))
+    typo = amount_in_words(d, [("total_amout", "document_fields.total_paid")])
+    assert typo.passed is None and "ข้อมูลไม่ครบ" in typo.detail

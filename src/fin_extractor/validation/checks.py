@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from collections.abc import Collection
 
+from ..doctypes import get_field
 from ..extraction.patterns import find_amounts, find_dates
 from ..schema import InvoiceData, ValidationCheck
 from .tax_id import is_valid_thai_tax_id
@@ -138,22 +139,13 @@ def _run_all_checks(
     return checks
 
 
-def _get(d: InvoiceData, key: str):
-    if key.startswith("document_fields."):
-        return (d.document_fields or {}).get(key.split(".", 1)[1])
-    x = d
-    for part in key.split("."):
-        x = getattr(x, part, None)
-    return x
-
-
 def amount_in_words(d: InvoiceData, words: Collection[tuple[str, str]], tol: float | str | Decimal = "0.02") -> ValidationCheck:
     """จำนวนเงินตัวอักษรบนเอกสารตรงกับตัวเลขไหม (validation/thai_amount.py) ตัวอักษรกับตัวเลขอ่านจากคนละที่ของเอกสาร
     ถ้าตรงกันยืนยันได้ทั้งสองช่อง ไม่มีคู่/ไม่มีค่า/อ่านตัวอักษรไม่ได้ = ตรวจไม่ได้ (None) ไม่ใช่ไม่ผ่าน."""
     tol = _dec(tol)
     details, used, results = [], [], []
     for text_key, money_key in words:
-        text, money = _get(d, text_key), _get(d, money_key)
+        text, money = get_field(d, text_key, strict=False), get_field(d, money_key, strict=False)
         if not text or money in (None, ""):
             details.append(f"{text_key}: ข้อมูลไม่ครบ")
             continue
@@ -183,7 +175,7 @@ def income_rows_sum(lines: list[str], d: InvoiceData, paid_key: str = "document_
         amounts = find_amounts(ln)
         if len(amounts) == 2 and tuple(amounts) not in rows:
             rows.append(tuple(amounts))
-    paid, tax = _get(d, paid_key), _get(d, tax_key)
+    paid, tax = get_field(d, paid_key, strict=False), get_field(d, tax_key, strict=False)
     if not rows:
         return ValidationCheck(name="income_rows_sum", passed=None, detail="ไม่พบแถวรายการที่มีวันที่และยอดเงินสองยอด")
     sp, st = sum(r[0] for r in rows), sum(r[1] for r in rows)

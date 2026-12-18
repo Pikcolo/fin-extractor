@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection
 
-from ..doctypes import DOC_PREFIX, Profile
+from ..doctypes import DOC_PREFIX, Profile, get_field
 from ..schema import CORE_AMOUNT_KEYS, InvoiceData, ValidationCheck
 from ..validation.evidence import agree_value, comparable, field_grounding, flatten, show_value, valid_branch
-from ..validation.scoring import _get, missing_fields
+from ..validation.scoring import missing_fields
 from ..validation.tax_id import is_valid_thai_tax_id
 
 AMOUNT_KEYS = set(CORE_AMOUNT_KEYS)
@@ -36,7 +36,7 @@ def unresolved_keys(
 ) -> list[str]:
     """ช่องที่ผล rules ยังไม่เสร็จ: ที่ต้องมีแต่ว่าง + ที่อยู่ใน check ที่ไม่ผ่าน."""
     keys = missing_fields(data, not_applicable, required)
-    if primary_amount and primary_amount not in not_applicable and _get(data, primary_amount) in (None, ""):
+    if primary_amount and primary_amount not in not_applicable and get_field(data, primary_amount) in (None, ""):
         keys.append(primary_amount)
     keys += [f for c in checks if c.passed is False for f in c.fields]
     return list(dict.fromkeys(keys))
