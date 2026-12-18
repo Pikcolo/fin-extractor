@@ -12,7 +12,7 @@
              export.py (.xlsx)
 ```
 
-หมายเหตุกราฟ import: กราฟอัตโนมัติไม่เห็น relative import แบบ `from . import x` จึงขาดความสัมพันธ์ภายใน `ui/app/` (เช่น `routes` ใช้ `review`, `queueing` ใช้ `api_client`) และบันทึกว่า `ui/app/review.py` ถูก `ocr_demo_app.py` ใช้ ซึ่งผิด (ดู 08-scripts.md) ความสัมพันธ์ด้านล่างอ่านจากโค้ดจริง
+หมายเหตุกราฟ import: กราฟอัตโนมัติรุ่นแรกไม่เห็น relative import แบบ `from . import x` จึงขาดความสัมพันธ์ภายใน `ui/app/` (เช่น `routes` ใช้ `review`, `queueing` ใช้ `api_client`) และบันทึกว่า `ui/app/review.py` ถูก `ocr_demo_app.py` ใช้ ซึ่งผิด (ดู 08-scripts.md) ความสัมพันธ์ด้านล่างอ่านจากโค้ดจริง และตรวจซ้ำด้วยการไล่ AST เมื่อ 2026-12-17 (ตรงกัน)
 
 ## ui/app/__init__.py
 - **หน้าที่:** โรงงานแอป `create_app(config, repo, redis_conn)`
@@ -66,7 +66,7 @@
 - **หน้าที่:** entry point ของ RQ worker ใน container Linux (RQ ใช้ `fork` ไม่ทำงานบน Windows)
 - **หลักการทำงาน:** `_get_runtime()` สร้าง repo/config จาก env, ต่อ Redis จาก `REDIS_URL`, รัน `Worker([Queue("ocr")])`
 - **อ้างอิง:** ไลบรารี RQ; ออกแบบเองของโครงงาน
-- **ความสัมพันธ์:** imports `app.queueing`; imported_by ไม่มี (compose เรียก ยังไม่ได้ตรวจไฟล์ compose)
+- **ความสัมพันธ์:** imports `app.queueing`; imported_by ไม่มี · docker-compose.yml service `worker` (`build: ./ui`, `command: python worker.py`) เป็นผู้รัน
 
 ## ui/wsgi.py
 - **หน้าที่:** WSGI entry สำหรับ gunicorn/flask: `app = create_app()`
@@ -89,18 +89,18 @@
 ## ui/Dockerfile, ui/requirements.txt, ui/README.md
 - **หน้าที่:** ไฟล์สนับสนุนการ deploy/เอกสารของ UI (ไม่ใช่ `.py`)
 - **หลักการทำงาน:** Dockerfile ใช้ `python:3.12-slim` ติดตั้ง requirements + gunicorn รัน `wsgi:app` พอร์ต 5000; requirements: flask openpyxl pymongo redis rq httpx pytest mongomock fakeredis; README บอกวิธีรัน env flow และข้อจำกัด
-- **อ้างอิง:** `ui/README.md`, `docs/17-review-ui.md` (README ชี้ `docs/18` เรื่อง compose profile ocr; ยังไม่ได้ตรวจ docs/18)
-- **ความสัมพันธ์:** compose ที่รากโปรเจกต์ (ยังไม่ได้ตรวจ) ใช้ image และ `worker.py`
+- **อ้างอิง:** `ui/README.md`, `docs/17-review-ui.md` (README ชี้ `docs/18` เรื่อง `docker compose --profile ocr up` และ `API_URL=http://api:8000`)
+- **ความสัมพันธ์:** docker-compose.yml ที่รากโปรเจกต์ build `./ui` สำหรับ service `ui` และ `worker` (service `worker` รัน `python worker.py`) ดู 07-api-deployment.md
 
 ## ui/tests/ (เทสต์และ fixture)
 
-มีฟังก์ชัน `test_*` รวม 48 ตัว (นับด้วย grep; ยังไม่ได้รัน pytest เพื่อยืนยันผล) คำสั่งรัน `.venv\Scripts\python -m pytest ui/tests`
+มีฟังก์ชัน `test_*` รวม 48 ตัว (นับด้วย grep ซ้ำเมื่อ 2026-12-17 ตรงกัน; ยังไม่ได้รัน pytest เพื่อยืนยันผล) คำสั่งรัน `.venv\Scripts\python -m pytest ui/tests`
 
 | ไฟล์ | จำนวนเทสต์ | ครอบคลุม (ตามชื่อไฟล์และการนับ ยังไม่ได้ไล่ทุกเคส) |
 |---|---|---|
 | `conftest.py` | - | ตั้ง `sys.path`, สร้างแอปด้วย `MemoryRepo`, `load_fixture` |
 | `test_api_client.py` | 6 | `api_client.extract` และการแปลงข้อผิดพลาด |
-| `test_export.py` | 8 | ส่งออก `.xlsx` (import ของ `test_routes` ตามกราฟ) |
+| `test_export.py` | 8 | ส่งออก `.xlsx` (`app.export.build_workbook`; ใช้ตัวช่วย `form_from` จาก `test_routes.py`) |
 | `test_queue.py` | 4 | `run_job` / `Dispatcher` |
 | `test_repo.py` | 3 | Memory/Mongo repo |
 | `test_review.py` | 12 | view-model ใน `review.py` |

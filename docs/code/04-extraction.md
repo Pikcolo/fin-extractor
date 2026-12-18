@@ -7,7 +7,8 @@
 ข้อความดิบ (markdown/HTML) --markdown_to_lines/chunk_lines--> บรรทัด + รหัส section
   --> rule_extractor.extract_fields (+ item_table, core_labels, party_blocks, profile_extractor) --> InvoiceData
   --> [ทางเลือก] llm_extractor (prompts) --> hybrid.merge_llm (ด่านตรวจ) --> InvoiceData รวม
-ภาพหน้า --comb_tax_id.read_page_combs + comb_field.decide_field--> เลข/ฟิลด์จากกรอบเลข --> เติม tax_id / document_fields (ที่ pipeline.py)
+ขั้น ocr: ภาพ final --sections/combs.py: comb_tax_id.read_page_combs (+ read_label_text)--> <ไฟล์>_p1.combs.json
+ขั้น extract: load_combs --> pipeline.apply_combs (comb_field.decide_field) --> เติม tax_id / document_fields + IndependentEvidence
 ```
 
 ## src/fin_extractor/extraction/__init__.py
@@ -80,4 +81,4 @@
 - **หน้าที่:** อ่านค่าจากกรอบเลข (กี่ช่องก็ได้) แล้วกระทบยอดกับเลขภาษีที่สกัดจากข้อความ: เติมเมื่อค่าเดิมว่าง/ผิด checksum และสร้างคำใบ้/สัญญาณหลักฐานอิสระ
 - **หลักการทำงาน:** `CombRead` (digits, bad_cells, empty, text, label_text, n_cells, decision) · `read_comb_row` อ่านทั้งแถวเป็นภาพบรรทัดเดียวด้วย reader ที่ส่งเข้ามา (CPU ไม่แตะ GPU) ตัดทุกอย่างที่ไม่ใช่เลข แปลงเลขไทย ได้ครบจำนวนช่อง (`cell_has_digit`) จึงนับเป็นค่า ไม่ครบ = ไม่มีค่าและชี้ช่องว่างใน `bad_cells` ไม่มีช่องที่มีเลขเลย = กรอบเลขว่าง (ไม่เรียก reader) · `read_comb` (อ่านทีละช่อง) ยังมีอยู่ ตามคอมเมนต์ในไฟล์ทีละช่องอ่านได้ราว 9/13 ส่วนทั้งแถว 13/13 บนตัวอย่าง 001307 · `read_page_combs` ใช้ `comb_contour.find_combs` (import ในฟังก์ชัน) · `reconcile_tax_id`: เติมเมื่อค่าเดิมว่าง/ไม่ผ่าน checksum และเลขจากกรอบเลขผ่าน checksum; ค่าเดิมที่ผ่าน checksum ไม่ถูกแทนที่ (ต่างกัน = คำใบ้ระบุช่องที่ต่าง) · `comb_hint` โหมดคำใบ้อย่างเดียวไม่เปลี่ยนค่า · `comb_signal` คืน `IndependentEvidence` สถานะ `one_sided` / `agree` (ไม่ได้แปลว่าถูก) / `disagree`
 - **อ้างอิง:** docs/05-extraction.md หัวข้อ "เลขภาษีจากกรอบเลขช่องตัวเลข: เติมฟิลด์จริง" · checksum ใช้ `validation/tax_id.py` ของโครงงาน
-- **ความสัมพันธ์:** เรียกใช้ comb_field, patterns, schema, sections/regions (`comb_contour`, lazy ใน `read_page_combs`), validation/tax_id · ถูกใช้โดย pipeline.py (apply_combs), scripts/demo/ocr_demo_app.py · ทดสอบโดย tests/test_comb_extraction.py, test_comb_field.py, test_evidence_signals.py · เข้า: ภาพหน้า + ฟังก์ชัน reader · ออก: `CombRead`, ค่าเลข/คำใบ้/`IndependentEvidence`
+- **ความสัมพันธ์:** เรียกใช้ comb_field, patterns, schema, sections/regions (`comb_contour`, lazy ใน `read_page_combs`), validation/tax_id · ถูกใช้โดย sections/combs.py (`CombRead`, `read_page_combs` ในขั้น ocr ของ flow หลัก), pipeline.py (apply_combs), scripts/demo/ocr_demo_app.py · ทดสอบโดย tests/test_comb_extraction.py, test_comb_field.py, test_evidence_signals.py, test_sections_combs.py · เข้า: ภาพหน้า + ฟังก์ชัน reader · ออก: `CombRead`, ค่าเลข/คำใบ้/`IndependentEvidence`

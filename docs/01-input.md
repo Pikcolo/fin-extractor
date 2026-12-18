@@ -1,6 +1,6 @@
 # ขั้นที่ 1: เตรียมและโหลดไฟล์
 
-โค้ด: `src/fin_extractor/io/loader.py`
+โค้ด: `src/fin_extractor/io/loader.py` (ตรวจกับโค้ดเมื่อ 2026-12-17)
 
 วางเอกสารต้นฉบับไว้ใน `data/01_input/` แล้วสั่งรันได้ทั้งทีละไฟล์หรือทั้งโฟลเดอร์
 ระบบจะแปลงทุกไฟล์เป็นภาพ 1 ภาพต่อ 1 หน้า แล้วทำขั้นถัดไปแยกทีละหน้า
@@ -27,16 +27,19 @@
 2. **โหลดตามชนิดไฟล์** (`load_pages`):
    - ภาพ: `np.fromfile` → `cv2.imdecode`
    - PDF: render แต่ละหน้าด้วย scale = DPI / 72 → แปลง RGB เป็น BGR
-3. **ส่งต่อ:** คืน list ของภาพไปให้ pipeline โดยหน้าที่ 1 คือ `_p1`, หน้าที่ 2 คือ `_p2` ไปเรื่อย ๆ
+3. **ส่งต่อ:** คืน list ของภาพไปให้ pipeline โดยหน้าที่ 1 คือ `_p1`, หน้าที่ 2 คือ `_p2` ไปเรื่อย ๆ (ในคำสั่ง `preprocess`/`sections` ฟังก์ชัน `prepared_pages` ใน `stages.py` เรียก `load_pages` ต่อไฟล์ แล้วส่งภาพทีละหน้าเข้า preprocess)
+
+ฟังก์ชันอื่นในไฟล์เดียวกัน: `read_image` / `save_image` (อ่าน/เขียนภาพโดยไม่ผ่าน `cv2.imread` เพื่อรองรับพาธภาษาไทย) · `page_count` (นับหน้าของไฟล์โดยไม่ render ใช้ตรวจว่าภาพที่เก็บไว้ครบทุกหน้าหรือไม่) · `pdf_page_count_from_bytes` (นับหน้า PDF ที่อยู่ในหน่วยความจำ ไฟล์เสียหรืออ่านไม่ได้ = `ValueError` ใช้ใน service ตรวจ `api.max_pages` ก่อนรับงาน)
 
 ## ข้อควรรู้ก่อนเตรียมไฟล์
 
 - **ชื่อไฟล์ภาษาไทยใช้ได้** เพราะระบบไม่ใช้ `cv2.imread` ซึ่งบน Windows อ่าน path ภาษาไทยไม่ได้
 - **ความละเอียด** สแกนที่ 200–300 DPI ดีที่สุด ถ้าภาพเล็กกว่าเกณฑ์ ขั้นที่ 2 จะขยายให้เอง แต่การขยายไม่ช่วยกู้รายละเอียดที่หายไปแล้ว
 - **ภาพถ่ายมือถือ** ใช้ได้ แต่ควรถ่ายตรง ไม่มีเงาบัง ระบบแก้เอียงได้ไม่เกิน ±15° และแก้กลับหัว/ตะแคงได้
-- **ตัวตรวจทิศอาจล้มโดยไม่ทำให้ pipeline พัง** (เช่น Paddle โหลด cuDNN ไม่ได้) ภาพตะแคงจะผ่านไปทุกขั้น ตอนนี้ `manifest.json` บันทึก `meta.orientation_error` และ CLI เตือน สั่งทิศเองได้ด้วย `--orientation` (ดู [03-sections](03-sections.md))
+- **ตัวตรวจทิศอาจล้มโดยไม่ทำให้ pipeline พัง** (เช่น Paddle โหลด cuDNN ไม่ได้) ภาพตะแคงจะผ่านไปทุกขั้น คำสั่ง `preprocess` บันทึก `meta.orientation_error` ลง `manifest.json` และไฟล์ `<ไฟล์>_p<หน้า>.meta.json` ข้างภาพ final และพิมพ์คำเตือนที่หน้าจอ สั่งทิศเองได้ด้วย `preprocess <ไฟล์> --orientation 0|90|180|270` (ดู [00-setup-and-usage.md](00-setup-and-usage.md) และ [03-sections](03-sections.md))
 - **PDF ที่มี text layer** (PDF ที่สร้างจากโปรแกรม) ถูก render เป็นภาพแล้ว OCR เหมือนไฟล์อื่น ไม่ดึงข้อความตรง ๆ (ตั้งใจ — ดูหัวข้อถัดไป)
 - **ตรวจชนิดไฟล์จากนามสกุล** ไม่ได้ดูจากเนื้อไฟล์ (magic bytes) ถ้ามีคนเปลี่ยนนามสกุลไฟล์อื่นเป็น `.pdf` จะไปล้มตอนเปิดไฟล์ ไม่ได้ถูกปฏิเสธตั้งแต่ต้น
+- **ผ่าน service (FastAPI):** ไฟล์ที่อัปโหลดผ่าน `POST /api/v1/ocr/extract` หรือ `/api/v1/ocr/tasks` ผ่านตัวโหลดชุดเดียวกัน (นามสกุลที่รับตรงกับตารางข้างบน นามสกุลอื่นหรือไฟล์ว่าง = 422) และมีเพดานเพิ่ม: `api.max_upload_mb: 10` (เกิน = 413) และ `api.max_pages: 1` (PDF เกินหน้าหรือเปิดไม่ได้ = 422) ใน `configs/default.yaml` ดู [00-setup-and-usage.md](00-setup-and-usage.md)
 - **ข้อมูลจริงไม่ถูก commit:** `.gitignore` กันทุกอย่างใต้ `data/` ไว้ (เก็บเฉพาะ `.gitkeep`) เพราะเอกสารมีเลขภาษีและข้อมูลส่วนบุคคล
 
 ## PDF ที่ข้างในเป็นภาพ
@@ -118,12 +121,15 @@ PDF สแกน → pypdfium2 render เป็นภาพ (300 DPI) → prepro
 ```
 data/
 ├── 01_input/<dataset>/                    ใส่เอกสารต้นฉบับที่นี่
-├── 02_preprocess/<dataset>/<profile>/     ผล preprocess (คำสั่ง preprocess): final/ ภาพสุดท้าย, steps/ ภาพแต่ละขั้น (ใส่ --steps), settings.json
-├── 03_sections/<dataset>/<profile>/       แบ่งหน้าเป็นส่วน (คำสั่ง sections/regions): regions/<ไฟล์>/ ผัง regions ค่าตั้งต้น (ดู docs/03-regions.md) · layout/ + images/<วิธี>/ ผังแบบเดิม (luma | flat | bin, ดู docs/03-sections.md)
-├── 04_ocr/<dataset>/<engine>/<วิธี>/      ข้อความที่อ่านทีละส่วน (ขั้น ocr ของคำสั่ง sections) วิธี = regions-luma (ค่าตั้งต้น) | luma | flat | bin | color
+├── 02_preprocess/<dataset>/<profile>/     ผล preprocess (คำสั่ง preprocess): final/ ภาพสุดท้าย + <ไฟล์>_p<หน้า>.meta.json, steps/ ภาพแต่ละขั้น (ใส่ --steps), settings.json, manifest.json
+├── 03_sections/<dataset>/<profile>/       แบ่งหน้าเป็นส่วน (คำสั่ง sections/regions): regions/<ไฟล์>/ ผัง regions ค่าตั้งต้น (ดู docs/03-regions.md) · layout/ + images/<วิธี>/ ผังแบบเดิม (luma | flat | bin | color, ดู docs/03-sections.md)
+├── 04_ocr/<dataset>/<engine>/<วิธี>/      ข้อความที่อ่านทีละส่วน (ขั้น ocr ของคำสั่ง sections) engine = openthai | openthai21 | openthai-text | typhoon | paddle วิธี = regions-luma (ค่าตั้งต้น) | luma | flat | bin | color
 ├── 05_extract/<dataset>/<engine>/<วิธี>/<extractor>/   ผล JSON (คำสั่ง extract หรือขั้น extract ของ sections) extractor = rules | llm | hybrid
-└── etc/compare/ · etc/groundtruth/ · etc/demo/   เทียบรายไฟล์ · ค่าที่คนกรอก · ผลของหน้าเว็บเดโม (etc ไม่เก็บผลของ pipeline)
+├── 06_decide/<dataset>/                   ผลของ decide --out (ข้อตกลงในเอกสาร ไม่ได้กำหนดใน paths.py)
+└── etc/                                   compare/ · groundtruth/ · field_evidence/ · combs/ · demo/ (งานที่ข้าม engine/ข้ามไฟล์ ไม่ใช่ผลของ pipeline)
 ```
+
+รายละเอียดว่าคำสั่งไหนเขียนอะไรที่ไหน อยู่ที่ [00-setup-and-usage.md](00-setup-and-usage.md) หัวข้อ "โครงเก็บผลลัพธ์" (กำหนดที่ `src/fin_extractor/paths.py`)
 
 ถ้ารันหนึ่งครั้งมีไฟล์อินพุตมากกว่า 2 ไฟล์ ผลของแต่ละไฟล์จะอยู่ในโฟลเดอร์ย่อยชื่อไฟล์ (เช่น `04_ocr/<dataset>/<engine>/regions-luma/<ไฟล์>/<ไฟล์>_p1.md`) ไม่เกิน 2 ไฟล์ก็วางตรง ๆ (ตั้งที่ `NEST_OVER` ใน `src/fin_extractor/paths.py`)
 

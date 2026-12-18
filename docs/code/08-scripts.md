@@ -2,17 +2,18 @@
 
 ## ภาพรวมกลุ่ม
 
-โฟลเดอร์ `scripts/` ไม่ใช่ส่วนของ service OCR ที่ deploy แต่เป็นเครื่องมือเสริมสามกลุ่ม คือ `data/` (สร้างภาพสังเคราะห์ที่รู้เฉลย), `demo/` (เว็บเดโมเดิมสำหรับดูผลทีละขั้นของ flow) และ `eval/` (วัดผล/รายงานจากผลสกัดที่เก็บไว้แล้ว) ทุกไฟล์เรียกใช้ฟังก์ชันใน `src/fin_extractor/` ไม่เขียนตรรกะสกัดซ้ำ และไม่มีไฟล์ใดถูก `src/` import กลับ
+โฟลเดอร์ `scripts/` ไม่ใช่ส่วนของ service OCR ที่ deploy แต่เป็นเครื่องมือเสริมสี่กลุ่ม คือ `data/` (สร้างภาพสังเคราะห์ที่รู้เฉลย), `demo/` (เว็บเดโมเดิมสำหรับดูผลทีละขั้นของ flow), `eval/` (วัดผล/รายงานจากผลสกัดที่เก็บไว้แล้ว) และ `docs/` (สร้างเอกสารรวม `docs/code/ALL.md`) ไฟล์ใน `data/` `demo/` `eval/` เรียกใช้ฟังก์ชันใน `src/fin_extractor/` ไม่เขียนตรรกะสกัดซ้ำ (ยกเว้น `summarize_extract.py` ที่อ่าน JSON ล้วน) ส่วน `docs/` ไม่ใช้ `src/` เลย และไม่มีไฟล์ใดถูก `src/` import กลับ รวม 17 ไฟล์ที่ track (นับด้วย `git ls-files scripts` 2026-12-17)
 **สถานะ:** กลุ่ม `demo/` เป็นเว็บเดโมเดิมที่อยู่นอกขอบเขตของรายงาน แต่ยังเป็นโค้ดที่ track ในรีโป สคริปต์ `eval/` ส่วนใหญ่อ่านไฟล์ผลใต้ `data/` (CPU, ไม่รัน OCR/GPU)
 
 ```
 data/make_synthetic ---> data/01_input/synthetic (+ truth.json)
+docs/build_code_reference ---> docs/code/ALL.md (ไม่ใช้ src/)
 demo/*  (เว็บ http.server, ผูก 127.0.0.1)  --+
 eval/*  (CLI พิมพ์ตาราง / เขียน .md)  -------+--> เรียก pipeline + sections + validation ใน src/fin_extractor
                                                อ่าน/เขียนใต้ data/ (05_extract, etc/groundtruth, etc/demo)
 ```
 
-หมายเหตุกราฟ import: กราฟอัตโนมัติระบุว่า `scripts/demo/ocr_demo_app.py` import `ui/app/review.py` แต่จากโค้ดจริงบรรทัด `import review as R` ชี้ไปที่ `scripts/demo/review.py` (ไฟล์พี่น้องใน demo ผ่าน `sys.path`) ไม่ใช่ `ui/` สองส่วนนี้ไม่ได้ใช้โค้ดร่วมกัน
+หมายเหตุกราฟ import: กราฟอัตโนมัติรุ่นแรกระบุว่า `scripts/demo/ocr_demo_app.py` import `ui/app/review.py` แต่จากโค้ดจริงบรรทัด `import review as R` ชี้ไปที่ `scripts/demo/review.py` (ไฟล์พี่น้องใน demo ผ่าน `sys.path`) ไม่ใช่ `ui/` สองส่วนนี้ไม่ได้ใช้โค้ดร่วมกัน ความสัมพันธ์ด้านล่างตรวจซ้ำด้วยการไล่ AST ของทุกไฟล์เมื่อ 2026-12-17 (รวม lazy import และ relative import) แต่การไล่นั้นยังไม่เห็น import ผ่าน `sys.path` ระหว่างไฟล์ใน demo (`import review`, `import comb_draw`) และ subprocess จึงเขียนสองอย่างนี้จากการอ่านโค้ด
 
 ## scripts/data/make_synthetic_samples.py
 - **หน้าที่:** สร้างใบกำกับภาษีสังเคราะห์ที่รู้เฉลย 1 ใบ แล้วทำให้เสียทีละปัจจัย (มุมเอียง สีหมึก แถบหัวสี ตรายาง เอฟเฟกต์สแกน การหมุน 90/180/270) เพื่อวัด preprocessing
@@ -55,6 +56,12 @@ eval/*  (CLI พิมพ์ตาราง / เขียน .md)  -------+--> 
 - **หลักการทำงาน:** `apply_edits` ใส่ค่าที่แก้ลง `InvoiceData` (`_set`, `_clean`) และคืนข้อผิดพลาดต่อช่อง; `build` ประกอบรายการรีวิวจาก `review` ของผล (schema 4.0, `validation/evidence.review_from_evidence`) เรียงตาม `PRIORITY` (conflict, missing, unverified, edited, verified ...); `corrected_result` สร้างผลใหม่หลังแก้ ไม่ใช้ decision engine
 - **อ้างอิง:** อ้าง schema 4.0/evidence ของโปรเจกต์เท่านั้น ไม่มีแหล่งภายนอก
 - **ความสัมพันธ์:** imports `doctypes.py`, `extraction/patterns.py`, `groundtruth.py`, `pipeline.py`, `schema.py`, `validation/evidence.py`; imported_by `ocr_demo_app.py`
+
+## scripts/docs/build_code_reference.py
+- **หน้าที่:** รวมเอกสารโค้ดรายกลุ่ม `docs/code/01-…09-*.md` เป็นไฟล์เดียว `docs/code/ALL.md` (สารบัญ + ดัชนีไฟล์เรียงตามพาธ + เนื้อหาทุกกลุ่ม) ไฟล์รายกลุ่มเป็นต้นฉบับ ALL.md ถูกเขียนทับทุกครั้ง
+- **หลักการทำงาน:** หาไฟล์ด้วย glob `[0-9][0-9]-*.md` เรียงตามชื่อ · `demote` ลดระดับหัวข้อทีละขั้น (`#` ของกลุ่ม → `## ส่วนที่ N` พร้อม anchor `partN`, หัวข้ออื่นลึกลงหนึ่งระดับ) โดยไม่แตะบรรทัดในโค้ดบล็อก (สลับสถานะเมื่อบรรทัดขึ้นต้นด้วยรั้วโค้ด backtick สามตัว) · หัวข้อไฟล์ที่ตรง `FILE_HEADING` (`## <พาธ>` ลงท้าย .py/.html/.js/.yaml/.yml/.json หรือ `Dockerfile`/`docker-compose.yml`) ได้ anchor `p<ส่วน>-<ลำดับ>` และเข้าดัชนีไฟล์ หัวข้อแบบกลุ่ม (เช่น `ui/app/templates/*.html`, `ui/tests/`) ไม่เข้าดัชนี · เขียน UTF-8 แล้วพิมพ์จำนวนส่วนและจำนวนไฟล์ในดัชนี · ตั้ง stdout `errors="replace"` กันคอนโซล Windows cp1252
+- **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
+- **ความสัมพันธ์:** ไม่ import โมดูลในโปรเจกต์ (ใช้ `re`, `sys`, `pathlib`); imported_by ไม่มี · เข้า: `docs/code/NN-*.md` ออก: `docs/code/ALL.md` · คำสั่ง `.venv\Scripts\python.exe scripts\docs\build_code_reference.py`
 
 ## scripts/eval/compare_file.py
 - **หน้าที่:** เทียบผลสกัดของไฟล์เดียวรายฟิลด์ข้ามทุก engine/extractor ที่มีใน `data/05_extract/`

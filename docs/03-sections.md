@@ -2,7 +2,10 @@
 
 > **ไม่ใช้เป็นค่าตั้งต้นแล้ว:** ตั้งแต่ 2026-11-24 ผังแบบ **regions เป็นค่าตั้งต้นของ flow หลัก** (`sections` ไม่ต้องใส่ `--layout`) ตามการตัดสินของผู้ใช้หลังดูภาพที่ส่งเข้า OCR ทั้งที่ผลวัดเดิม (OpenThai 18 ใบ rules ล้วน ไม่มีเฉลย) ฟิลด์ที่ขาดรวม regions 20 เทียบ sections 14 — ควรวัดใหม่กับเฉลย (หน้า ground truth / ขั้นตรวจแก้ของหน้า demo) ผังแบบนี้ยังใช้ได้ด้วย `sections --layout sections` โค้ดเดิมอยู่ครบ (`sections/layout.py` `build.py` `images.py` `graphics.py`) ผลวัดในหน้านี้ยังเป็นหลักฐานเทียบ ผังค่าตั้งต้นดู [03-regions.md](03-regions.md)
 
-> **สถานะ:** ใช้กับสแกน `finance_doc_scan` ครบ 18 ใบ (OpenThai, ภาพ luma, ผัง `rows`) ต่อเข้า `extract` แล้ว (ขั้น 5) ทุก engine อ่านทีละ section (ห้ามอ่านทั้งหน้า)
+> **ตรวจกับโค้ด 2026-12-17 (branch `feature/decision-engine-ui`):** โค้ดของผังนี้ยังอยู่และใช้ได้ทุกตัวเลือก (`--layout sections` พร้อม `--table-mode` `--max-piece-frac` `--fill-aware` `--dotted-rules` `--no-mask-codes` `--trim-sections` `--drop-empty-rows` `--variant`) เทสต์ `tests/test_section_layout.py` `tests/test_sections_flow.py` ผ่านบน CPU · ค่าตั้งต้นของผัง regions อ้างผลวัดในหน้านี้ (`max_piece_frac: 0.3` และ `variants: [luma]` ใน `configs/regions/pipeline.yaml`) ตัวเลขผลวัดทั้งหมดในหน้านี้ไม่ได้วัดซ้ำ
+> **ระวัง:** `extract --variant` มีค่าตั้งต้น `regions-luma` สกัดผลของผังนี้ต้องใส่ `--variant luma|flat|bin|color` เอง (คำสั่ง `sections --layout sections` ส่งให้เองแล้ว)
+
+> **สถานะ (เดิม):** ใช้กับสแกน `finance_doc_scan` ครบ 18 ใบ (OpenThai, ภาพ luma, ผัง `rows`) ต่อเข้า `extract` แล้ว (ขั้น 5) ทุก engine อ่านทีละ section (ห้ามอ่านทั้งหน้า)
 > **ไม่มีเฉลย** ตารางผลวัดทั้งหมดในหน้านี้วัดจาก **9 ใบ** (1306 1307 1308 1310 1312 1313 1316 1317 1320) ด้วย "ฟิลด์ที่ rules สกัดไม่เจอ" และคู่ป้าย–ค่า ไม่ได้วัดว่าค่าที่เจอถูกหรือไม่
 > ยอดรวมของ 4 ใบที่เคยตก `incomplete` ตอนส่งทั้งแผ่น (1307, 1309, 1321, 1323) ตรงกับค่าอ้างอิงจากฟอร์ม/ผลรอบก่อนแล้ว (ตรวจเฉพาะยอดรวม) ที่ยัง `incomplete`: 1312 (OCR หลอนในแถบแบนเนอร์), 1315 (ดูข้างล่าง)
 
@@ -11,15 +14,15 @@
 ## ลำดับและไฟล์ (flow หลัก)
 
 คำสั่งเดียวรันครบ: `python -X utf8 -m fin_extractor sections data/01_input/<ชุด> --layout sections [--variant luma] [--profile <ชื่อ>] [--from <ขั้น>] [--to <ขั้น>] [--only <เลขไฟล์>] [--redo]`
-(ไม่ใส่ `--layout sections` = ผัง regions ค่าตั้งต้น) ขั้นที่ผลของมันยังใช้ได้ถูกข้าม (กติกาใน `src/fin_extractor/sections/flow.py`): layout ข้ามถ้าพารามิเตอร์ตรงและผังใหม่กว่าภาพ final · images ข้ามถ้า `index.json` ตรงกับผัง · ocr ข้ามถ้ามีผลที่ลายนิ้วมือผังตรงและครบ (ไม่โหลดโมเดลเลยถ้าข้ามทุกไฟล์) · extract รันใหม่ทุกครั้ง (CPU เร็ว)
+(ไม่ใส่ `--layout sections` = ผัง regions ค่าตั้งต้น) ขั้นที่ผลของมันยังใช้ได้ถูกข้าม (กติกาใน `src/fin_extractor/sections/flow.py`): layout ข้ามถ้าพารามิเตอร์ตรงและผังใหม่กว่าภาพ final · images ข้ามถ้า `index.json` ตรงกับผัง · ocr ข้ามถ้ามีผลที่ลายนิ้วมือผังตรงและครบ (ไม่โหลดโมเดลเลยถ้าข้ามทุกไฟล์) แล้วตามด้วยชั้นตรวจความครบ (ปิดด้วย `--no-coverage-check` ดู [04-openthai-ocr](04-openthai-ocr.md) หัวข้อ 7) และการอ่านกรอบเลขบน CPU (`sections/combs.py` ดู [03-regions.md](03-regions.md) หัวข้อ "กรอบเลขช่องตัวเลข") ซึ่งทำกับผังนี้เหมือนผัง regions · extract รันใหม่ทุกครั้ง (CPU เร็ว)
 
 | ขั้น | `--from/--to` | รันเดี่ยว (คำสั่ง) | Input | Output (ใต้ `data/`) | โค้ด |
 |---|---|---|---|---|---|
 | 2 | `preprocess` | `fin_extractor preprocess` | `01_input/<ชุด>/<ไฟล์>.pdf` | `02_preprocess/<ชุด>/default/final/<ไฟล์>/<ไฟล์>_p1.png` (ภาพสีทั้งหน้า ตรงแล้ว) + `manifest.json` | `preprocessing/`, `stages.py` |
 | 3a | `layout` | `sections --layout sections --from layout --to layout` | ภาพ `final/` | `03_sections/<ชุด>/default/layout/<ไฟล์>.json` (`layout_sections`, `layout_params`) + `<ไฟล์>_layout.png` ภาพตรวจด้วยตา | `sections/layout.py`, `sections/build.py` |
 | 3b | `images` | `sections --layout sections --from images --to images --variant <วิธี>` | `final/` + ผัง | `03_sections/<ชุด>/default/images/<วิธี>/<ไฟล์>/sNN.png` + `index.json` (รอบหนึ่งเขียนเฉพาะวิธีที่เลือกด้วย `--variant`) | `sections/images.py`, `sections/build.py` |
-| 4 | `ocr` | `sections --layout sections --from ocr --to ocr --variant <วิธี>` | ภาพใน `images/<วิธี>/` + ผัง | `04_ocr/<ชุด>/openthai/<วิธี>/<ไฟล์>/` `<ไฟล์>_p1.sections.json` `.md` `.chunks.json` | `sections/read.py` |
-| 5 | `extract` | `fin_extractor extract ... --engine <engine> --variant <วิธี>` | `.md` ของขั้น 4 | `05_extract/<ชุด>/openthai/<วิธี>/rules/<ไฟล์>_p1.json` + `manifest.json` | `pipeline.py`, `extraction/`, `validation/` |
+| 4 | `ocr` | `sections --layout sections --from ocr --to ocr --variant <วิธี>` | ภาพใน `images/<วิธี>/` + ผัง | `04_ocr/<ชุด>/openthai/<วิธี>/<ไฟล์>/` `<ไฟล์>_p1.sections.json` `.md` `.chunks.json` (+ `.coverage.json` `.split.json` ของชั้นตรวจความครบ และ `.combs.json` ของกรอบเลข) | `sections/read.py`, `sections/coverage.py`, `sections/combs.py` |
+| 5 | `extract` | `fin_extractor extract ... --engine <engine> --variant <วิธี>` (ต้องใส่ `--variant` เพราะค่าตั้งต้นคือ `regions-luma`) | `.md` ของขั้น 4 | `05_extract/<ชุด>/openthai/<วิธี>/rules/<ไฟล์>_p1.json` + `manifest.json` | `pipeline.py`, `extraction/`, `validation/` |
 
 ขั้น 5 ใช้ CPU ล้วน (`--llm off` = rules ค่าตั้งต้น) ไม่อ่านภาพ อ่านเฉพาะข้อความรายส่วนที่ขั้น 4 เก็บไว้ ไฟล์ที่ยังไม่มีข้อความดิบถูกข้ามพร้อมข้อความบอก
 `--variant color` ตัดจากภาพสีใน memory (ไม่มีขั้น images) ผลอยู่ `04_ocr/…/color/` · วิธีอื่นแยกโฟลเดอร์ `…/luma/` `…/flat/` `…/bin/` ไม่ทับกัน (ทั้งในขั้น 3b, 4, 5)
@@ -109,7 +112,7 @@ luma ฟิลด์ที่ขาดน้อยสุดในการเท
 
 ## แบบ `bin`: ขาวดำ ตัวอักษรขาว กระดาษดำ
 
-`sections --layout sections --variant bin` เขียน `images/bin/<ไฟล์>/sNN.png` แล้วอ่าน (ผลอยู่ `04_ocr/<ชุด>/<engine>/bin/`) · สกัดซ้ำ `extract --variant bin`
+`sections --layout sections --variant bin` เขียน `images/bin/<ไฟล์>/sNN.png` แล้วอ่าน (ผลอยู่ `04_ocr/<ชุด>/<engine>/bin/`) · สกัดซ้ำ `extract <ชุด> --variant bin`
 - **ไม่ใช้ความสว่าง** ตัดสินจากระยะสี (Lab) ของพิกเซลจากสีพื้นรอบข้าง (median หน้าต่างใหญ่) แล้ว threshold (Otsu ขั้นต่ำ `BIN_FLOOR`) ตัวดำบนขาว ตัวขาวบนแถบเขียว/น้ำเงิน ตัวสีบนพื้นสี ได้ผลแบบเดียวกัน ดูด้วยตาบน 1306 s07/s20, 1310, 1312 s02, 1317 s03, 1318 s03, 1319 s02 ผลวัดกับ OpenThai อยู่ในตารางข้างล่าง (แย่กว่า luma)
 - จุดอ่อน: ขอบของแถบสีมุมโค้ง (1312) เกิดเส้นบางตามขอบ
 - `--drop-empty-rows` (ใช้กับฟอร์มอย่าง 1307 เท่านั้น ไม่ใช่ค่าตั้งต้น): ทาดำแถวตารางที่ช่องตัวเลขว่าง เหลือแถวที่มีค่าพร้อมป้ายของมัน จากภาพล้วน (ไม่ใช้ OCR) หาคอลัมน์ป้ายจากเซลล์กว้างสุดตามเส้นตั้ง ตัดจุดไข่ปลา/เศษเส้นด้วยขนาดชิ้นหมึก (ค่าวัดบน 1307 ที่เดียว ดูค่าคงที่ `MIN_GLYPH_*` `DOT_MAX_H` ใน `sections/images.py`) ใช้คอลัมน์เดียวกันทั้งตาราง (ส่วนที่ตัดมาไม่เห็นเส้นตั้งครบ) ส่วนที่ทาดำหมดไม่มีไฟล์ `bin` ตัวอ่านข้าม 1307: เหลือแถวที่ 1 (วันที่ 05/10/2026, 2,000.00, 60.00), หัวคอลัมน์ และแถวรวม · ผิดพลาดที่เห็น: แถว (1.2) ท้ายส่วน s01 ถูกเก็บไว้ทั้งที่ว่าง (เศษที่ขอบตัด) ตรวจกับใบอื่นแค่ 1307 ใบเดียว
@@ -132,7 +135,7 @@ luma ฟิลด์ที่ขาดน้อยสุดในการเท
 
 ## ไฟล์ chunks: ข้อความท่อนนี้มาจากภาพ section ไหน
 
-ขั้น ocr เขียน `<ไฟล์>_p1.chunks.json` ข้างไฟล์ `.md` และ `.sections.json` ใน `04_ocr/<ชุด>/<engine>/<วิธี>/<ไฟล์>/` (ในโค้ดสร้างใหม่จากผลที่มีอยู่ได้โดยไม่โหลดโมเดล: `sections.read.read_dataset(..., markdown_only=True)` ไม่มีตัวเลือก CLI) `extract` อ่านเฉพาะ `.md` จึงไม่กระทบการสกัด
+ขั้น ocr เขียน `<ไฟล์>_p1.chunks.json` ข้างไฟล์ `.md` และ `.sections.json` ใน `04_ocr/<ชุด>/<engine>/<วิธี>/<ไฟล์>/` (ในโค้ดสร้างใหม่จากผลที่มีอยู่ได้โดยไม่โหลดโมเดล: `sections.read.read_dataset(..., markdown_only=True)` ไม่มีตัวเลือก CLI) `extract` อ่านเฉพาะ `.md` จึงไม่กระทบการสกัด ไฟล์นี้เขียนแบบเดียวกันสำหรับผัง regions (`…/regions-luma/`) ด้วย ต่างแค่ `page_bbox_xywh` ของ regions-luma อยู่บนภาพ final ความละเอียดเต็ม (ตรวจกับ `sections/read.py` 2026-12-17)
 
 ต่อหนึ่งท่อนข้อความ (`chunks[]`):
 - `section`, `kind`, `part`/`parts`: ท่อนมาจากส่วนไหนของผัง
@@ -226,9 +229,9 @@ luma ฟิลด์ที่ขาดน้อยสุดในการเท
 - กฎลบช่องว่างก่อนทศนิยม (`"2,000 .00"` → `2,000.00`) ใน `markdown_to_lines` เดิม **ไม่เคยทำงาน** เพราะมีอักขระ backspace ฝังใน regex แก้แล้ว: 1307 (50 ทวิ) จาก `incomplete` เป็น `check` ขาด 0 ช่อง
 - ฟิลด์ที่ขาดที่เหลือส่วนใหญ่ไม่ใช่เรื่องภาพ: 1306 ชื่อผู้ขาย/เลขที่ (อ่านได้แต่ไม่มีป้ายที่ rules รู้จัก) · 1320 ลายมืออ่านเพี้ยน (วันที่ `12/16/2026` rules ปฏิเสธถูกต้อง) · 1312 มีป้าย "เลขที่" ไม่มีค่า
 
-## กรอบเลขภาษี (ไม่เกี่ยวกับผังนี้)
+## กรอบเลขภาษี (ไม่ขึ้นกับผัง)
 
-กรอบเลขช่องตัวเลข (`sections/regions/comb_contour.py`) ไม่ได้อยู่ในผัง section นี้ และไม่ได้ต่อเข้า `run_page` ของผัง regions ด้วย (ยังไม่ได้ทำ) ขั้นกรอบเลขของหน้า demo อ่านจากภาพ final โดยตรง จึงไม่ผูกกับผังใด รายละเอียด ดู [03-regions.md](03-regions.md) หัวข้อ "กรอบเลขช่องตัวเลข"
+กรอบเลขช่องตัวเลข (`sections/regions/comb_contour.py`) ไม่ได้อยู่ในผัง section นี้ และไม่ได้อยู่ใน `run_page` ของผัง regions แต่ขั้น `ocr` ของคำสั่ง `sections` หาและอ่านกรอบเลขจากภาพ final โดยตรงบน CPU (`sections/combs.py`) ไม่ว่าจะใช้ผังใด ผลอยู่ที่ `04_ocr/<ชุด>/<engine>/<วิธี>/<ไฟล์>/<ไฟล์>_p1.combs.json` และขั้น `extract` ใช้เติมฟิลด์ (ตรวจกับโค้ด 2026-12-17) ขั้นกรอบเลขของหน้า demo ก็อ่านจากภาพ final เช่นกัน รายละเอียด ดู [03-regions.md](03-regions.md) หัวข้อ "กรอบเลขช่องตัวเลข"
 
 ## ข้อจำกัด (อ่านก่อนอ้างตัวเลข)
 

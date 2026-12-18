@@ -24,14 +24,16 @@
 
 | เรื่อง | เอกสาร |
 |---|---|
-| **ภาพรวมระบบแบบอ่านจบในไฟล์เดียว** (ปัญหา workflow ทุกขั้น หลักการ เครื่องมือ ผลวัด สถานะ ภาคผนวก) เขียนจากโค้ดถึง 2026-12-09 | [13-system-overview.md](13-system-overview.md) |
-| **Flow ทั้งระบบ pipeline + FastAPI service** (แผนภาพ Mermaid ทุกขั้น, process/ทรัพยากร, โครงข้อมูลต่องาน, ค่าตั้ง, กรณีล้มเหลว, แผนที่โมดูล) เขียนจากโค้ด commit `67daa35` 2026-12-12 | [15-system-flow.md](15-system-flow.md) |
+| **ภาพรวมระบบแบบอ่านจบในไฟล์เดียว** (ปัญหา workflow ทุกขั้น หลักการ เครื่องมือ ผลวัด สถานะ ภาคผนวก) ตรวจกับโค้ด 2026-12-17 (commit 34224d1) | [13-system-overview.md](13-system-overview.md) |
+| **Flow ทั้งระบบ pipeline + FastAPI service** (แผนภาพ Mermaid ทุกขั้น, process/ทรัพยากร, โครงข้อมูลต่องาน, ค่าตั้ง, กรณีล้มเหลว, แผนที่โมดูล) ตรวจกับโค้ด 2026-12-17 (commit 34224d1): รวม async `/tasks` + webhook, `max_pages`, กรอบเลขใน flow หลัก, decision, Docker | [15-system-flow.md](15-system-flow.md) |
 | **Decision engine แบบกฎ** (confidence รายฟิลด์, signals, suggested_value, โหมด shadow/enabled, ผลบนใบจริง 18 ใบ) | [16-decision-engine.md](16-decision-engine.md) |
 | **UI รีวิวสำหรับนักบัญชี** (Flask + Mongo + Redis + Tailwind, HITL, edit log) | [17-review-ui.md](17-review-ui.md) |
-| ลายมือและ confidence รายฟิลด์ (ทำแล้ว: กฎ corroboration · ยังไม่ทำ: ตัวตรวจลายมือ, `model_conf`) | [07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md) |
-| Decision engine (Jev / Laya / OpenThai-SystemOne): พักไว้ ไม่มีโค้ดบน main (อยู่บน branch `exp/decision-engine`) | [08-decision-engine.md](08-decision-engine.md) |
+| ลายมือและ confidence รายฟิลด์ (ทำแล้ว: กฎ corroboration, `review.independent`, decision แบบกฎ · draft ยังไม่ทำ: ตัวตรวจลายมือ, `model_conf`) | [07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md) |
+| แผน TDD ของ FastAPI service (seam, ข้อควรระวัง RQ บน Windows, ค่าที่ผู้ใช้เลือก) | [14-fastapi-tdd-plan.md](14-fastapi-tdd-plan.md) |
+| แผนปิดช่องว่างกับโจทย์ 5 เฟส (async + webhook · Dockerfile · วัดผล): ทำครบแล้ว เก็บเป็นประวัติและที่มาของค่าในคอมเมนต์ config | [18-roadmap-gap-plan.md](18-roadmap-gap-plan.md) |
+| **draft** Decision *model* (Jev / Laya / OpenThai-SystemOne): พักไว้ โค้ดอยู่บน branch `exp/decision-engine` ไม่ใช่ตัวเดียวกับ decision แบบกฎใน 16 | [08-decision-engine.md](08-decision-engine.md) |
 | เอกสารการเงินไทยมีข้อมูลอะไรบ้าง: ค้นคว้าและเทียบกับระบบ | [12-document-fields-research.md](12-document-fields-research.md) |
-| **draft** แผนวัดความถูกต้องรายฟิลด์โดยไม่มีเฉลยทำมือ (หลักฐาน 4 ชั้น · ขั้น 2 มีสคริปต์รายงานแล้ว · ไฟล์ยังไม่ถูก track ใน git) | [draft-14-field-accuracy-no-labels-plan.md](draft-14-field-accuracy-no-labels-plan.md) |
+| **draft** แผนวัดความถูกต้องรายฟิลด์โดยไม่มีเฉลยทำมือ (หลักฐาน 4 ชั้น · ขั้น 2–4 ทำแล้ว · ขั้น 1, 5, 6 ยังไม่ทำ) | [draft-14-field-accuracy-no-labels-plan.md](draft-14-field-accuracy-no-labels-plan.md) |
 
 OXR ลองแล้วอ่านภาษาไทยไม่ได้ จึงลบออก (โค้ดและบันทึกผลอยู่ในประวัติ git ถึง commit f6cc6eb)
 

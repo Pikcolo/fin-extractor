@@ -11,14 +11,14 @@
 | ไฟล์ | ครอบคลุม | อยู่ในบริการ OCR |
 |---|---|---|
 | [01-core-io-preprocessing](01-core-io-preprocessing.md) | `cli`, `pipeline`, `schema`, `config`, `paths`, `stages`, `io/`, `preprocessing/`, `configs/default.yaml`, `schemas/` | ใช่ |
-| [02-readers-sections](02-readers-sections.md) | `readers/` (ตัวอ่าน OCR), `sections/` (flow หลัก, ชั้นตรวจความครบ, ขั้นอ่านกรอบเลข `combs.py`) | ใช่ |
+| [02-readers-sections](02-readers-sections.md) | `readers/` (ตัวอ่าน OCR), `sections/` (flow หลัก, ชั้นตรวจความครบ, ขั้นอ่านกรอบเลข `combs.py` ซึ่งอยู่ใน flow หลักตั้งแต่ 2026-12-16 ทำให้ `ocr_agree` ไม่เป็น missing เสมอ) | ใช่ |
 | [03-regions-layout](03-regions-layout.md) | `sections/regions/` (แบ่งหน้าเป็นส่วน, ตาราง, ตัวหากรอบเลข), `configs/regions/` | ใช่ |
 | [04-extraction](04-extraction.md) | `extraction/` (rules, LLM, hybrid, กรอบเลข) | ใช่ |
-| [05-validation-evaluation](05-validation-evaluation.md) | `validation/` (checksum, check ข้ามฟิลด์, หลักฐานรายฟิลด์, สถิติ), `evaluation/` (CER, latency, report) | ใช่ |
-| [06-decision-engine](06-decision-engine.md) | `decision/` (กฎล้วน) และโค้ดทดลองของ branch `exp/decision-engine` | ใช่ (ส่วนทดลองไม่อยู่ใน branch นี้) |
-| [07-api-deployment](07-api-deployment.md) | `api/` (FastAPI), Dockerfile, docker-compose | ใช่ |
-| [08-scripts](08-scripts.md) | `scripts/` (เครื่องมือวัดผล, สร้างข้อมูลสังเคราะห์, เว็บเดโมเดิม) | เครื่องมือ ไม่ใช่ตัวบริการ |
-| [09-ui-review](09-ui-review.md) | `ui/` (Flask review UI) | ไม่ใช่ (อยู่นอกขอบเขตตามที่ผู้ใช้ระบุ) |
+| [05-validation-evaluation](05-validation-evaluation.md) | `validation/` (checksum, check ข้ามฟิลด์, หลักฐานรายฟิลด์, สถิติ), `evaluation/` (CER, latency, report) | ใช่ ยกเว้น `evaluation/` และ `validation/{evidence_report,stats,field_explain}.py` ซึ่งถูกใช้เฉพาะโดยสคริปต์วัดผล/เดโม (ตามการไล่ import) |
+| [06-decision-engine](06-decision-engine.md) | `decision/` (กฎล้วน) และโค้ดทดลองของ branch `exp/decision-engine` | ใช่ (`decision.mode: shadow` ใน configs/default.yaml: แนบผลแต่ไม่เปลี่ยน `status`) ส่วนทดลองไม่อยู่ใน branch นี้ |
+| [07-api-deployment](07-api-deployment.md) | `api/` (FastAPI: `/extract`, งาน async `/tasks` + webhook เซ็น HMAC, จำกัดหน้า PDF ด้วย `api.max_pages`), Dockerfile, docker-compose, configs/docker.yaml | ใช่ |
+| [08-scripts](08-scripts.md) | `scripts/` (เครื่องมือวัดผลรวม `evaluate_report.py`, สร้างข้อมูลสังเคราะห์, เว็บเดโมเดิม, สร้าง ALL.md) | เครื่องมือ ไม่ใช่ตัวบริการ |
+| [09-ui-review](09-ui-review.md) | `ui/` (Flask review UI, ส่งออก ledger เป็น `.xlsx`) | ไม่ใช่ (อยู่นอกขอบเขตตามที่ผู้ใช้ระบุ) |
 
 ## ภาพรวมการไหลของข้อมูล
 
@@ -48,11 +48,12 @@ flowchart LR
 ทุกไฟล์มี 4 ส่วน: **หน้าที่**, **หลักการทำงาน**, **อ้างอิง**, **ความสัมพันธ์**
 
 - **อ้างอิง** มีเฉพาะเอกสารในรีโป และแหล่งที่ตัวโค้ดหรือ docs ของโปรเจกต์อ้างไว้เอง ถ้าไม่มีจะเขียนว่าเป็นการออกแบบเองของโครงงาน แหล่งภายนอกทุกรายการอ้างตามที่โค้ดเขียน ผู้เขียนเอกสารยังไม่ได้ตรวจกับต้นฉบับ
-- **ความสัมพันธ์** (เรียกใช้ / ถูกใช้โดย) สร้างจากการวิเคราะห์ `import` ในโค้ดจริงแล้วตรวจกับโค้ดทีละกลุ่ม กราฟอัตโนมัติมองไม่เห็นสามอย่าง คือ import แบบ lazy ในฟังก์ชัน, import แบบ `from . import x`, และ subprocess (`-m fin_extractor sections`) เอกสารแต่ละกลุ่มจดจุดเหล่านี้ไว้เท่าที่ผู้เขียนพบ
+- **ความสัมพันธ์** (เรียกใช้ / ถูกใช้โดย) สร้างจากการวิเคราะห์ `import` ในโค้ดจริงแล้วตรวจกับโค้ดทีละกลุ่ม กราฟอัตโนมัติรุ่นแรกมองไม่เห็น import แบบ lazy ในฟังก์ชัน, import แบบ `from . import x`, และ subprocess (`-m fin_extractor sections`) เมื่อ 2026-12-17 ตรวจซ้ำด้วยการไล่ AST ของทุกไฟล์ใน `src/`, `scripts/`, `ui/` ซึ่งเห็น lazy และ relative import แล้ว ส่วนที่ยังมองไม่เห็นคือ subprocess และ import ผ่าน `sys.path` ระหว่างสคริปต์ (`import review`, `import comb_draw` ใน scripts/demo) ซึ่งเขียนจากการอ่านโค้ด
 
 ## ข้อจำกัดที่ต้องรู้
 
 - เขียนด้วยการอ่านโค้ด ไม่ได้รัน OCR และไม่ได้วัดตัวเลขเอง ตัวเลขผลวัดที่ยกมาเป็นของคอมเมนต์หรือ docs เดิม
 - ผู้เขียนบางกลุ่มอ่านไฟล์ขนาดใหญ่ไม่ครบทุกบรรทัด และจดไว้ในเอกสารเป็นคำว่า "ยังไม่ได้ตรวจ" (เช่น `ocr_demo_app.py`, `rule_extractor.py`, `evidence.py`, `script_check.py`)
 - ไฟล์ทดสอบ (`tests/`) ระบุเป็น "ทดสอบโดย" จากการ import ซึ่งอาจไม่ครบ เทสต์ที่เรียกผ่าน `__init__` ไม่ขึ้นในกราฟ
-- เอกสารนี้ตามโค้ด ณ วันที่ 2026-12-16 เมื่อโค้ดเปลี่ยน ต้องแก้เอกสารตามเอง
+- เอกสารนี้เขียนตามโค้ด ณ วันที่ 2026-12-16 และตรวจซ้ำ ณ 2026-12-17 (commit 34224d1) เฉพาะเรื่องต่อไปนี้: ทุกไฟล์ที่ track ใน `src/`, `scripts/`, `ui/`, `configs/` (154 ไฟล์ นับด้วย `git ls-files`) มีหัวข้อครั้งเดียวและยังมีอยู่จริง, ความสัมพันธ์ import (ไล่ AST), จำนวนเทสต์ของ `ui/tests`, และค่า `api.*` ใน configs/default.yaml เนื้อหา "หลักการทำงาน" ส่วนอื่นยังเป็นของ 2026-12-16 เมื่อโค้ดเปลี่ยน ต้องแก้เอกสารตามเอง
+- นับหัวข้อ: ดัชนีไฟล์ใน ALL.md นับเฉพาะหัวข้อรายไฟล์ ไฟล์ที่อธิบายรวมเป็นกลุ่ม (`ui/app/templates/*.html` 9 ไฟล์, `ui/tests/` 12 ไฟล์, `ui/Dockerfile`/`requirements.txt`/`README.md` 3 ไฟล์) จึงไม่อยู่ในดัชนีทีละไฟล์ ไฟล์นอกขอบเขตข้างต้นที่ไม่มีหัวข้อแยก: `pyproject.toml`, `.dockerignore`

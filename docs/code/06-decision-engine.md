@@ -116,7 +116,7 @@ flowchart LR
 - **หน้าที่:** แปลงจำนวนเงินตัวอักษรไทย → ตัวเลข ใช้กับ check `amount_in_words`
 - **หลักการทำงาน:** `words_to_amount` ตัดช่องว่าง/วงเล็บ/คำว่า ถ้วน ตรง ฯลฯ แบ่งที่ "บาท" (ส่วนสตางค์ต้อง < 100) · `_integer` แยกที่ "ล้าน" (คูณสะสมได้) · `_below_million` อ่านด้วย token `DIGITS` (เอ็ด=1, ยี่=2) และ `UNITS` (สิบ..แสน) ถ้ามีส่วนที่อ่านไม่ได้คืน None (ไม่เดา จึงให้ check เป็น "ตรวจไม่ได้" ไม่ใช่ "ไม่ผ่าน")
 - **อ้างอิง:** หลักการอ่านตัวเลขไทยตาม docstring ของไฟล์ ไม่มีแหล่งภายนอกระบุไว้
-- **เทียบกับ branch นี้:** branch นี้มี check `amount_in_words` (cross.py X2 ห่อผลมาจาก `checks`) แต่ไม่มีไฟล์ `validation/thai_amount.py` ที่ track อยู่ ยังไม่ได้ตรวจว่า branch นี้แปลงจำนวนเงินตัวอักษรที่ไฟล์ใด
+- **เทียบกับ branch นี้:** branch นี้มีไฟล์ `validation/thai_amount.py` ที่ track อยู่แล้ว (อธิบายใน 05-validation-evaluation.md; `validation/checks.py` เรียกใช้ และ cross.py X2 ห่อผล check `amount_in_words`) `git diff --stat HEAD exp/decision-engine` ของไฟล์นี้ต่างกัน 5 บรรทัด (ตรวจ 2026-12-17)
 
 ### scripts/eval/decision_p3.py
 - **หน้าที่:** P3 ของ docs/draft-11 วัด decision model เทียบกฎเดิมจากผลที่บันทึกไว้ (ไม่รันโมเดลใหม่)
@@ -128,7 +128,7 @@ flowchart LR
 - **หน้าที่:** อัตราที่คนตรวจแก้ค่าแยกตามระดับหลักฐาน จาก edits.json ของหน้าตรวจ
 - **หลักการทำงาน:** นับ ถูกแก้/ทั้งหมด แยกตามระดับ, ระดับ x กลุ่มฟิลด์ (`group_of`), และ check ที่ยืนยัน · ช่วงความเชื่อมั่นด้วย `wilson` (Z95 = 1.959964) · ข้อจำกัด: เป็นขอบล่างของอัตราผิด; ไม่มีการแก้เลยใน n ช่อง ขอบบน ประมาณ 3/n
 - **อ้างอิง:** ที่ไฟล์อ้างไว้เอง: rule of three (Hanley & Lippman-Hand 1983, JAMA 249:1743) และช่วง Wilson (Wilson 1927, JASA 22:209) ตามข้อความใน docstring ของไฟล์ (ยังไม่ได้ตรวจแหล่งต้นฉบับ)
-- **เทียบกับ branch นี้:** ไม่มีใน branch นี้ เป็นเครื่องมือประเมินระดับหลักฐานเดิม (นำเข้า `NOT_CORROBORATING` จาก validation/evidence.py) เกี่ยวกับแนวคิดระดับ confidence รายฟิลด์ที่ branch นี้กำหนดเป็น high/medium/low
+- **เทียบกับ branch นี้:** มีใน branch นี้ด้วย (อธิบายใน 08-scripts.md) ฉบับ exp ต่างกัน 13 บรรทัดตาม `git diff --stat HEAD exp/decision-engine` (ตรวจ 2026-12-17) เป็นเครื่องมือประเมินระดับหลักฐานเดิม (นำเข้า `NOT_CORROBORATING` จาก validation/evidence.py) เกี่ยวกับแนวคิดระดับ confidence รายฟิลด์ที่ branch นี้กำหนดเป็น high/medium/low
 
 ### scripts/eval/systemone_spike.py
 - **หน้าที่:** P0 spike รัน OpenThai-SystemOne บน CPU กับผลที่เก็บไว้ 18 ใบ (ไม่ OCR ใหม่ ไม่แตะ src/)

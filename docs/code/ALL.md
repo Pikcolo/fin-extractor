@@ -32,15 +32,16 @@
 | [`scripts/demo/ocr_demo_app.py`](#p8-108) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
 | [`scripts/demo/ocr_demo_worker.py`](#p8-110) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
 | [`scripts/demo/review.py`](#p8-111) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/compare_file.py`](#p8-112) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/edit_rates.py`](#p8-113) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/evaluate_report.py`](#p8-114) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/field_evidence_report.py`](#p8-115) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/groundtruth_app.py`](#p8-116) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/measure_combs.py`](#p8-117) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/score_groundtruth.py`](#p8-118) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/script_check_report.py`](#p8-119) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
-| [`scripts/eval/summarize_extract.py`](#p8-120) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/docs/build_code_reference.py`](#p8-112) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/compare_file.py`](#p8-113) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/edit_rates.py`](#p8-114) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/evaluate_report.py`](#p8-115) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/field_evidence_report.py`](#p8-116) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/groundtruth_app.py`](#p8-117) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/measure_combs.py`](#p8-118) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/score_groundtruth.py`](#p8-119) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/script_check_report.py`](#p8-120) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
+| [`scripts/eval/summarize_extract.py`](#p8-121) | 8. scripts/ (สคริปต์ข้อมูล เดโม และประเมินผล) |
 | [`src/fin_extractor/__init__.py`](#p1-0) | 1. แกนกลาง, การโหลดไฟล์ และ preprocessing |
 | [`src/fin_extractor/__main__.py`](#p1-1) | 1. แกนกลาง, การโหลดไฟล์ และ preprocessing |
 | [`src/fin_extractor/api/__init__.py`](#p7-95) | 7. API และการ deploy |
@@ -140,17 +141,17 @@
 | [`src/fin_extractor/validation/stats.py`](#p5-75) | 5. Validation และ Evaluation |
 | [`src/fin_extractor/validation/tax_id.py`](#p5-69) | 5. Validation และ Evaluation |
 | [`src/fin_extractor/validation/thai_amount.py`](#p5-70) | 5. Validation และ Evaluation |
-| [`ui/app/__init__.py`](#p9-121) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/api_client.py`](#p9-123) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/config.py`](#p9-122) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/export.py`](#p9-128) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/queueing.py`](#p9-124) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/repo.py`](#p9-125) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/review.py`](#p9-126) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/app/routes.py`](#p9-127) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/dev/fake_backend.py`](#p9-131) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/worker.py`](#p9-129) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
-| [`ui/wsgi.py`](#p9-130) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/__init__.py`](#p9-122) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/api_client.py`](#p9-124) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/config.py`](#p9-123) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/export.py`](#p9-129) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/queueing.py`](#p9-125) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/repo.py`](#p9-126) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/review.py`](#p9-127) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/app/routes.py`](#p9-128) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/dev/fake_backend.py`](#p9-132) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/worker.py`](#p9-130) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
+| [`ui/wsgi.py`](#p9-131) | 9. ui/ (Flask review UI + Mongo + Redis/RQ) |
 
 <a id="part1"></a>
 
@@ -173,7 +174,7 @@
 - **หน้าที่:** ประกาศแพ็กเกจและ `__version__ = "0.1.0"`
 - **หลักการทำงาน:** มีแค่ docstring กับค่าเวอร์ชัน ไม่มีตรรกะ
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
-- **ความสัมพันธ์:** ไม่ import อะไร · ถูกใช้โดย `runs.py` (เขียน `fin_extractor_version` ลง manifest) และเทสต์/สคริปต์ที่ import แพ็กเกจ (tests/test_cli_layout.py, test_field_registry.py, test_groundtruth.py, test_stages.py, scripts/demo/ocr_demo_app.py, scripts/eval/*)
+- **ความสัมพันธ์:** ไม่ import อะไร · ถูกใช้โดย `runs.py` (เขียน `fin_extractor_version` ลง manifest) และเทสต์/สคริปต์ที่ import แพ็กเกจ (tests/test_cli_layout.py, test_field_registry.py, test_groundtruth.py, test_sections_combs.py, test_stages.py, scripts/demo/ocr_demo_app.py, scripts/eval/{evaluate_report,groundtruth_app,score_groundtruth}.py)
 
 <a id="p1-1"></a>
 ### src/fin_extractor/__main__.py
@@ -187,7 +188,7 @@
 - **หน้าที่:** บรรทัดคำสั่งของระบบ: `preprocess`, `extract`, `sections`, `regions`, `compare`, `decide`, `schema`
 - **หลักการทำงาน:** `build_parser()` สร้าง argparse พร้อม subcommand แต่ละตัวผูก `set_defaults(func=cmd_*)`; `main()` ตั้ง stdout เป็น UTF-8 (กัน console Windows พังกับภาษาไทย) แล้วเรียก `args.func(args, load_config(args.config))`. `cmd_preprocess` วน `iter_input_files` -> `prepared_pages` และเขียน manifest ผ่าน `Run` (เตือนถ้า `meta.orientation_error`). `cmd_extract` สร้าง `FinanceOCRPipeline`, เลือก extractor (`rules`/`llm`/`hybrid`) แล้วอ่าน `.md` ดิบจาก `04_ocr` (`raw_pages`/`load_raw`) พร้อมผลกรอบเลขจาก `sections.combs.load_combs` เรียก `process_raw` และเขียน JSON ลง `05_extract`. `cmd_sections` เป็น flow หลัก 5 ขั้น `STAGES` (preprocess -> layout -> images -> ocr -> extract) เลือกช่วงด้วย `--from/--to`; ขั้น preprocess รันเป็น subprocess แยกเพราะ cuDNN ของ Paddle (ตัวตรวจทิศ) กับของ torch (OpenThai) อยู่ process เดียวกันไม่ได้ (ตามคอมเมนต์ในโค้ด); ค่าตั้งต้น `--layout regions` (variant บังคับเป็น `regions-luma`); ขั้น ocr ตามด้วยชั้นตรวจความครบ (`coverage`) และอ่านกรอบเลข. `cmd_schema` export `ExtractionResult.model_json_schema()` ไปที่ `schemas/invoice.schema.json`
 - **อ้างอิง:** docs/00-setup-and-usage.md, docs/15-system-flow.md, docs/03-regions.md, docs/16-decision-engine.md (คำสั่ง `decide`)
-- **ความสัมพันธ์:** imports `config, io, paths, runs, readers (ENGINES), stages` ที่ระดับโมดูล และ import แบบ lazy ในฟังก์ชัน: `pipeline`, `sections.build/flow/layout/read/coverage/combs/compare/regions.run`, `decision.cli`, `schema` (กราฟ static นับ lazy import ไว้ด้วย) · ถูกใช้โดย `__main__.py` · ทดสอบโดย tests/test_cli_layout.py, tests/decision/test_decision_cli.py · อินพุต: ไฟล์/โฟลเดอร์ภาพ-PDF + ข้อความดิบใน 04_ocr · เอาต์พุต: ภาพ final, JSON ผลสกัด, manifest.json, schemas/invoice.schema.json
+- **ความสัมพันธ์:** imports `config, io, paths, runs, readers (ENGINES), stages` ที่ระดับโมดูล และ import แบบ lazy ในฟังก์ชัน: `pipeline`, `sections.build/flow/layout/read/coverage/combs/compare/regions.run`, `decision.cli`, `schema` (กราฟ static นับ lazy import ไว้ด้วย) · ถูกใช้โดย `__main__.py` · ทดสอบโดย tests/test_cli_layout.py, tests/test_sections_combs.py, tests/decision/test_decision_cli.py · อินพุต: ไฟล์/โฟลเดอร์ภาพ-PDF + ข้อความดิบใน 04_ocr · เอาต์พุต: ภาพ final, JSON ผลสกัด, manifest.json, schemas/invoice.schema.json
 
 <a id="p1-3"></a>
 ### src/fin_extractor/config.py
@@ -201,14 +202,14 @@
 - **หน้าที่:** ที่เดียวที่รู้ว่าข้อมูลแต่ละขั้นเก็บที่ไหน ห้ามโค้ดอื่นฝังพาธเอง
 - **หลักการทำงาน:** `DataPaths(cfg)` อ่าน `paths.data_dir` (ค่าตั้งต้น `data`) และ `paths.folders` ทับชื่อโฟลเดอร์ใน `DEFAULT_FOLDERS` (`02_preprocess`, `03_sections`, `04_ocr`, `05_extract`, `etc/compare`, `etc/groundtruth`). เมธอด: `preprocess/preprocess_final`, `ocr_engine`, `raw_data` (04_ocr/<dataset>/<engine>/<วิธี>), `final` (05_extract/<dataset>/<engine>/<วิธี>/<extractor>), `sections/section_layout/section_images/section_regions`, `compare`, `groundtruth`; ไม่สร้างโฟลเดอร์เอง. ค่าคงที่ `FINAL_DIR="final"`, `STEPS_DIR`, `LAYOUT_DIR`, `IMAGES_DIR`, `REGIONS_DIR`, `DEFAULT_PROFILE="default"`. `dataset_of` = ชื่อโฟลเดอร์ของอินพุต; `slug` ตัด `.` หัวท้ายกัน `..` ไต่โฟลเดอร์. กติกา nest: ถ้าไฟล์อินพุตมากกว่า `NEST_OVER = 2` ผลของแต่ละไฟล์ไปอยู่ในโฟลเดอร์ย่อยชื่อไฟล์ (`nest_per_file`; `doc_dir` สำหรับผู้เขียน, `find_dir` สำหรับผู้อ่านที่รับได้ทั้งสองแบบ, `iter_results`). `font_path`/`model_dir` ชี้ `assets/fonts`, `models`
 - **อ้างอิง:** docstring ของไฟล์อธิบายโครงโฟลเดอร์เต็ม · docs/15-system-flow.md · ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
-- **ความสัมพันธ์:** imports `config.resolve_path` · ถูกใช้โดย `cli.py`, `stages.py`, `groundtruth.py`, api/runner.py, readers/paddle.py, sections/{build,compare,coverage,crops,flow,read}.py และสคริปต์ scripts/eval/*, scripts/demo/ocr_demo_app.py · ทดสอบโดย tests/test_paths.py (และ test_groundtruth.py, test_sections_flow.py, test_api_integration.py)
+- **ความสัมพันธ์:** imports `config.resolve_path` · ถูกใช้โดย `cli.py`, `stages.py`, `groundtruth.py`, api/runner.py, readers/paddle.py, sections/{build,combs,compare,coverage,crops,flow,read}.py และสคริปต์ scripts/eval/*, scripts/demo/ocr_demo_app.py, scripts/data/make_synthetic_samples.py · ทดสอบโดย tests/test_paths.py (และ test_groundtruth.py, test_sections_flow.py, test_sections_combs.py, test_api_integration.py)
 
 <a id="p1-5"></a>
 ### src/fin_extractor/stages.py
 - **หน้าที่:** ขั้นร่วมของคำสั่ง preprocess/sections/extract: เตรียมภาพพร้อมแคช และอ่านข้อความดิบที่ OCR เก็บไว้
 - **หลักการทำงาน:** `prepared_pages(path, cfg, profile_dir, steps, force, nest, orientation)` เป็น generator คืน (เลขหน้า, ภาพ, meta). ใช้ภาพที่เก็บไว้ได้เมื่อ `settings.json` ใน profile ตรงกับ `preprocess_settings(cfg)` (= `preprocessing` + `loader.pdf_dpi`), ไม่สั่ง `--force/--steps/--orientation` และมี `<stem>_p<i>.png` ครบทุกหน้า (นับจาก `page_count`) พร้อมอ่าน `.meta.json` ข้างภาพ; ถ้าตั้งค่าเปลี่ยนแต่ไม่ใส่ `--force` โยน `ValueError` (กันภาพต่างตั้งค่าปนกัน) ถ้า `--force` ล้าง `final/`+`steps/` ก่อน; จากนั้น `load_pages` -> `preprocess` -> `save_image` + เขียน meta (`meta_path_of`/`read_meta`) และ `save_steps` ถ้าขอ. `raw_pages(raw_dir, stem, ext)` ค้นไฟล์ `<stem>_p<N>.<ext>` เรียงตามหน้า; `load_raw` คืน (ข้อความ, meta จาก `.meta.json` ถ้ามี)
 - **อ้างอิง:** docs/02-preprocessing.md, docs/15-system-flow.md · ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
-- **ความสัมพันธ์:** imports `io` (+`io.loader.page_count`), `paths`, `preprocessing` · ถูกใช้โดย `cli.py`, sections/{build,flow}.py, sections/regions/run.py, scripts/demo/comb_view_app.py, scripts/eval/measure_combs.py · ทดสอบโดย tests/test_stages.py, tests/test_sections_flow.py · ข้อมูลเข้า: ภาพ/PDF ต้นฉบับ, 04_ocr/*.md · ออก: 02_preprocess/<dataset>/<profile>/{final,steps}/, settings.json, *.meta.json
+- **ความสัมพันธ์:** imports `io` (+`io.loader.page_count`), `paths`, `preprocessing` · ถูกใช้โดย `cli.py`, sections/{build,combs,flow}.py, sections/regions/run.py, scripts/demo/comb_view_app.py, scripts/eval/measure_combs.py · ทดสอบโดย tests/test_stages.py, tests/test_sections_flow.py · ข้อมูลเข้า: ภาพ/PDF ต้นฉบับ, 04_ocr/*.md · ออก: 02_preprocess/<dataset>/<profile>/{final,steps}/, settings.json, *.meta.json
 
 <a id="p1-6"></a>
 ### src/fin_extractor/runs.py
@@ -250,21 +251,21 @@
 - **หน้าที่:** ตัวประสานขั้นสกัด: ข้อความดิบของหน้าหนึ่ง -> สกัดด้วย rules (และ LLM ถ้าเปิด) -> ตรวจ -> หลักฐานรายฟิลด์ -> `ExtractionResult` ไม่เรียก OCR/GPU
 - **หลักการทำงาน:** `FinanceOCRPipeline(cfg, engine, use_llm, strategy)` โหลดโปรไฟล์/ชนิด/core_labels จาก config. `process_raw` -> `build_result`: `extract_traced` -> `_extract` (rules เสมอ: `extract_fields`, จำแนกโปรไฟล์ด้วย `classify`, `extract_document_fields`, `fill_party_blocks` ถ้าโปรไฟล์มี party_blocks, ชื่อจากป้าย, `unmix_parties`, `assign_addresses`, `derive_total`, remark). ถ้ามี LLM: strategy `winner` = สกัดแยกสองแหล่ง เลือกชุดที่ `_consistency` (ผ่าน - ไม่ผ่านของ check) ไม่ต่ำกว่า แล้ว `fill_missing` จากอีกฝั่ง; `hybrid` = rules นำ ถาม LLM เฉพาะช่องที่ยังไม่เสร็จและรับค่าที่ผ่านด่าน (`_extract_hybrid` -> extraction/hybrid.py). LLM ล่ม -> ถอยเป็น rules และตั้ง `llm_failed`. ต่อด้วย `apply_combs` (กรอบเลข: `decide_field`, เติมเลขภาษี/ฟิลด์ประจำชนิดเฉพาะค่าว่างหรือไม่ผ่าน checksum ไม่ทับค่าที่ผ่าน, ผูกฝ่ายตาม `comb_parties`), `assess` (`run_checks`, `decide_status`, `build_field_evidence`, คำใบ้เลขอ่านเพี้ยน), `review_from_evidence`, และ `apply_decision` ตาม `decision.mode` (`off|shadow|enabled`; enabled ทำ status เข้มขึ้นได้อย่างเดียว). ถ้าสถานะ `ready` แต่มีค่าจากตัวอ่านเสริมที่ไม่ verified บังคับเป็น `check`. ชื่อ engine ในผล = `<reader>+rules` หรือ `+llm` / `+rules+llm` (hybrid). กรอบเลข: `combs.mode` (`enabled:false` = off) และ `combs.min_cells` อ่านผ่าน `comb_mode/comb_min_cells`
 - **อ้างอิง:** docs/05-extraction.md, docs/05-validation-output.md, docs/15-system-flow.md, docs/16-decision-engine.md, docs/03-regions.md (กรอบเลข)
-- **ความสัมพันธ์:** imports ตามกราฟ: `doctypes`, `schema`, `readers` (`reader_label`, `readers.lines`), `extraction/*` (rule_extractor, hybrid, llm_extractor, profile_extractor, party_blocks, core_labels, comb_field, comb_tax_id), `validation/*` (checks, evidence, script_check, tax_id), `decision/*` · lazy: `extraction.llm_extractor.LLMExtractor` (เฉพาะเมื่อเปิด LLM), `extraction.comb_field` ใน `apply_combs`, `decision` ใน `apply_decision` · ถูกใช้โดย `cli.py` (lazy), scripts/demo/{ocr_demo_app,review}.py (api ผ่าน runner กราฟไม่แสดง import ตรง) · ทดสอบโดย tests/test_extraction_validation.py, test_hybrid.py, test_comb_extraction.py, test_comb_field.py, test_evidence*.py, test_stages.py, tests/decision/* ฯลฯ
+- **ความสัมพันธ์:** imports ตามกราฟ: `doctypes`, `schema`, `readers` (`reader_label`, `readers.lines`), `extraction/*` (rule_extractor, hybrid, llm_extractor, profile_extractor, party_blocks, core_labels, comb_field, comb_tax_id), `validation/*` (checks, evidence, script_check, tax_id), `decision/*` · lazy: `extraction.llm_extractor.LLMExtractor` (เฉพาะเมื่อเปิด LLM), `extraction.comb_field` ใน `apply_combs`, `decision` ใน `apply_decision` · ถูกใช้โดย `cli.py` (lazy), sections/combs.py (`comb_mode`, `comb_min_cells`), scripts/demo/{ocr_demo_app,review}.py (api ผ่าน runner กราฟไม่แสดง import ตรง) · ทดสอบโดย tests/test_extraction_validation.py, test_hybrid.py, test_comb_extraction.py, test_comb_field.py, test_evidence*.py, test_stages.py, tests/decision/* ฯลฯ
 
 <a id="p1-12"></a>
 ### src/fin_extractor/io/__init__.py
 - **หน้าที่:** re-export ฟังก์ชันของ `loader.py`
 - **หลักการทำงาน:** export `SUPPORTED_EXTS, iter_input_files, load_pages, read_image, save_image` (`page_count` และ `pdf_page_count_from_bytes` ต้อง import จาก `io.loader` ตรง ๆ)
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
-- **ความสัมพันธ์:** imports `io/loader.py` · ถูกใช้โดย `cli.py`, `stages.py`, preprocessing/pipeline.py, sections/{build,coverage,crops,read}.py, sections/regions/run.py, สคริปต์ demo/eval, tests/test_stages.py ฯลฯ
+- **ความสัมพันธ์:** imports `io/loader.py` · ถูกใช้โดย `cli.py`, `stages.py`, preprocessing/pipeline.py, sections/{build,combs,coverage,crops,read}.py, sections/regions/run.py, สคริปต์ demo/eval, tests/test_stages.py ฯลฯ
 
 <a id="p1-13"></a>
 ### src/fin_extractor/io/loader.py
 - **หน้าที่:** อ่าน/เขียนภาพและเรนเดอร์ PDF เป็นภาพ
 - **หลักการทำงาน:** `read_image` ใช้ `np.fromfile` + `cv2.imdecode` แทน `cv2.imread` เพราะ `imread` บน Windows อ่านพาธภาษาไทยไม่ได้ (ตาม docstring) คืนภาพ BGR uint8; `save_image` ใช้ `imencode` + `tofile` และสร้างโฟลเดอร์แม่; `_render_pdf` ใช้ pypdfium2 เรนเดอร์ด้วย `scale = dpi/72` (dpi ตั้งต้น 300 จาก `loader.pdf_dpi`) แปลง RGB -> BGR; `load_pages` รองรับ `IMAGE_EXTS` (jpg/jpeg/png/tif/tiff/bmp/webp) และ pdf (นอกนั้น `ValueError`); `page_count` นับหน้า PDF โดยไม่เรนเดอร์; `pdf_page_count_from_bytes` นับหน้าจากไบต์ในหน่วยความจำ (ไฟล์เสีย -> `ValueError`); `iter_input_files` รับไฟล์เดี่ยวหรือโฟลเดอร์ (`rglob` เรียงชื่อ กรองตาม `SUPPORTED_EXTS`). `pypdfium2` import แบบ lazy ในฟังก์ชัน
 - **อ้างอิง:** ไลบรารี OpenCV, NumPy, pypdfium2 · docs/01-input.md
-- **ความสัมพันธ์:** ไม่ import โมดูลในโปรเจกต์ · ถูกใช้โดย `io/__init__.py`, `stages.py`, api/app.py, scripts/demo/ocr_demo_app.py (ตามกราฟ; ว่าใช้ฟังก์ชันใดใน api/app.py ยังไม่ได้ตรวจ แต่ `pdf_page_count_from_bytes` ออกแบบไว้นับหน้าไฟล์อัปโหลด) · ข้อมูลเข้า: .pdf/.jpg/.png ฯลฯ, ออก: อาร์เรย์ภาพ/ไฟล์ภาพที่บันทึก · ทดสอบทางอ้อมผ่าน tests/test_stages.py, tests/test_groundtruth.py
+- **ความสัมพันธ์:** ไม่ import โมดูลในโปรเจกต์ · ถูกใช้โดย `io/__init__.py`, `stages.py`, api/app.py, scripts/demo/ocr_demo_app.py (api/app.py import `SUPPORTED_EXTS` และ `pdf_page_count_from_bytes` เพื่อตรวจนามสกุลและนับหน้า PDF ที่อัปโหลดเทียบ `api.max_pages`; ตรวจกับโค้ด 2026-12-17) · ข้อมูลเข้า: .pdf/.jpg/.png ฯลฯ, ออก: อาร์เรย์ภาพ/ไฟล์ภาพที่บันทึก · ทดสอบทางอ้อมผ่าน tests/test_stages.py, tests/test_groundtruth.py
 
 <a id="p1-14"></a>
 ### src/fin_extractor/preprocessing/__init__.py
@@ -341,12 +342,12 @@
   - `api` (`timeout_s`, `max_upload_mb`, `max_pages`, `ttl_seconds`, `webhook.allowed_hosts`, `extractor`): api/app.py, api/runner.py (`extractor` อ่านด้วย `cfg.get("api", {}).get("extractor", "rules")`)
   - หมายเหตุ: `pipeline.py` อ่านคีย์ `extraction.strategy` (ตั้งต้น `winner`) แต่ default.yaml ไม่มีคีย์นี้ จึงใช้ค่าในโค้ด หรือ `--llm hybrid` ที่ส่ง strategy เข้ามาตรง ๆ
 - **อ้างอิง:** คอมเมนต์ในไฟล์ (ที่มาของ alias/ชนิดเอกสาร/ค่าที่วัด เช่น ETDA Rec. 3-2560, ม.86/4, ม.86/6, ผลวัดใน docs/02-preprocessing.md, docs/04-openthai-ocr.md §7) · docs/00-setup-and-usage.md, docs/13-system-overview.md. ค่า `api.*` คอมเมนต์ระบุว่าผู้ใช้เลือกเอง ส่วน `decision` ไม่มี threshold ตัวเลข
-- **ความสัมพันธ์:** อ่านโดย `config.load_config` เป็นหลัก · ไฟล์ทับใน repo: configs/docker.yaml (ไม่อยู่ในกลุ่มนี้); configs/regions/pipeline.yaml เป็นค่าของขั้น regions ซึ่งไม่ผ่านไฟล์นี้ (ยังไม่ได้ตรวจว่าใครอ่าน)
+- **ความสัมพันธ์:** อ่านโดย `config.load_config` เป็นหลัก · ไฟล์ทับใน repo: configs/docker.yaml (ไม่อยู่ในกลุ่มนี้); configs/regions/pipeline.yaml เป็นค่าของขั้น regions ซึ่งไม่ผ่านไฟล์นี้ (อ่านโดย sections/regions/run.py `RegionConfig` ซึ่งถูกใช้ต่อใน sections/coverage.py และ sections/combs.py และอ่านตรงโดย sections/graphics.py ดู 03-regions-layout.md)
 
 <a id="p1-23"></a>
 ### schemas/invoice.schema.json
 - **หน้าที่:** JSON Schema ของผลสกัด (`ExtractionResult`) ให้ระบบปลายทางอ่านสัญญาข้อมูลโดยไม่ต้องรันโค้ด
-- **หลักการทำงาน:** สร้างอัตโนมัติ ห้ามแก้มือ: `python -m fin_extractor schema [--out ...]` -> `cmd_schema` -> `ExtractionResult.model_json_schema()` เขียนด้วย `ensure_ascii=False, indent=2`. ระดับบนมี `required: [source_file, engine, data, status]`, `schema_version` ตั้งต้น "4.2" และ `$defs` ของ `DecisionResult, DecisionSignals, ExtraField, FieldDecision, FieldReview, IndependentEvidence, InvoiceData, LineItem, Party, RejectedValue, ValidationCheck` (ตรวจจากไฟล์จริง). ไฟล์นี้มีการแก้ค้างอยู่ใน git status จึงควรสร้างใหม่หลังแก้ `schema.py`
+- **หลักการทำงาน:** สร้างอัตโนมัติ ห้ามแก้มือ: `python -m fin_extractor schema [--out ...]` -> `cmd_schema` -> `ExtractionResult.model_json_schema()` เขียนด้วย `ensure_ascii=False, indent=2`. ระดับบนมี `required: [source_file, engine, data, status]`, `schema_version` ตั้งต้น "4.2" และ `$defs` ของ `DecisionResult, DecisionSignals, ExtraField, FieldDecision, FieldReview, IndependentEvidence, InvoiceData, LineItem, Party, RejectedValue, ValidationCheck` (ตรวจจากไฟล์จริง). ต้องสร้างใหม่ทุกครั้งหลังแก้ `schema.py` (ณ 2026-12-17 ไม่มีการแก้ค้างใน git status)
 - **อ้างอิง:** มาตรฐาน JSON Schema ตามที่ pydantic v2 สร้าง · docs/05-validation-output.md
 - **ความสัมพันธ์:** สร้างโดย `cli.cmd_schema` จาก `schema.py` · ถูกอ่านโดย tests/test_field_registry.py (ตรวจว่าตรงกับโมเดล) · ข้อมูลออกไปยังผู้ใช้ภายนอก
 
@@ -397,7 +398,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** ตัวอ่านภาพช่องเดียว (เลขหนึ่งหลักในกรอบเลข) สำหรับ `extraction/comb_tax_id.read_comb` คืนฟังก์ชัน `reader(ภาพ) -> ข้อความ`
 - **หลักการทำงาน:** `cpu_cell_reader(cfg)` สร้าง `OpenThaiTextOCR(cfg["openthai-text"])` แล้วเรียกเฉพาะตัวอ่านบรรทัด (`_load().recognize([img])[0][0]`) ข้ามตัวตรวจจับบรรทัด เพราะภาพช่องเดียวไม่ใช่บรรทัด ภาพเทาถูกซ้อนเป็น 3 ช่อง ONNX บน CPU เท่านั้น โหลดโมเดลตอนอ่านภาพแรก ไม่แตะ Paddle/torch
 - **อ้างอิง:** docs/04-openthai-ocr.md §6 (OpenThai 2.1 Text) · onnxruntime ผ่านโค้ดในโฟลเดอร์โมเดลของ iApp
-- **ความสัมพันธ์:** เรียกใช้ readers/openthai_text.py · กราฟ import ระบุว่าถูกใช้โดย scripts/demo/ocr_demo_app.py และ sections/combs.py ใช้ผ่าน lazy import (`lazy_reader`) ซึ่งกราฟยังไม่เห็นเพราะ combs.py เพิ่งเพิ่ม · เข้า: ภาพช่อง/แถวของกรอบเลข ออก: สตริง
+- **ความสัมพันธ์:** เรียกใช้ readers/openthai_text.py · ถูกใช้โดย scripts/demo/ocr_demo_app.py และ sections/combs.py (lazy import ภายใน `lazy_reader` ของ flow หลัก ตรวจด้วยการไล่ AST 2026-12-17) · เข้า: ภาพช่อง/แถวของกรอบเลข ออก: สตริง
 
 <a id="p2-27"></a>
 ### src/fin_extractor/readers/lines.py
@@ -425,7 +426,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** ตัวอ่าน PaddleOCR (ตรวจ+อ่านพร้อมความมั่นใจรายคำ) และฟังก์ชันเตรียมสภาพแวดล้อม Paddle
 - **หลักการทำงาน:** `PaddleEngine` รองรับ paddleocr v3 (`predict`) และ v2 (`ocr`) ตามเลขเวอร์ชัน ปิด orientation/unwarp ของ Paddle เพราะทำใน preprocessing แล้ว · `PaddleReader` ห่อให้เป็นอินเตอร์เฟซเดียวกับตัวอ่านอื่น (โหลดตอนอ่านภาพแรก, `finish_reason=None`, ความมั่นใจ = ค่าเฉลี่ยคำ) · `use_project_model_cache` ตั้ง `PADDLE_PDX_CACHE_HOME` ไปที่ `models/paddlex/` · `_expose_nvidia_dlls` (Windows) เพิ่ม DLL ของ CUDA จาก `site-packages/nvidia` เข้า `add_dll_directory` และ PATH · `without_modelscope` ใส่ modelscope ตัวหลอกระหว่าง import เพื่อไม่ให้ torch ถูกโหลดพ่วง เพราะ torch (cuDNN 9.19) กับ paddlepaddle-gpu (cuDNN 9.15) ใช้ชื่อ DLL เดียวกันอยู่ใน process เดียวกันไม่ได้ (ตามเหตุผลในโค้ด)
 - **อ้างอิง:** docs/04-ocr.md · ไลบรารี PaddleOCR/PaddleX (paddlepaddle-gpu)
-- **ความสัมพันธ์:** เรียกใช้ paths.py (`model_dir`), readers/base.py, readers/lines.py · ถูกใช้โดย readers/__init__ (lazy), preprocessing/orient.py (ตามกราฟ ยังไม่ได้ตรวจว่าใช้ฟังก์ชันใด), tests/test_paths.py, tests/test_section_readers.py · lazy import: paddleocr ภายใน `PaddleEngine.__init__`
+- **ความสัมพันธ์:** เรียกใช้ paths.py (`model_dir`), readers/base.py, readers/lines.py · ถูกใช้โดย readers/__init__ (lazy), preprocessing/orient.py (lazy import `prepare_paddle_env`, `without_modelscope`), tests/test_paths.py, tests/test_section_readers.py · lazy import: paddleocr ภายใน `PaddleEngine.__init__`
 
 <a id="p2-31"></a>
 ### src/fin_extractor/readers/typhoon.py
@@ -509,11 +510,11 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **ความสัมพันธ์:** เรียกใช้ paths.py, sections/read.py · ถูกใช้โดย cli.py · ทดสอบโดย tests/test_sections_flow.py · เข้า: manifest.json + .sections.json ออก: dict/Markdown
 
 <a id="p2-42"></a>
-### src/fin_extractor/sections/combs.py (ไฟล์ใหม่ 2026-12-16)
+### src/fin_extractor/sections/combs.py
 - **หน้าที่:** ขั้นอ่านกรอบเลข (ช่องกรอกเลขทีละหลัก เช่น เลขภาษี) ในขั้น ocr ของ flow หลัก: หากรอบจากภาพ final ด้วย contour แล้วอ่านทั้งแถวด้วยตัวอ่านบรรทัดบน CPU เก็บผลข้างข้อความดิบเป็น `<ไฟล์>_p1.combs.json`
-- **หลักการทำงาน:** `read_dataset_combs` (cli.py เรียกหลัง `read_dataset` และ `check_dataset`) ต่อไฟล์: ภาพ final, `cm.normalize_map` (normalize แบบเดียวกับขั้น regions, dpi = `loader.pdf_dpi` x `scale`), `read_page_combs(img, lazy_reader, read_labels=(mode == "auto"), min_cells=comb_min_cells(cfg))` โดย `lazy_reader` โหลด `cpu_cell_reader` เมื่อมีกรอบให้อ่านจริงเท่านั้น (ไม่มีกรอบ = ไม่โหลดโมเดล เก็บผลว่าง) เขียน `{source, mode, signature, reads}` โดยตัดคีย์ `decision` ออก · `_signature` = JSON ของ `combs` + `openthai-text` ใน config ใช้ผลเดิมซ้ำเมื่อ `.combs.json` ไม่เก่ากว่าภาพ final และ signature ตรง (ข้ามได้ด้วย `redo`) · ต้องมี `<ไฟล์>_p1.md` อยู่แล้วจึงทำ · `combs_file`, `load_combs` (ไม่มีไฟล์ = `None`, มีไฟล์แต่ไม่พบกรอบ = `[]`, คืน `CombRead` โดยตัดคีย์ที่ไม่รู้จัก) · `comb_mode` (ใน pipeline.py): `combs.enabled: false` หรือ `mode: off` = ไม่ทำอะไร ค่าตั้งต้น `auto` · ข้อผิดพลาดใด ๆ ต่อไฟล์ถูกจับ พิมพ์เหตุผล แล้วข้ามไฟล์นั้น (flow หลักไม่ล้ม) · ขั้น extract ใน cli.py ส่งผลผ่าน `pipe.process_raw(..., comb_reads=load_combs(p))` เพื่อเติมฟิลด์ตาม `pipeline.apply_combs` และเป็นสัญญาณ ocr_agree ของ decision engine (ตามที่ docstring ระบุ ไม่ได้ตรวจฝั่ง decision)
+- **หลักการทำงาน:** `read_dataset_combs` (cli.py เรียกหลัง `read_dataset` และ `check_dataset`) ต่อไฟล์: ภาพ final, `cm.normalize_map` (normalize แบบเดียวกับขั้น regions, dpi = `loader.pdf_dpi` x `scale`), `read_page_combs(img, lazy_reader, read_labels=(mode == "auto"), min_cells=comb_min_cells(cfg))` โดย `lazy_reader` โหลด `cpu_cell_reader` เมื่อมีกรอบให้อ่านจริงเท่านั้น (ไม่มีกรอบ = ไม่โหลดโมเดล เก็บผลว่าง) เขียน `{source, mode, signature, reads}` โดยตัดคีย์ `decision` ออก · `_signature` = JSON ของ `combs` + `openthai-text` ใน config ใช้ผลเดิมซ้ำเมื่อ `.combs.json` ไม่เก่ากว่าภาพ final และ signature ตรง (ข้ามได้ด้วย `redo`) · ต้องมี `<ไฟล์>_p1.md` อยู่แล้วจึงทำ · `combs_file`, `load_combs` (ไม่มีไฟล์ = `None`, มีไฟล์แต่ไม่พบกรอบ = `[]`, คืน `CombRead` โดยตัดคีย์ที่ไม่รู้จัก) · `comb_mode` (ใน pipeline.py): `combs.enabled: false` หรือ `mode: off` = ไม่ทำอะไร ค่าตั้งต้น `auto` · ข้อผิดพลาดใด ๆ ต่อไฟล์ถูกจับ พิมพ์เหตุผล แล้วข้ามไฟล์นั้น (flow หลักไม่ล้ม) · ขั้น extract ใน cli.py ส่งผลผ่าน `pipe.process_raw(..., comb_reads=load_combs(p))` เพื่อเติมฟิลด์ตาม `pipeline.apply_combs` และเป็นสัญญาณ ocr_agree ของ decision engine (ตรวจกับโค้ด 2026-12-17: cli.py ส่ง `comb_reads=load_combs(p)` → `pipeline.apply_combs` ติดแหล่ง `"comb"` และสร้าง `IndependentEvidence` agree/disagree/one_sided (`comb_signal` สำหรับเลขภาษี) ส่งต่อผ่าน `assess(extra_independent=...)` เข้า `review` → `decision/signals.ocr_signal` นับแหล่งที่ไม่ใช่ rules/llm เป็น ocr_agree โดย agree→agree, disagree→conflict ส่วน one_sided (มีแต่กรอบเลข ไม่มีข้อความให้เทียบ) ยังเป็น missing) ไฟล์นี้ (เพิ่มเมื่อ 2026-12-16) ทำให้ ocr_agree ใน service ไม่เป็น missing เสมออีกต่อไป
 - **อ้างอิง:** docs/16-decision-engine.md, docs/05-extraction.md · ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
-- **ความสัมพันธ์:** เรียกใช้ extraction/comb_tax_id.py (`CombRead`, `read_page_combs`), io, paths.py, pipeline.py (`comb_mode`, `comb_min_cells`), stages.py, sections/build.py (`page_images`) · lazy import ในฟังก์ชัน: sections/regions/comb_measure, sections/regions/run (`RegionConfig`), readers/cell.py (กราฟ import ยังไม่รวมไฟล์นี้เพราะยังไม่ได้ track ข้อมูลนี้จากการอ่านโค้ด) · ถูกใช้โดย cli.py (lazy ทั้งขั้น ocr และ extract) · ทดสอบโดย tests/test_sections_combs.py · เข้า: `final/*_p1.png` + `<ไฟล์>_p1.md` ออก: `<ไฟล์>_p1.combs.json`
+- **ความสัมพันธ์:** เรียกใช้ extraction/comb_tax_id.py (`CombRead`, `read_page_combs`), io, paths.py, pipeline.py (`comb_mode`, `comb_min_cells`), stages.py, sections/build.py (`page_images`) · lazy import ในฟังก์ชัน: sections/regions/comb_measure, sections/regions/run (`RegionConfig`), readers/cell.py (ตรวจด้วยการไล่ AST 2026-12-17) · ถูกใช้โดย cli.py (lazy ทั้งขั้น ocr และ extract) · ทดสอบโดย tests/test_sections_combs.py · เข้า: `final/*_p1.png` + `<ไฟล์>_p1.md` ออก: `<ไฟล์>_p1.combs.json`
 
 <a id="part3"></a>
 
@@ -521,7 +522,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 
 ### ภาพรวมกลุ่ม
 
-กลุ่มนี้คือขั้น 3 ของ pipeline ในโหมดค่าตั้งต้น (`sections --layout regions`): รับภาพ final ของขั้น 2 (ตั้งตรงแล้ว render 300 dpi) ย่อเป็น `ref_dpi` (200 dpi) เพื่อตรวจโครงหน้า แล้วแบ่งเป็น region/ตาราง/ช่อง ตัด crop จากภาพ final ความละเอียดเต็มส่งให้ขั้น OCR รายส่วน โค้ดส่วนใหญ่คัดลอกจากโปรเจกต์ `learning/preprocess_finance` โดยค่าคงที่วัดที่ 200 dpi นอกจากนี้มี `comb_contour.py` และ `comb_measure.py` ซึ่งเป็นตัวหา "กรอบเลข" (แถวช่องสี่เหลี่ยมกรอกตัวเลขทีละหลัก เช่น เลขประจำตัวผู้เสียภาษี) ที่ไม่ได้อยู่ในลำดับงานของ `run_page` แต่ถูกเรียกจากขั้น extraction/demo/eval แยกต่างหาก ค่าของผังอยู่ที่ `configs/regions/pipeline.yaml` ไฟล์เดียวใช้กับทุกเอกสาร (ไม่มี template รายชนิด)
+กลุ่มนี้คือขั้น 3 ของ pipeline ในโหมดค่าตั้งต้น (`sections --layout regions`): รับภาพ final ของขั้น 2 (ตั้งตรงแล้ว render 300 dpi) ย่อเป็น `ref_dpi` (200 dpi) เพื่อตรวจโครงหน้า แล้วแบ่งเป็น region/ตาราง/ช่อง ตัด crop จากภาพ final ความละเอียดเต็มส่งให้ขั้น OCR รายส่วน โค้ดส่วนใหญ่คัดลอกจากโปรเจกต์ `learning/preprocess_finance` โดยค่าคงที่วัดที่ 200 dpi นอกจากนี้มี `comb_contour.py` และ `comb_measure.py` ซึ่งเป็นตัวหา "กรอบเลข" (แถวช่องสี่เหลี่ยมกรอกตัวเลขทีละหลัก เช่น เลขประจำตัวผู้เสียภาษี) ที่ไม่ได้อยู่ในลำดับงานของ `run_page` แต่ถูกเรียกในขั้น ocr ของ flow หลักผ่าน `sections/combs.py` (`comb_measure.normalize_map` แล้ว `comb_contour.find_combs` ผ่าน `extraction/comb_tax_id.read_page_combs`) และจากสคริปต์ demo/eval (`comb_measure.measure` ยังเป็นตัววัดสำรวจเท่านั้น) ค่าของผังอยู่ที่ `configs/regions/pipeline.yaml` ไฟล์เดียวใช้กับทุกเอกสาร (ไม่มี template รายชนิด)
 
 ```
 02_preprocess/<dataset>/<profile>/ (ภาพ final)
@@ -531,7 +532,8 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
         manifest.json, sections.json, crops/*.png, crops/index.json, 01..06_*.png
    -> ขั้น OCR รายส่วน (sections/read.py) อ่าน sections.json + crops/index.json
 
-ภาพ normalize --> comb_contour.find_combs (ตัวหากรอบเลขจริง) --> extraction/comb_tax_id.py
+ภาพ final --> comb_measure.normalize_map --> comb_contour.find_combs (ตัวหากรอบเลขจริง)
+          --> extraction/comb_tax_id.py --> sections/combs.py (ขั้น ocr ของ flow หลัก) --> .combs.json
 ภาพ normalize --> comb_measure.measure   (ตัววัดสำรวจ)       --> scripts/eval, scripts/demo
 ```
 
@@ -541,7 +543,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** ค่าตั้งของผัง regions ทั้งหมด (พิกเซลที่ 200 dpi) โหลดโดย `run.RegionConfig`
 - **หลักการทำงาน:** ส่วนหลักคือ `ref_dpi: 200` · `defaults` (`use_lines`, `mask_codes`) · `normalize.margin_frac` · `mask` (เกณฑ์หา QR/บาร์โค้ด: `min_size_frac`, `qr_min_density`, `barcode_min_vert_ratio`) · `lines` (`min_len_frac`, `v_min_len_frac`) · `tables` (`vline_cover`, `col_tol_px`, `max_header_h`, `split_row_min_h`, `row_gap_px`, `min_row_h`, `anchor_tol_px` ฯลฯ) · `regions.pad_frac` · `generic` (`min_lines`, `cut_min_len_frac`, `cut_search_px`, `keep_ruled_tables`, `min_strip_px`, `band_gap_frac`, `max_bands` ฯลฯ) · `export` (`min_ink_frac`, `min_text_components: 4`, `trim`, `variants: [luma]`, `max_piece_frac: 0.3`) คอมเมนต์ในไฟล์ระบุว่าค่าคัดลอกจาก preprocess_finance ที่วัดบนสแกนชุดทดสอบชุดเดียวกัน และ `min_text_components`/`max_piece_frac` มีที่มาเขียนไว้ (`max_piece_frac` ยืมจาก MAX_PIECE_FRAC ของผัง section เดิม ยังไม่ได้วัดค่าอื่นในโหมดนี้) ค่ากรอบเลข (`combs.min_cells`) ไม่อยู่ที่นี่ แต่อยู่ใน `configs/default.yaml`
 - **อ้างอิง:** docs/03-regions.md (หัวข้อ "ไม่มี template หรือการตั้งค่ารายไฟล์", "ตัด region สูงเป็นท่อน", "ไม่ส่งท่อนที่ไม่มีข้อความเข้า OCR") · docs/03-sections.md · ที่มาของค่าคือ learning/preprocess_finance ของโครงงานเอง
-- **ความสัมพันธ์:** ถูกอ่านโดย `src/fin_extractor/sections/regions/run.py` (`CONFIG_DIR = PROJECT_ROOT / "configs" / "regions"`) และถูกส่งเป็น `rc_cfg`/`cfg` ให้ `comb_measure.normalize_map`/`existing_structure` ในสคริปต์ demo/eval
+- **ความสัมพันธ์:** ถูกอ่านโดย `src/fin_extractor/sections/regions/run.py` (`RegionConfig`, `CONFIG_DIR = PROJECT_ROOT / "configs" / "regions"`) และอ่านตรงโดย `sections/graphics.py` (`CONFIG`, ค่า `mask`/`ref_dpi`/`export.trim_pad_px`) · `RegionConfig().cfg` ถูกใช้ต่อใน `sections/coverage.py` (`split_column`, ค่า `lines`) และ `sections/combs.py` (ส่งให้ `comb_measure.normalize_map`) · ถูกส่งเป็น `rc_cfg`/`cfg` ให้ `comb_measure.normalize_map`/`existing_structure` ในสคริปต์ demo/eval
 
 <a id="p3-44"></a>
 ### src/fin_extractor/sections/regions/__init__.py
@@ -549,7 +551,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** docstring อธิบายแพ็กเกจเท่านั้น (ไม่มีโค้ด)
 - **หลักการทำงาน:** สรุปว่าผัง regions รวมเทคนิค normalize, ระบาย QR/บาร์โค้ด, แถบตามเส้นนอน, ตาราง → ช่อง → key/value และตัด crop ให้เหลือข้อความ ลำดับงานอยู่ที่ `run.py`
 - **อ้างอิง:** docs/03-regions.md
-- **ความสัมพันธ์:** ไม่ import อะไร · ถูกอ้างเป็นแพ็กเกจโดย `comb_measure.py`, `run.py`, `split.py`, `sections/coverage.py`, `sections/graphics.py`, `extraction/comb_tax_id.py`, scripts/demo และ scripts/eval · ทดสอบโดย tests/test_regions.py, tests/test_regions_comb.py
+- **ความสัมพันธ์:** ไม่ import อะไร · ถูกอ้างเป็นแพ็กเกจโดย `comb_measure.py`, `run.py`, `split.py`, `sections/coverage.py`, `sections/graphics.py`, `sections/combs.py`, `extraction/comb_tax_id.py`, scripts/demo และ scripts/eval · ทดสอบโดย tests/test_regions.py, tests/test_regions_comb.py
 
 <a id="p3-45"></a>
 ### src/fin_extractor/sections/regions/masks.py
@@ -581,7 +583,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** หา QR/บาร์โค้ด ถอดรหัสเก็บใน manifest แล้วระบายขาวก่อนแบ่ง region
 - **หลักการทำงาน:** `find_codes` ใช้ heuristic เรขาคณิตหาผู้สมัคร (close 15x15 แล้ว components) เพราะตัวตรวจ QR ของ OpenCV อย่างเดียวพลาดมาก: QR = สัดส่วน 0.7-1.4 และ density ≥ `qr_min_density`; บาร์โค้ด = สัดส่วน ≥ 2.5, อัตราส่วนพลังงานขอบตั้ง/นอน (Sobel) ≥ `barcode_min_vert_ratio` และ density ≥ 0.3 · `_bar_rows` หดกล่องบาร์โค้ดให้เหลือแถวที่มีการเปลี่ยนขาว/ดำมาก (คงเลขใต้แท่ง) · `_decode` ถอดรหัสด้วย `cv2.QRCodeDetector` / `cv2.barcode.BarcodeDetector` ที่สเกล 1x และ 2x · `blank` ระบายกล่อง (+pad 6 px) เป็นสีขาว
 - **อ้างอิง:** OpenCV QRCodeDetector / barcode module · ตัวเลขเกณฑ์ที่ docstring อ้าง (ข้อความ ~0.25-0.37, QR ~0.55) เป็นค่าวัดของโครงงาน · docs/03-regions.md
-- **ความสัมพันธ์:** เรียกใช้ `geometry.py`, `masks.py` · ถูกใช้โดย `run.py`, `sections/graphics.py` · ข้อมูลออก: รายการ `codes` ใน manifest (kind, box, data) · ไม่มีเทสต์ตรง (ยังไม่ได้ตรวจ)
+- **ความสัมพันธ์:** เรียกใช้ `geometry.py`, `masks.py` · ถูกใช้โดย `run.py`, `sections/graphics.py` · ข้อมูลออก: รายการ `codes` ใน manifest (kind, box, data) · ไม่มีเทสต์ที่ import ไฟล์นี้ตรง ทดสอบทางอ้อมผ่าน tests/test_sections_flow.py (`test_qr_codes_are_blanked_before_the_layout_and_never_reach_ocr` ผ่าน `build_layouts` → `sections/graphics.py`)
 
 <a id="p3-49"></a>
 ### src/fin_extractor/sections/regions/split.py
@@ -621,15 +623,15 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** ลำดับงานของโหมด regions ต่อหนึ่งหน้า และวนทั้งชุดข้อมูล เขียนภาพตรวจ + crop + manifest
 - **หลักการทำงาน:** `run_page`: ย่อภาพเป็น `ref_dpi` (ไม่ขยายภาพเล็ก) → `geometry.content_bbox` + pad = normalize → `codes.find_codes`/`blank` → `lines.detect_hlines/vlines` → `split.generic_regions` → `tables.build_tables` (เฉพาะเมื่อ mode เป็น `generic:lines`) → export: `split.merge_ruled` (เมื่อ `keep_ruled_tables`) → ต่อ region: `trim_box`, ข้ามถ้าหมึกน้อยกว่า `min_ink_frac`, `pieces.cut_region` ตัดท่อน, `has_text` นับชิ้นข้อความบนภาพท่อนจริงต้อง ≥ `min_text_components` ไม่งั้นข้าม (`skipped`), ท่อนต่อ ๆ ไปของตารางมีแถวหัวคอลัมน์แปะบน (`header`) · `write` เขียน crop ตาม `variants` (`VARIANT_FUNCS`: color/luma/flat/bin) · `write_ocr_index` เขียน `sections.json` (`source: regions`) และ `crops/index.json` ให้ขั้น OCR อ่านเฉพาะ region (ไม่อ่านช่องตาราง เพื่อไม่ให้ข้อความซ้อน) · `run_dataset` วนภาพจาก `paths.preprocess_final` เขียน `summary.json` และ `contact_sheet.png` เมื่อรันทั้งชุด · พิกัดใน manifest มีทั้งบนสำเนา ref_dpi (`box`) และภาพ final (`box_page`) · `RegionConfig` โหลด yaml ครั้งเดียว
 - **อ้างอิง:** docs/03-regions.md ("ลำดับงาน", "ผลอยู่ที่ไหน") · docs/03-sections.md · PyYAML, OpenCV
-- **ความสัมพันธ์:** เรียกใช้ `config.py`, `io`, `preprocessing`, `sections/images.py`, และ `codes/draw/geometry/lines/masks/pieces/split/tables` ของแพ็กเกจนี้ รวมถึง import ภายในฟังก์ชัน `run_dataset` (lazy): `io.read_image`, `stages.read_meta`, `sections/build.page_images` · ถูกใช้โดย `cli.py`, `sections/coverage.py`, scripts/demo/comb_view_app.py, ocr_demo_app.py, scripts/eval/measure_combs.py · ทดสอบโดย tests/test_regions.py, tests/test_coverage.py · ข้อมูลเข้า `02_preprocess/<dataset>/<profile>/` ออก `03_sections/<dataset>/<profile>/regions/<ไฟล์>/`
+- **ความสัมพันธ์:** เรียกใช้ `config.py`, `io`, `preprocessing`, `sections/images.py`, และ `codes/draw/geometry/lines/masks/pieces/split/tables` ของแพ็กเกจนี้ รวมถึง import ภายในฟังก์ชัน `run_dataset` (lazy): `io.read_image`, `stages.read_meta`, `sections/build.page_images` · ถูกใช้โดย `cli.py`, `sections/coverage.py` (lazy `RegionConfig`), `sections/combs.py` (lazy `RegionConfig`), scripts/demo/comb_view_app.py, ocr_demo_app.py, scripts/eval/measure_combs.py · ทดสอบโดย tests/test_regions.py, tests/test_coverage.py · ข้อมูลเข้า `02_preprocess/<dataset>/<profile>/` ออก `03_sections/<dataset>/<profile>/regions/<ไฟล์>/`
 
 <a id="p3-54"></a>
 ### src/fin_extractor/sections/regions/comb_measure.py
 
-- **หน้าที่:** ตัววัดผู้สมัครกรอบเลขแบบหลวม ๆ (เฟส 0) เพื่อให้คนดูเรขาคณิต ไม่ใช่ตัวตรวจจริง
+- **หน้าที่:** ตัววัดผู้สมัครกรอบเลขแบบหลวม ๆ (เฟส 0) เพื่อให้คนดูเรขาคณิต ไม่ใช่ตัวตรวจจริง และเป็นที่อยู่ของ `normalize_map` ที่ flow หลักใช้เตรียมภาพก่อนหากรอบเลข (ผ่าน `sections/combs.py`)
 - **หลักการทำงาน:** `measure` หา "ชิ้นเส้นตั้งสั้น" (`_vertical_pieces`: open แนวตั้ง) จัดแถวตามระดับปลายบน/ล่าง (`_rows`) ตัดเป็นชุดที่ระยะห่างศูนย์กลางเส้นสม่ำเสมอ (`_even_runs`) แล้ววัด pitch, cell_w, ความหนาเส้น, ความยาวเส้นขอบบน/ล่าง (`_edge_run_frac`) และจำนวนชิ้นข้อความต่อช่อง (`count_text_components`) · คีย์เวิร์ดของ `measure` เป็นแค่ตัวกรองสำรวจ ไม่ถูกเขียนลง pipeline.yaml · `normalize_map`/`normalize` ทำ normalize ซ้ำแบบเดียวกับ `run_page` พร้อมคืนสเกล/offset เพื่อแปลงพิกัดกลับ · `existing_structure` เรียกฟังก์ชันเดิม (vlines, ตาราง, region) และ `compare_existing` เทียบเส้นคั่นกับ vline เดิม (รายงานอย่างเดียว) · `thumbnail` ตัดภาพขยายให้คนดู
 - **อ้างอิง:** docs/03-regions.md (หัวข้อ "กรอบเลขช่องตัวเลข") · แผนเดิม docs/draft-13-comb-detector-tdd-plan.md (docstring ระบุว่าอยู่ใน git history) · ออกแบบเองของโครงงาน
-- **ความสัมพันธ์:** เรียกใช้ `geometry.py`, `lines.py`, `masks.py` และ import ภายในฟังก์ชัน `existing_structure` (lazy) ของ `split.py`, `tables.py` · ถูกใช้โดย scripts/demo/comb_draw.py, comb_view_app.py, ocr_demo_app.py, scripts/eval/measure_combs.py · ทดสอบโดย tests/test_regions_comb.py
+- **ความสัมพันธ์:** เรียกใช้ `geometry.py`, `lines.py`, `masks.py` และ import ภายในฟังก์ชัน `existing_structure` (lazy) ของ `split.py`, `tables.py` · ถูกใช้โดย `sections/combs.py` (lazy, `normalize_map`), scripts/demo/comb_draw.py, comb_view_app.py, ocr_demo_app.py, scripts/eval/measure_combs.py · ทดสอบโดย tests/test_regions_comb.py
 
 <a id="p3-55"></a>
 ### src/fin_extractor/sections/regions/comb_contour.py
@@ -637,7 +639,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** ตัวหากรอบเลขจริง: หาแถวช่องสี่เหลี่ยมขนาดเท่ากันที่กรอกตัวเลขทีละหลัก (จำนวนช่อง/การจัดกลุ่มไม่ตายตัว) และเตรียมภาพรายช่อง/รายแถวให้ตัวอ่าน
 - **หลักการทำงาน:** `find_cells` ใช้ `ink_mask` → close (kernel = `close_k`×ความหนาเส้น t) → `findContours(RETR_CCOMP)` เก็บ hole ที่ `approxPolyDP` (ε = t) ได้ 4 จุดและเต็มกล่อง (`min_fill` = 1 − t(w+h)/(wh)) · `stroke_thickness` วัด t จาก distance transform · เกณฑ์ทั้งหมดคิดเป็นเท่าของ t: `EDGE_TOL`=2, `SIZE_TOL`=1, `CELL_MIN_T`=6, `ROBUST_K`=3×1.4826 (3σ จาก MAD), `ROW_OVERLAP`=0.5 · `find_combs`: ลองหลายระดับ close (`close_ks` = 1.0, 0.5, 0.0, 2.0) และหลายวิธี (`cells` เส้นคั่นทึบ `_match_cells`, `boxes` เส้นประ `_match_boxes`/`_match_boxes_known`, `union` รวมระดับ, `template` กู้ช่องหายจากรูปแบบ `_template_combs`, และ `_fill_gaps`) ให้ผู้สมัครแข่งกันด้วย `_score` (ช่องมากสุด → เติมน้อยสุด → ความกว้างต่างน้อยสุด) ตัดกรอบที่ทับกัน แล้วเรียงบนลงล่าง · ผลต่อกรอบเลข: cells, groups, sizes, `structure` ("1-4-5-2-1" = เลขผู้เสียภาษี 13 หลัก `PATTERN`/`PATTERNS`, "equal", "unknown"), method, bbox, filled · `MIN_CELLS` = 8 (ที่มาของค่าวัดบนภาพ final 18 หน้า เขียนในคอมเมนต์ที่ตัวแปร; ส่งทับด้วย config `combs.min_cells` ได้) · ตัวช่วยอ่าน: `strip_dividers`/`cell_crops` (ลบเส้นคั่น), `digit_crops` (เก็บเฉพาะชิ้นเลข), `row_image` (ต่อทั้งกรอบเลขเป็นบรรทัดเดียว คั่น/ขอบ `ROW_MARGIN`=`ROW_GAP`=1.0 t), `cell_has_digit` (ใช้ตัดสินช่องว่าง ไม่ใช้อ่านเลข) · คอมเมนต์ที่ตัวแปรระบุว่า `ROW_MARGIN/ROW_GAP` ทดสอบกับตัวอ่าน OpenThai rec (CPU) 20 แบบแล้วอ่านได้เลข 13 หลักตรงกันทุกแบบ จึงเลือกค่ากลาง
 - **อ้างอิง:** docs/03-regions.md (หัวข้อ "กรอบเลขช่องตัวเลข (comb detector)", 2026-12-08) · OpenCV (`findContours`, `approxPolyDP`, `distanceTransform`) · MAD → σ (×1.4826) เป็นธรรมเนียมสถิติที่คอมเมนต์ในไฟล์อ้างเอง · รูปแบบ 1-4-5-2-1 = เลขประจำตัวผู้เสียภาษี 13 หลักบนแบบฟอร์มสรรพากรตามที่ไฟล์ระบุ · ส่วนที่เหลือออกแบบเองของโครงงาน
-- **ความสัมพันธ์:** เรียกใช้ `masks.py` (`ink_mask`) · ถูกใช้โดย `extraction/comb_tax_id.py`, scripts/demo/comb_draw.py, ocr_demo_app.py · ทดสอบโดย tests/test_regions_comb.py · ข้อมูลเข้า = ภาพ normalize (จาก `comb_measure.normalize`) ออก = dict ของกรอบเลข/ภาพรายช่อง/ภาพบรรทัดส่งตัวอ่านเลข
+- **ความสัมพันธ์:** เรียกใช้ `masks.py` (`ink_mask`) · ถูกใช้โดย `extraction/comb_tax_id.py` (ซึ่ง `sections/combs.py` เรียกในขั้น ocr ของ flow หลัก), scripts/demo/comb_draw.py, ocr_demo_app.py · ทดสอบโดย tests/test_regions_comb.py · ข้อมูลเข้า = ภาพ normalize (จาก `comb_measure.normalize`) ออก = dict ของกรอบเลข/ภาพรายช่อง/ภาพบรรทัดส่งตัวอ่านเลข
 
 <a id="part4"></a>
 
@@ -650,7 +652,8 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 ข้อความดิบ (markdown/HTML) --markdown_to_lines/chunk_lines--> บรรทัด + รหัส section
   --> rule_extractor.extract_fields (+ item_table, core_labels, party_blocks, profile_extractor) --> InvoiceData
   --> [ทางเลือก] llm_extractor (prompts) --> hybrid.merge_llm (ด่านตรวจ) --> InvoiceData รวม
-ภาพหน้า --comb_tax_id.read_page_combs + comb_field.decide_field--> เลข/ฟิลด์จากกรอบเลข --> เติม tax_id / document_fields (ที่ pipeline.py)
+ขั้น ocr: ภาพ final --sections/combs.py: comb_tax_id.read_page_combs (+ read_label_text)--> <ไฟล์>_p1.combs.json
+ขั้น extract: load_combs --> pipeline.apply_combs (comb_field.decide_field) --> เติม tax_id / document_fields + IndependentEvidence
 ```
 
 <a id="p4-56"></a>
@@ -735,7 +738,7 @@ combs.py (CPU)                  --> .combs.json  (ข้างไฟล์ .md)
 - **หน้าที่:** อ่านค่าจากกรอบเลข (กี่ช่องก็ได้) แล้วกระทบยอดกับเลขภาษีที่สกัดจากข้อความ: เติมเมื่อค่าเดิมว่าง/ผิด checksum และสร้างคำใบ้/สัญญาณหลักฐานอิสระ
 - **หลักการทำงาน:** `CombRead` (digits, bad_cells, empty, text, label_text, n_cells, decision) · `read_comb_row` อ่านทั้งแถวเป็นภาพบรรทัดเดียวด้วย reader ที่ส่งเข้ามา (CPU ไม่แตะ GPU) ตัดทุกอย่างที่ไม่ใช่เลข แปลงเลขไทย ได้ครบจำนวนช่อง (`cell_has_digit`) จึงนับเป็นค่า ไม่ครบ = ไม่มีค่าและชี้ช่องว่างใน `bad_cells` ไม่มีช่องที่มีเลขเลย = กรอบเลขว่าง (ไม่เรียก reader) · `read_comb` (อ่านทีละช่อง) ยังมีอยู่ ตามคอมเมนต์ในไฟล์ทีละช่องอ่านได้ราว 9/13 ส่วนทั้งแถว 13/13 บนตัวอย่าง 001307 · `read_page_combs` ใช้ `comb_contour.find_combs` (import ในฟังก์ชัน) · `reconcile_tax_id`: เติมเมื่อค่าเดิมว่าง/ไม่ผ่าน checksum และเลขจากกรอบเลขผ่าน checksum; ค่าเดิมที่ผ่าน checksum ไม่ถูกแทนที่ (ต่างกัน = คำใบ้ระบุช่องที่ต่าง) · `comb_hint` โหมดคำใบ้อย่างเดียวไม่เปลี่ยนค่า · `comb_signal` คืน `IndependentEvidence` สถานะ `one_sided` / `agree` (ไม่ได้แปลว่าถูก) / `disagree`
 - **อ้างอิง:** docs/05-extraction.md หัวข้อ "เลขภาษีจากกรอบเลขช่องตัวเลข: เติมฟิลด์จริง" · checksum ใช้ `validation/tax_id.py` ของโครงงาน
-- **ความสัมพันธ์:** เรียกใช้ comb_field, patterns, schema, sections/regions (`comb_contour`, lazy ใน `read_page_combs`), validation/tax_id · ถูกใช้โดย pipeline.py (apply_combs), scripts/demo/ocr_demo_app.py · ทดสอบโดย tests/test_comb_extraction.py, test_comb_field.py, test_evidence_signals.py · เข้า: ภาพหน้า + ฟังก์ชัน reader · ออก: `CombRead`, ค่าเลข/คำใบ้/`IndependentEvidence`
+- **ความสัมพันธ์:** เรียกใช้ comb_field, patterns, schema, sections/regions (`comb_contour`, lazy ใน `read_page_combs`), validation/tax_id · ถูกใช้โดย sections/combs.py (`CombRead`, `read_page_combs` ในขั้น ocr ของ flow หลัก), pipeline.py (apply_combs), scripts/demo/ocr_demo_app.py · ทดสอบโดย tests/test_comb_extraction.py, test_comb_field.py, test_evidence_signals.py, test_sections_combs.py · เข้า: ภาพหน้า + ฟังก์ชัน reader · ออก: `CombRead`, ค่าเลข/คำใบ้/`IndependentEvidence`
 
 <a id="part5"></a>
 
@@ -989,7 +992,7 @@ flowchart LR
 - **หน้าที่:** แปลงจำนวนเงินตัวอักษรไทย → ตัวเลข ใช้กับ check `amount_in_words`
 - **หลักการทำงาน:** `words_to_amount` ตัดช่องว่าง/วงเล็บ/คำว่า ถ้วน ตรง ฯลฯ แบ่งที่ "บาท" (ส่วนสตางค์ต้อง < 100) · `_integer` แยกที่ "ล้าน" (คูณสะสมได้) · `_below_million` อ่านด้วย token `DIGITS` (เอ็ด=1, ยี่=2) และ `UNITS` (สิบ..แสน) ถ้ามีส่วนที่อ่านไม่ได้คืน None (ไม่เดา จึงให้ check เป็น "ตรวจไม่ได้" ไม่ใช่ "ไม่ผ่าน")
 - **อ้างอิง:** หลักการอ่านตัวเลขไทยตาม docstring ของไฟล์ ไม่มีแหล่งภายนอกระบุไว้
-- **เทียบกับ branch นี้:** branch นี้มี check `amount_in_words` (cross.py X2 ห่อผลมาจาก `checks`) แต่ไม่มีไฟล์ `validation/thai_amount.py` ที่ track อยู่ ยังไม่ได้ตรวจว่า branch นี้แปลงจำนวนเงินตัวอักษรที่ไฟล์ใด
+- **เทียบกับ branch นี้:** branch นี้มีไฟล์ `validation/thai_amount.py` ที่ track อยู่แล้ว (อธิบายใน 05-validation-evaluation.md; `validation/checks.py` เรียกใช้ และ cross.py X2 ห่อผล check `amount_in_words`) `git diff --stat HEAD exp/decision-engine` ของไฟล์นี้ต่างกัน 5 บรรทัด (ตรวจ 2026-12-17)
 
 #### scripts/eval/decision_p3.py
 - **หน้าที่:** P3 ของ docs/draft-11 วัด decision model เทียบกฎเดิมจากผลที่บันทึกไว้ (ไม่รันโมเดลใหม่)
@@ -1001,7 +1004,7 @@ flowchart LR
 - **หน้าที่:** อัตราที่คนตรวจแก้ค่าแยกตามระดับหลักฐาน จาก edits.json ของหน้าตรวจ
 - **หลักการทำงาน:** นับ ถูกแก้/ทั้งหมด แยกตามระดับ, ระดับ x กลุ่มฟิลด์ (`group_of`), และ check ที่ยืนยัน · ช่วงความเชื่อมั่นด้วย `wilson` (Z95 = 1.959964) · ข้อจำกัด: เป็นขอบล่างของอัตราผิด; ไม่มีการแก้เลยใน n ช่อง ขอบบน ประมาณ 3/n
 - **อ้างอิง:** ที่ไฟล์อ้างไว้เอง: rule of three (Hanley & Lippman-Hand 1983, JAMA 249:1743) และช่วง Wilson (Wilson 1927, JASA 22:209) ตามข้อความใน docstring ของไฟล์ (ยังไม่ได้ตรวจแหล่งต้นฉบับ)
-- **เทียบกับ branch นี้:** ไม่มีใน branch นี้ เป็นเครื่องมือประเมินระดับหลักฐานเดิม (นำเข้า `NOT_CORROBORATING` จาก validation/evidence.py) เกี่ยวกับแนวคิดระดับ confidence รายฟิลด์ที่ branch นี้กำหนดเป็น high/medium/low
+- **เทียบกับ branch นี้:** มีใน branch นี้ด้วย (อธิบายใน 08-scripts.md) ฉบับ exp ต่างกัน 13 บรรทัดตาม `git diff --stat HEAD exp/decision-engine` (ตรวจ 2026-12-17) เป็นเครื่องมือประเมินระดับหลักฐานเดิม (นำเข้า `NOT_CORROBORATING` จาก validation/evidence.py) เกี่ยวกับแนวคิดระดับ confidence รายฟิลด์ที่ branch นี้กำหนดเป็น high/medium/low
 
 #### scripts/eval/systemone_spike.py
 - **หน้าที่:** P0 spike รัน OpenThai-SystemOne บน CPU กับผลที่เก็บไว้ 18 ใบ (ไม่ OCR ใหม่ ไม่แตะ src/)
@@ -1123,17 +1126,18 @@ flowchart LR
 
 ### ภาพรวมกลุ่ม
 
-โฟลเดอร์ `scripts/` ไม่ใช่ส่วนของ service OCR ที่ deploy แต่เป็นเครื่องมือเสริมสามกลุ่ม คือ `data/` (สร้างภาพสังเคราะห์ที่รู้เฉลย), `demo/` (เว็บเดโมเดิมสำหรับดูผลทีละขั้นของ flow) และ `eval/` (วัดผล/รายงานจากผลสกัดที่เก็บไว้แล้ว) ทุกไฟล์เรียกใช้ฟังก์ชันใน `src/fin_extractor/` ไม่เขียนตรรกะสกัดซ้ำ และไม่มีไฟล์ใดถูก `src/` import กลับ
+โฟลเดอร์ `scripts/` ไม่ใช่ส่วนของ service OCR ที่ deploy แต่เป็นเครื่องมือเสริมสี่กลุ่ม คือ `data/` (สร้างภาพสังเคราะห์ที่รู้เฉลย), `demo/` (เว็บเดโมเดิมสำหรับดูผลทีละขั้นของ flow), `eval/` (วัดผล/รายงานจากผลสกัดที่เก็บไว้แล้ว) และ `docs/` (สร้างเอกสารรวม `docs/code/ALL.md`) ไฟล์ใน `data/` `demo/` `eval/` เรียกใช้ฟังก์ชันใน `src/fin_extractor/` ไม่เขียนตรรกะสกัดซ้ำ (ยกเว้น `summarize_extract.py` ที่อ่าน JSON ล้วน) ส่วน `docs/` ไม่ใช้ `src/` เลย และไม่มีไฟล์ใดถูก `src/` import กลับ รวม 17 ไฟล์ที่ track (นับด้วย `git ls-files scripts` 2026-12-17)
 **สถานะ:** กลุ่ม `demo/` เป็นเว็บเดโมเดิมที่อยู่นอกขอบเขตของรายงาน แต่ยังเป็นโค้ดที่ track ในรีโป สคริปต์ `eval/` ส่วนใหญ่อ่านไฟล์ผลใต้ `data/` (CPU, ไม่รัน OCR/GPU)
 
 ```
 data/make_synthetic ---> data/01_input/synthetic (+ truth.json)
+docs/build_code_reference ---> docs/code/ALL.md (ไม่ใช้ src/)
 demo/*  (เว็บ http.server, ผูก 127.0.0.1)  --+
 eval/*  (CLI พิมพ์ตาราง / เขียน .md)  -------+--> เรียก pipeline + sections + validation ใน src/fin_extractor
                                                อ่าน/เขียนใต้ data/ (05_extract, etc/groundtruth, etc/demo)
 ```
 
-หมายเหตุกราฟ import: กราฟอัตโนมัติระบุว่า `scripts/demo/ocr_demo_app.py` import `ui/app/review.py` แต่จากโค้ดจริงบรรทัด `import review as R` ชี้ไปที่ `scripts/demo/review.py` (ไฟล์พี่น้องใน demo ผ่าน `sys.path`) ไม่ใช่ `ui/` สองส่วนนี้ไม่ได้ใช้โค้ดร่วมกัน
+หมายเหตุกราฟ import: กราฟอัตโนมัติรุ่นแรกระบุว่า `scripts/demo/ocr_demo_app.py` import `ui/app/review.py` แต่จากโค้ดจริงบรรทัด `import review as R` ชี้ไปที่ `scripts/demo/review.py` (ไฟล์พี่น้องใน demo ผ่าน `sys.path`) ไม่ใช่ `ui/` สองส่วนนี้ไม่ได้ใช้โค้ดร่วมกัน ความสัมพันธ์ด้านล่างตรวจซ้ำด้วยการไล่ AST ของทุกไฟล์เมื่อ 2026-12-17 (รวม lazy import และ relative import) แต่การไล่นั้นยังไม่เห็น import ผ่าน `sys.path` ระหว่างไฟล์ใน demo (`import review`, `import comb_draw`) และ subprocess จึงเขียนสองอย่างนี้จากการอ่านโค้ด
 
 <a id="p8-105"></a>
 ### scripts/data/make_synthetic_samples.py
@@ -1185,62 +1189,69 @@ eval/*  (CLI พิมพ์ตาราง / เขียน .md)  -------+--> 
 - **ความสัมพันธ์:** imports `doctypes.py`, `extraction/patterns.py`, `groundtruth.py`, `pipeline.py`, `schema.py`, `validation/evidence.py`; imported_by `ocr_demo_app.py`
 
 <a id="p8-112"></a>
+### scripts/docs/build_code_reference.py
+- **หน้าที่:** รวมเอกสารโค้ดรายกลุ่ม `docs/code/01-…09-*.md` เป็นไฟล์เดียว `docs/code/ALL.md` (สารบัญ + ดัชนีไฟล์เรียงตามพาธ + เนื้อหาทุกกลุ่ม) ไฟล์รายกลุ่มเป็นต้นฉบับ ALL.md ถูกเขียนทับทุกครั้ง
+- **หลักการทำงาน:** หาไฟล์ด้วย glob `[0-9][0-9]-*.md` เรียงตามชื่อ · `demote` ลดระดับหัวข้อทีละขั้น (`#` ของกลุ่ม → `## ส่วนที่ N` พร้อม anchor `partN`, หัวข้ออื่นลึกลงหนึ่งระดับ) โดยไม่แตะบรรทัดในโค้ดบล็อก (สลับสถานะเมื่อบรรทัดขึ้นต้นด้วยรั้วโค้ด backtick สามตัว) · หัวข้อไฟล์ที่ตรง `FILE_HEADING` (`## <พาธ>` ลงท้าย .py/.html/.js/.yaml/.yml/.json หรือ `Dockerfile`/`docker-compose.yml`) ได้ anchor `p<ส่วน>-<ลำดับ>` และเข้าดัชนีไฟล์ หัวข้อแบบกลุ่ม (เช่น `ui/app/templates/*.html`, `ui/tests/`) ไม่เข้าดัชนี · เขียน UTF-8 แล้วพิมพ์จำนวนส่วนและจำนวนไฟล์ในดัชนี · ตั้ง stdout `errors="replace"` กันคอนโซล Windows cp1252
+- **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
+- **ความสัมพันธ์:** ไม่ import โมดูลในโปรเจกต์ (ใช้ `re`, `sys`, `pathlib`); imported_by ไม่มี · เข้า: `docs/code/NN-*.md` ออก: `docs/code/ALL.md` · คำสั่ง `.venv\Scripts\python.exe scripts\docs\build_code_reference.py`
+
+<a id="p8-113"></a>
 ### scripts/eval/compare_file.py
 - **หน้าที่:** เทียบผลสกัดของไฟล์เดียวรายฟิลด์ข้ามทุก engine/extractor ที่มีใน `data/05_extract/`
 - **หลักการทำงาน:** อ่านผลที่มีอยู่ (`iter_results`, ค่าเริ่มต้น `DEFAULT_RUNS`) ไม่เรียก OCR/LLM; ถ้ามี `reference.json` (ค่าที่คนอ่านจากภาพ ไม่ใช่เฉลยทางการ) เทียบด้วย `same` (ตัดช่องว่าง ตัวเลขเทียบเป็นค่า) และ `cell` ใส่เครื่องหมายตรง/ไม่ตรง; เขียน `compare.md` และ `compare.json` ที่ `data/etc/compare/<ไฟล์>/`
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** imports `paths.py`, `schema.py`; imported_by ไม่มี
 
-<a id="p8-113"></a>
+<a id="p8-114"></a>
 ### scripts/eval/edit_rates.py
 - **หน้าที่:** คำนวณอัตราที่คนตรวจแก้ค่าของแต่ละระดับหลักฐาน จาก `edits.json` ที่หน้าตรวจบันทึกไว้ (ไม่ต้องกรอกเฉลยแยก)
 - **หลักการทำงาน:** วน `edits.json` ใต้ `data/etc/demo`; ช่องที่อยู่ใน `edits` = ระบบผิด/ขาด ช่องอื่นถือว่าคงไว้; นับ ถูกแก้/ทั้งหมด ต่อระดับ, ระดับ x กลุ่มฟิลด์ (`group_of`), และต่อ check ที่ยืนยันช่อง verified; `rate` แสดงช่วง Wilson 95% (`wilson` จาก `validation/stats.py`) หรือกรณีไม่มีการแก้ใช้ขอบบน ~3/n; ระบุข้อจำกัดว่าเป็นขอบล่างของอัตราผิด
 - **อ้างอิง:** docstring อ้าง rule of three (Hanley & Lippman-Hand 1983, JAMA 249:1743) และช่วง Wilson (Wilson 1927, JASA 22:209) ตามที่ไฟล์ระบุเอง
 - **ความสัมพันธ์:** imports `validation/evidence.py`, `validation/stats.py`; imported_by ไม่มี
 
-<a id="p8-114"></a>
+<a id="p8-115"></a>
 ### scripts/eval/evaluate_report.py
 - **หน้าที่:** ตารางผลวัดลงเล่ม: field accuracy + CER + latency ของชุดผลสกัดหนึ่งชุด
 - **หลักการทำงาน:** โหลด ground truth ที่ `done` (หรือรวมร่างด้วย `--include-drafts`), ให้คะแนนด้วย `groundtruth.score`, จับคู่ไฟล์ `.txt` เฉลย/ผลอ่านชื่อเดียวกันสำหรับ CER, อ่าน latency จากไฟล์ตัวเลขหรือ JSON (`read_seconds`) แล้วส่งให้ `evaluation.report.report`; ไม่มีเฉลยหรือ latency = รายงานว่าไม่มีข้อมูล ไม่เดา ไม่พิมพ์ค่าฟิลด์
 - **อ้างอิง:** docstring ระบุว่าเป็น "เฟส 5" ของแผนโครงงาน (ดู `docs/10-project-status-and-plan.md`) สูตรอยู่ใน `fin_extractor.evaluation` (ยังไม่ได้ตรวจว่าอ้างงานภายนอกหรือไม่)
 - **ความสัมพันธ์:** imports `config.py`, `doctypes.py`, `evaluation/{__init__,report}.py`, `groundtruth.py`, `paths.py`; imported_by ไม่มี
 
-<a id="p8-115"></a>
+<a id="p8-116"></a>
 ### scripts/eval/field_evidence_report.py
 - **หน้าที่:** รายงานหลักฐานรายฟิลด์จากผลสกัดที่มีอยู่ (อ่าน JSON อย่างเดียว)
 - **หลักการทำงาน:** `main` รับ `<dataset> --engine --variant --extractor` เรียก `validation/evidence_report.py` (ตรรกะจริง) และ `stats.py` เขียน `report.md`/`report.json` ที่ `data/etc/field_evidence/<dataset>/` พร้อมพิมพ์ตารางสรุป
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** imports `config.py`, `paths.py`, `validation/evidence_report.py`, `validation/stats.py`; imported_by ไม่มี
 
-<a id="p8-116"></a>
+<a id="p8-117"></a>
 ### scripts/eval/groundtruth_app.py
 - **หน้าที่:** เครื่องมือกรอก ground truth ในเครื่อง: แสดงภาพเอกสารคู่ฟอร์มฟิลด์ เติมค่าจากผลสกัดไว้ก่อน ให้คนยืนยัน/แก้แล้วบันทึก
 - **หลักการทำงาน:** คลาส `App` (หน้า final จาก `page_images`, โปรไฟล์เอกสาร `load_profiles`, `docs`/`doc` เติมฟอร์มด้วย `G.prefill`), `handler(app)` สร้าง HTTP handler ผูก 127.0.0.1 พอร์ต 8765; ช่องว่าง + ติ๊ก "ไม่มี" = เอกสารไม่มีช่องนี้ (null); "บันทึกร่าง" (draft) ไม่นับคะแนน, "ตรวจเสร็จ" (done) นับ; บันทึกเป็น JSON ที่ `data/etc/groundtruth/<dataset>/<ไฟล์>.json` (รูปแบบใน `groundtruth.py`)
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** imports `config.py`, `doctypes.py`, `groundtruth.py`, `paths.py`, `sections/build.py`; imported_by ไม่มี; ผลถูกอ่านโดย `score_groundtruth.py`, `evaluate_report.py`
 
-<a id="p8-117"></a>
+<a id="p8-118"></a>
 ### scripts/eval/measure_combs.py
 - **หน้าที่:** วัดผู้สมัครช่องกรอบเลขบนภาพ final ทุกหน้า พิมพ์ตารางและบันทึก thumbnail ให้ผู้ใช้ติ๊กกรอบเลขจริง (เฟส 0 ของแผนกรอบเลข)
 - **หลักการทำงาน:** วนภาพ final (`page_images`), normalize ด้วย `comb_measure.normalize` ตาม dpi, เรียก `cm.measure` กรองด้วย `--min-pieces/--min-len/--min-pitch`, เทียบกับโครงสร้างเดิมด้วย `existing_structure`/`compare_existing` (`on_vline`, `in_tables`) และเซฟ `thumbnail`
 - **อ้างอิง:** `docs/03-regions.md` (ตามที่ docstring ระบุ) ไม่มีแหล่งภายนอก
 - **ความสัมพันธ์:** imports `config.py`, `io`, `sections/build.py`, `sections/regions/{__init__,comb_measure,run}.py`, `stages.py`; imported_by ไม่มี
 
-<a id="p8-118"></a>
+<a id="p8-119"></a>
 ### scripts/eval/score_groundtruth.py
 - **หน้าที่:** ให้คะแนนผลสกัดเทียบ ground truth ที่คนกรอก วัดว่า "ถูก" ไม่ใช่แค่ "ครบ"
 - **หลักการทำงาน:** รวมทุกผลใต้ `05_extract/<dataset>/` (`all_runs`) หรือตาม `--runs`; ใช้ `G.score` เทียบตรงทุกตัวหลัง normalize (ไม่มีเกณฑ์ความคล้าย) แล้ว `G.summarize`; accuracy = ถูก / (ถูก+ผิด+ไม่ได้ค่า), spurious = ใส่ค่าในช่องที่เอกสารไม่มี; `--by-field` แยกตามช่อง (นับอย่างเดียว ไม่พิมพ์ค่า); เขียน `score.md`
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** imports `config.py`, `doctypes.py`, `groundtruth.py`, `paths.py`; imported_by ไม่มี
 
-<a id="p8-119"></a>
+<a id="p8-120"></a>
 ### scripts/eval/script_check_report.py
 - **หน้าที่:** นับความผิดปกติเชิงโครงสร้างของข้อความที่ตัวอ่านตอบในทุกท่อนของ `.chunks.json` (ไม่มีเฉลย)
 - **หลักการทำงาน:** วน `<root>/*/*.chunks.json` เรียก `script_check.scan` ต่อท่อน นับตามชนิด (`KINDS`) ต่อเอกสาร พร้อมตัวอย่างโทเคน; บอกว่าเจอรูปผิดปกติกี่จุด ไม่ได้บอกว่าอ่านผิดกี่จุด ใช้ตัดสินว่าคุ้มกับการอ่านซ้ำหรือไม่
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** imports `validation/script_check.py`; imported_by ไม่มี
 
-<a id="p8-120"></a>
+<a id="p8-121"></a>
 ### scripts/eval/summarize_extract.py
 - **หน้าที่:** สรุปผล `extract` หลายโฟลเดอร์ (rules/llm/hybrid) เป็นตาราง Markdown เทียบกัน ไม่ต้องมีเฉลย
 - **หลักการทำงาน:** `load` อ่านผลทั้งโฟลเดอร์, `stats` นับสถานะ ฟิลด์ขาด check ผ่าน/ไม่ผ่าน ค่าที่ไม่พบในข้อความ ฟิลด์ conflict ฟิลด์ที่มาจาก LLM ค่าที่ด่านปัดตก; `--detail` แสดงรายละเอียด; วัดแค่ความสอดคล้องภายใน ไม่ใช่ความถูกต้อง
@@ -1263,79 +1274,79 @@ eval/*  (CLI พิมพ์ตาราง / เขียน .md)  -------+--> 
              export.py (.xlsx)
 ```
 
-หมายเหตุกราฟ import: กราฟอัตโนมัติไม่เห็น relative import แบบ `from . import x` จึงขาดความสัมพันธ์ภายใน `ui/app/` (เช่น `routes` ใช้ `review`, `queueing` ใช้ `api_client`) และบันทึกว่า `ui/app/review.py` ถูก `ocr_demo_app.py` ใช้ ซึ่งผิด (ดู 08-scripts.md) ความสัมพันธ์ด้านล่างอ่านจากโค้ดจริง
+หมายเหตุกราฟ import: กราฟอัตโนมัติรุ่นแรกไม่เห็น relative import แบบ `from . import x` จึงขาดความสัมพันธ์ภายใน `ui/app/` (เช่น `routes` ใช้ `review`, `queueing` ใช้ `api_client`) และบันทึกว่า `ui/app/review.py` ถูก `ocr_demo_app.py` ใช้ ซึ่งผิด (ดู 08-scripts.md) ความสัมพันธ์ด้านล่างอ่านจากโค้ดจริง และตรวจซ้ำด้วยการไล่ AST เมื่อ 2026-12-17 (ตรงกัน)
 
-<a id="p9-121"></a>
+<a id="p9-122"></a>
 ### ui/app/__init__.py
 - **หน้าที่:** โรงงานแอป `create_app(config, repo, redis_conn)`
 - **หลักการทำงาน:** โหลด config, ตั้ง `MAX_CONTENT_LENGTH` = (MAX_UPLOAD_MB+1) MB, สร้าง repo (`make_repo`), `queueing.set_runtime`, สร้าง `Dispatcher` (`QUEUE_SYNC` ใช้กับเทสต์), ลงทะเบียน blueprint `bp`
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก (ใช้รูปแบบ application factory ของ Flask)
 - **ความสัมพันธ์:** imports `config`, `repo`, `routes`, `queueing` (lazy ในฟังก์ชัน); imported_by `wsgi.py`, `tests/conftest.py`
 
-<a id="p9-122"></a>
+<a id="p9-123"></a>
 ### ui/app/config.py
 - **หน้าที่:** โหลดค่า config จาก env พร้อม override ตรง ๆ
 - **หลักการทำงาน:** `DEFAULTS` (API_URL, MONGO_URI/DB, REDIS_URL, UPLOAD_DIR, MAX_UPLOAD_MB, SECRET_KEY, API_TIMEOUT_S, STATS_MIN_N); `load_config` แปลงเลขเต็ม ตัด `/` ท้าย API_URL; `STATS_MIN_N` ว่าง = None (ตั้งใจไม่เดาเกณฑ์ ต้องมาจากข้อมูลที่วัดจริง)
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** ไม่ import ไฟล์อื่นในโปรเจกต์; imported_by `__init__.py`, `queueing.py` (lazy)
 
-<a id="p9-123"></a>
+<a id="p9-124"></a>
 ### ui/app/api_client.py
 - **หน้าที่:** เรียก FastAPI backend แบบ blocking (ได้ถึง ~120 วินาที) จึงเรียกจาก worker เท่านั้น
 - **หลักการทำงาน:** `extract` ส่ง multipart ด้วย `httpx` ไป `/api/v1/ocr/extract`; แปลง timeout / เชื่อมต่อไม่ได้ / HTTP >= 400 / JSON เสีย / ไม่มี `status` เป็น `ApiError` ข้อความไทยที่เก็บลง `documents.error` ได้เลย; รับ `transport` ไว้ฉีด mock ในเทสต์
 - **อ้างอิง:** สัญญา endpoint ตาม `docs/17-review-ui.md` และ API ใน `src/fin_extractor/api/app.py`; ไลบรารี httpx
 - **ความสัมพันธ์:** imports httpx เท่านั้น; imported_by `queueing.py`
 
-<a id="p9-124"></a>
+<a id="p9-125"></a>
 ### ui/app/queueing.py
 - **หน้าที่:** คิวงาน OCR: มี `REDIS_URL` ใช้ RQ ไม่มีใช้ `ThreadPoolExecutor(max_workers=2)`
 - **หลักการทำงาน:** `run_job` ตั้ง status running, เรียก `api_client.extract`, ถ้า done เก็บ `results` และลบไฟล์อัปโหลด (ข้อมูลการเงิน) ถ้าล้มเหลวเป็น failed และเก็บไฟล์ไว้ให้ลองใหม่; ห้ามโยน exception ออก; `process_document` เป็น entry point ให้ RQ import ได้; `Dispatcher.enqueue` เลือก RQ queue `ocr` (timeout = API_TIMEOUT_S+60) หรือ thread pool; `_get_runtime` สร้าง repo/config จาก env ให้ worker คนละโปรเซส
 - **อ้างอิง:** ไลบรารี RQ (python-rq) และ `docs/17-review-ui.md` ไม่มีงานวิจัย
 - **ความสัมพันธ์:** imports `api_client`, `config`, `repo`; imported_by `__init__.py`, `worker.py`
 
-<a id="p9-125"></a>
+<a id="p9-126"></a>
 ### ui/app/repo.py
 - **หน้าที่:** ที่เก็บข้อมูล interface เดียวสองตัวเลือก: `MongoRepo` (จริง) และ `MemoryRepo` (dev/เทสต์)
 - **หลักการทำงาน:** `Repo` (ABC) กำหนดเมธอดของ documents / ledger / edits; เวลาเก็บเป็น ISO string UTC (`now_iso`) ให้สองตัวทำงานเหมือนกัน; `mark_approved` เป็น atomic (Mongo: `update_one` ด้วย filter `approved != True` ใน op เดียว, Memory: lock) กัน approve ซ้ำ; `make_repo` เลือกตาม `MONGO_URI`
 - **อ้างอิง:** ไลบรารี pymongo/mongomock; ออกแบบเองของโครงงาน
 - **ความสัมพันธ์:** imports ไลบรารีมาตรฐาน + pymongo (lazy); imported_by `__init__.py`, `queueing.py`, `routes.py` (`now_iso`)
 
-<a id="p9-126"></a>
+<a id="p9-127"></a>
 ### ui/app/review.py
 - **หน้าที่:** view-model ล้วน (ไม่แตะ Flask/DB): สร้างฟอร์มรีวิว สีความมั่นใจ ตรวจและเทียบค่าตอน approve และสถิติการแก้
 - **หลักการทำงาน:** `field_state` เลือกสีที่ "เข้มงวดกว่า" ระหว่าง `review.level` กับ `decision.confidence` (ไม่ลดระดับที่อีกฝั่งเตือน ผลเก่าไม่มี decision ใช้ review อย่างเดียว) และกำหนด `attention` เมื่อ `needs_review`/conflict/missing; `explain_signals` แปลงสัญญาณ decision engine (`field_rules`, `cross_rules`, `rule_llm`, `ocr_agree`) เป็นข้อความไทย + tone; `build_page`/`build_pages` จัดฟิลด์ตาม `SECTIONS` เรียงฟิลด์ที่ต้องตรวจขึ้นก่อน; `parse_form`, `validate_value`/`validate_page` (tax_id 13 หลัก วันที่ ISO ตัวเงินเป็นเลข ฟิลด์ missing ว่างได้เมื่อติ๊ก "ไม่มีในเอกสาร"), `normalize`; `build_diff` สร้างแถว edit log ทุกฟิลด์ (original/final/edited/confidence/review_level/needs_attention) รวมแถวสินค้าที่ถูกลบ; `final_values`; `edit_stats` นับอัตราแก้ต่อระดับ (`low_data` เมื่อ n < `min_n`); `apply_form` คืนค่าที่กรอกเมื่อ validate ไม่ผ่าน
 - **อ้างอิง:** `docs/16-decision-engine.md` (ที่มาของ decision/signals) และ `docs/17-review-ui.md`; แนวคิดวัดว่าสีเชื่อถือได้เป็นของโครงงาน ไม่มีแหล่งภายนอก
 - **ความสัมพันธ์:** ไม่ import ไฟล์อื่นของโปรเจกต์ (อ่านเฉพาะรูปแบบ JSON ผลลัพธ์จาก API); imported_by `routes.py`, `export.py`
 
-<a id="p9-127"></a>
+<a id="p9-128"></a>
 ### ui/app/routes.py
 - **หน้าที่:** blueprint `ui` ทุกหน้าและ endpoint ของเว็บ
 - **หลักการทำงาน:** `/` (รายการเอกสาร + `attention_count`), `/how-it-works`, `POST /upload` (ตรวจนามสกุลใน `ALLOWED_EXT` ขนาด ไฟล์ว่าง บันทึกด้วย uuid สร้าง document status queued แล้ว `dispatcher.enqueue`), `/documents/<id>` (progress / ฟอร์มรีวิว / redirect ไป ledger ถ้าอนุมัติแล้ว), `/documents/<id>/status` (JSON ให้หน้าโพล), `/retry`, `POST /approve` (ตรวจชื่อผู้อนุมัติ + validate ทุกหน้า, `mark_approved` atomic, เขียน ledger และ edits), `/ledger`, `/ledger.xlsx`, `/ledger/<id>`, `/ledger/<id>/export.xlsx`, `/stats`, `/health`; ผู้ใช้มาจาก header `X-User` หรือช่องฟอร์ม (ไม่มี auth)
 - **อ้างอิง:** Flask/Werkzeug; ออกแบบเองของโครงงาน
 - **ความสัมพันธ์:** imports `review`, `export`, `repo` (`now_iso`); ใช้ `current_app.repo`/`dispatcher`; imported_by `__init__.py`
 
-<a id="p9-128"></a>
+<a id="p9-129"></a>
 ### ui/app/export.py
 - **หน้าที่:** ส่งออก ledger เป็น `.xlsx` (ล้วน ไม่แตะ Flask/DB)
 - **หลักการทำงาน:** `build_workbook` สร้างสองชีต "เอกสาร" (หนึ่งแถวต่อหน้าที่อนุมัติ คอลัมน์ตาม `_columns`) และ "สินค้า" (หนึ่งแถวต่อรายการ); `_cell_value` เก็บเงิน/จำนวนเป็นเลขจริง (รูปแบบ `#,##0.00`) ส่วนเลขภาษี/รหัส/เลขที่เป็นข้อความ (กันเลข 0 นำหน้าหาย) และตั้ง `data_type="s"` กันข้อความขึ้นต้น `= + - @` ถูกตีเป็นสูตร; freeze แถวหัว
 - **อ้างอิง:** ไลบรารี openpyxl; `docs/17-review-ui.md`
 - **ความสัมพันธ์:** imports `review` + openpyxl; imported_by `routes.py`
 
-<a id="p9-129"></a>
+<a id="p9-130"></a>
 ### ui/worker.py
 - **หน้าที่:** entry point ของ RQ worker ใน container Linux (RQ ใช้ `fork` ไม่ทำงานบน Windows)
 - **หลักการทำงาน:** `_get_runtime()` สร้าง repo/config จาก env, ต่อ Redis จาก `REDIS_URL`, รัน `Worker([Queue("ocr")])`
 - **อ้างอิง:** ไลบรารี RQ; ออกแบบเองของโครงงาน
-- **ความสัมพันธ์:** imports `app.queueing`; imported_by ไม่มี (compose เรียก ยังไม่ได้ตรวจไฟล์ compose)
+- **ความสัมพันธ์:** imports `app.queueing`; imported_by ไม่มี · docker-compose.yml service `worker` (`build: ./ui`, `command: python worker.py`) เป็นผู้รัน
 
-<a id="p9-130"></a>
+<a id="p9-131"></a>
 ### ui/wsgi.py
 - **หน้าที่:** WSGI entry สำหรับ gunicorn/flask: `app = create_app()`
 - **หลักการทำงาน:** สามบรรทัด ใช้ใน `ui/Dockerfile` (`gunicorn wsgi:app`)
 - **อ้างอิง:** ออกแบบเองของโครงงาน ไม่มีแหล่งอ้างอิงภายนอก
 - **ความสัมพันธ์:** imports `app.create_app`; imported_by ไม่มี
 
-<a id="p9-131"></a>
+<a id="p9-132"></a>
 ### ui/dev/fake_backend.py
 - **หน้าที่:** backend ปลอมสำหรับลอง UI โดยไม่มี OCR
 - **หลักการทำงาน:** Flask เล็กตอบ `POST /api/v1/ocr/extract` และ `/health`; เลือก fixture ตามชื่อไฟล์ที่อัปโหลด (`ui/tests/fixtures/<ชื่อ>.json`, ไม่รู้จักใช้ `conflict.json`); ถ้าชื่อตรงกับผลจริงใน `data/06_decide/finance_doc_scan/` จะตอบผลจริงนั้นแทน; หน่วงเวลา 1-3 วินาทีให้เห็นหน้า progress
@@ -1351,18 +1362,18 @@ eval/*  (CLI พิมพ์ตาราง / เขียน .md)  -------+--> 
 ### ui/Dockerfile, ui/requirements.txt, ui/README.md
 - **หน้าที่:** ไฟล์สนับสนุนการ deploy/เอกสารของ UI (ไม่ใช่ `.py`)
 - **หลักการทำงาน:** Dockerfile ใช้ `python:3.12-slim` ติดตั้ง requirements + gunicorn รัน `wsgi:app` พอร์ต 5000; requirements: flask openpyxl pymongo redis rq httpx pytest mongomock fakeredis; README บอกวิธีรัน env flow และข้อจำกัด
-- **อ้างอิง:** `ui/README.md`, `docs/17-review-ui.md` (README ชี้ `docs/18` เรื่อง compose profile ocr; ยังไม่ได้ตรวจ docs/18)
-- **ความสัมพันธ์:** compose ที่รากโปรเจกต์ (ยังไม่ได้ตรวจ) ใช้ image และ `worker.py`
+- **อ้างอิง:** `ui/README.md`, `docs/17-review-ui.md` (README ชี้ `docs/18` เรื่อง `docker compose --profile ocr up` และ `API_URL=http://api:8000`)
+- **ความสัมพันธ์:** docker-compose.yml ที่รากโปรเจกต์ build `./ui` สำหรับ service `ui` และ `worker` (service `worker` รัน `python worker.py`) ดู 07-api-deployment.md
 
 ### ui/tests/ (เทสต์และ fixture)
 
-มีฟังก์ชัน `test_*` รวม 48 ตัว (นับด้วย grep; ยังไม่ได้รัน pytest เพื่อยืนยันผล) คำสั่งรัน `.venv\Scripts\python -m pytest ui/tests`
+มีฟังก์ชัน `test_*` รวม 48 ตัว (นับด้วย grep ซ้ำเมื่อ 2026-12-17 ตรงกัน; ยังไม่ได้รัน pytest เพื่อยืนยันผล) คำสั่งรัน `.venv\Scripts\python -m pytest ui/tests`
 
 | ไฟล์ | จำนวนเทสต์ | ครอบคลุม (ตามชื่อไฟล์และการนับ ยังไม่ได้ไล่ทุกเคส) |
 |---|---|---|
 | `conftest.py` | - | ตั้ง `sys.path`, สร้างแอปด้วย `MemoryRepo`, `load_fixture` |
 | `test_api_client.py` | 6 | `api_client.extract` และการแปลงข้อผิดพลาด |
-| `test_export.py` | 8 | ส่งออก `.xlsx` (import ของ `test_routes` ตามกราฟ) |
+| `test_export.py` | 8 | ส่งออก `.xlsx` (`app.export.build_workbook`; ใช้ตัวช่วย `form_from` จาก `test_routes.py`) |
 | `test_queue.py` | 4 | `run_job` / `Dispatcher` |
 | `test_repo.py` | 3 | Memory/Mongo repo |
 | `test_review.py` | 12 | view-model ใน `review.py` |

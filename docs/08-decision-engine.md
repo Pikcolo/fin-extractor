@@ -1,11 +1,11 @@
-# Decision engine (Jev / Laya / OpenThai-SystemOne): พักไว้ ไม่มีโค้ดบน main
+# Decision model (Jev / Laya / OpenThai-SystemOne): พักไว้ (draft: ยังไม่ทำ)
 
-> **อัปเดต 2026-12-14:** decision engine แบบกฎล้วน (ไม่ใช่โมเดล) ทำแล้วบน branch `feature/decision-engine-ui` ดู [16](16-decision-engine.md) · เอกสารนี้ยังเป็นเรื่อง decision *model* (SystemOne/Jev/Laya) ที่พักไว้ และอาจใช้เป็นชั้นเสริมทีหลัง
+> **สถานะ (ตรวจกับโค้ด 2026-12-17):** เอกสารนี้เป็นเรื่อง decision *model* (โมเดลที่คืนความน่าจะเป็นของตัวเลือก) ซึ่ง **ยังไม่มีโค้ดบน branch ที่ใช้งาน** (`main` และ `feature/decision-engine-ui`) ไม่ใช่ decision engine แบบกฎล้วนที่ทำแล้ว
+> - decision engine แบบกฎ (ไม่ใช้โมเดล) อยู่บน branch `feature/decision-engine-ui`: แพ็กเกจ `src/fin_extractor/decision/` (`engine.py`, `confidence.py`, `signals.py`, `rules/` ฯลฯ), `DecisionResult` ใน `schema.py` (schema 4.2), คีย์ `decision: {mode: shadow, disabled_rules: []}` ใน `configs/default.yaml` และคำสั่ง `fin-extractor decide` ดู [16](16-decision-engine.md) · `main` ยังไม่มีทั้งสองแบบ
+> - decision model ที่เคยทดลองรวมถึง P3/P4 (วัดกับกฎเดิม เติมฟิลด์ที่ว่างเฉพาะเมื่อ check เชิงความสัมพันธ์ยืนยันค่าที่โมเดลเสนอ) อยู่บน branch `exp/decision-engine` (มี `decision/__init__.py`, `decision/client.py`, `decision/questions.py`, `scripts/eval/decision_p3.py`, `tests/test_decision.py`, `docs/draft-08-decision-model.md`, `docs/draft-09-decision-engine-confidence-plan.md`) พักไว้ ยังไม่ได้ตัดสินว่าจะรวมกลับ
+> - decision model อาจใช้เป็นชั้นเสริมของ decision engine แบบกฎในภายหลัง ตามกฎในหัวข้อ 6
 
 รวมจาก draft-08 (concept) draft-09 (ข้อแย้ง ตัวชี้วัด แผนเป็นขั้น) และ draft-11 (แผน OpenThai-SystemOne) ที่เดิมแยกสามไฟล์ ไฟล์เดิมอยู่ในประวัติ git (`git log --follow -- docs/08-decision-engine.md`)
-
-> **สถานะ (ตรวจกับโค้ด 2026-12-08):** ไม่มีโค้ดของ decision model บน `main` (`src/fin_extractor/decision/` ไม่มีไฟล์ที่ track ไม่มี `Decision` ใน `schema.py` ไม่มีคีย์ `decision:` ใน `configs/default.yaml`)
-> ที่เคยทดลองรวมถึง P3/P4 (วัดกับกฎเดิม เติมฟิลด์ที่ว่างเฉพาะเมื่อ check เชิงความสัมพันธ์ยืนยันค่าที่โมเดลเสนอ) อยู่บน branch `exp/decision-engine` (มี `decision/client.py`, `decision/questions.py`, `scripts/eval/decision_p3.py`, `tests/test_decision.py`) พักไว้ ยังไม่ได้ตัดสินว่าจะรวมกลับ
 > ข้อมูลของ Jev/Laya มาจากบล็อกและไดเรกทอรีเป็นหลัก ส่วน SystemOne มาจาก model card ทางการ (อ่านเมื่อ 2026-11-24) ต้องตรวจซ้ำก่อนตัดสินใจ ไม่มีตัวเลขเกณฑ์ในเอกสารนี้โดยตั้งใจ
 
 เอกสารที่เกี่ยวข้อง: การวัดความถูกต้องรายฟิลด์โดยไม่ต้องมีเฉลยทำมือ (ชั้นหลักฐาน ตัวชี้วัด recall/precision ของไฮไลต์) อยู่ที่ [draft-14](draft-14-field-accuracy-no-labels-plan.md) ซึ่งรับช่วงต่อตัวชี้วัดของ draft-09 · `model_conf` และ calibration อยู่ที่ [07](07-handwriting-and-field-confidence.md)
@@ -38,16 +38,17 @@ output: {ค่าเดินทาง: p1, ค่าวัสดุ: p2, ...}
 
 ## 3. ตำแหน่งใน pipeline: ท่อนหลัง
 
-ก่อน OCR มีแค่ภาพ แต่ decision model รับข้อความ/โครงสร้าง ไม่รับภาพ จึงวางหลัง validation และ `review` (ระดับหลักฐาน) ซึ่งตรงกับรูปแบบ input
+ก่อน OCR มีแค่ภาพ แต่ decision model รับข้อความ/โครงสร้าง ไม่รับภาพ จึงวางหลัง validation และ `review` (ระดับหลักฐาน) ซึ่งตรงกับรูปแบบ input ปัจจุบันตำแหน่งนี้มี decision engine แบบกฎอยู่แล้ว (`FinanceOCRPipeline.apply_decision` ท้าย `build_result`) decision model จึงต้องต่อเป็นสัญญาณเพิ่มของชั้นนี้ ไม่แทนที่
 
 ```mermaid
 flowchart TD
     C["Extract: rules + LLM"] --> D["Validation"]
     D --> E["review (ระดับหลักฐาน)"]
-    E --> F["Decision model<br/>(shadow ก่อน)"]
+    E --> R["Decision engine แบบกฎ<br/>(ทำแล้ว ดู 16)"]
+    R --> F["Decision model<br/>(shadow ก่อน ยังไม่ทำ)"]
     F --> G["Review UI: คำแนะนำ + สีที่เข้มขึ้น"]
     G --> H{"นักบัญชี"}
-    H --> I["ReviewRecord / edits.json"]
+    H --> I["edit log (Mongo ของ ui/) / edits.json ของเดโม"]
     I -. "วัดว่าโมเดลช่วยจริงไหม" .-> F
 ```
 
@@ -83,7 +84,10 @@ flowchart TD
 4. นโยบายข้อมูลมาก่อน: cloud (Jev) ใช้ได้ต่อเมื่ออนุญาตส่งเอกสารการเงินออกนอกเครื่อง สแกนจริงห้ามออกนอกเครื่อง
 5. มีทางถอย: โมเดลล่ม/ตอบไม่ได้/ตอบผิดรูป ระบบทำงานต่อด้วยระดับหลักฐานเดิม ไม่ล้ม pipeline
 
-## 7. แผนเป็นขั้น (มีจุดหยุด: ไม่ดีกว่าการไม่ใช้โมเดล = หยุด)
+## 7. แผนเป็นขั้น (draft: ยังไม่ทำ)
+
+> สถานะ 2026-12-17: ไม่มีขั้นใดทำบน branch ที่ใช้งาน (P0-P3 เคยทดลองบน `exp/decision-engine`) มีจุดหยุด: ไม่ดีกว่าการไม่ใช้โมเดล = หยุด
+> **ข้อควรระวังเมื่อจะทำต่อ:** ชื่อที่ออกแบบไว้ด้านล่าง (`decision/{client,questions}.py`, คีย์ config `decision: {enabled, backend, ...}`, ฟิลด์ `decisions` ใน schema, ตัวเลือก `extract --decision on`) ชนหรือใกล้กับของที่มีอยู่แล้วของ decision engine แบบกฎ (แพ็กเกจ `decision/`, คีย์ `decision: {mode, disabled_rules}`, ฟิลด์ `decision` schema 4.2) ต้องตั้งชื่อใหม่ก่อนลงมือ
 
 | ขั้น | งาน | เสร็จเมื่อ |
 |---|---|---|
@@ -91,7 +95,7 @@ flowchart TD
 | P1 เฉลยเล็ก | T1: ชนิดของ 18 ใบ (ดูด้วยตา) · T2/T3: ใช้ค่าจากหน้า ground truth (`scripts/eval/groundtruth_app.py`) | มีเฉลยของงานที่จะวัด ระบุผู้ยืนยัน |
 | P2 shadow | `decision/` + `decisions` (ไม่บังคับ) ใน schema + เทสต์ด้วย backend ปลอม (ไม่โหลดโมเดลใน pytest) + การ์ดในหน้า demo `decisions` ไม่แตะ `review`/`status` | `extract --decision on` เขียน `decisions` โดยผลอื่นเหมือนเดิมทุกไบต์ |
 | P3 วัด | เทียบกฎเดิม บน 18 ใบ (เล็กมาก รายงานเป็นจำนวนใบ ไม่ใช่เปอร์เซ็นต์ลอย ๆ) T1: ใบที่ชนิดถูก, ใบที่กฎผิดแต่โมเดลถูกและกลับกัน, abstain · T2: ฟิลด์ที่ชี้แล้วผิดจริง, ฟิลด์ผิดที่ไม่ชี้ · T3: จำนวนครั้งที่ขัดกับเลขคณิต (ต้องเป็น 0) · ทุกงาน: คำตอบพลิกเมื่อสลับลำดับ, reliability diagram แบบหยาบ | ตัดสินจากตัวเลขว่าเปิดงานไหน |
-| P4 เปิดเป็นสัญญาณ | ต่อเข้า `build_field_evidence` แบบทำให้เข้มขึ้นเท่านั้น วัดต่อเมื่อมีเอกสารใหม่/ReviewRecord | นักบัญชีเห็นสัญญาณและการแก้ถูกเก็บไว้เทียบ |
+| P4 เปิดเป็นสัญญาณ | ต่อเข้า `build_field_evidence` หรือเป็นสัญญาณเพิ่มของ decision engine แบบกฎ แบบทำให้เข้มขึ้นเท่านั้น วัดต่อเมื่อมีเอกสารใหม่/บันทึกการแก้ของนักบัญชี (edit log ของ `ui/`) | นักบัญชีเห็นสัญญาณและการแก้ถูกเก็บไว้เทียบ |
 
 ออกแบบในโค้ด (เมื่อทำ): `decision/{__init__,client,questions}.py` — `make_decider(cfg)` คืน `None` เมื่อปิด · `Decider.ask(state, questions)` · `questions.py` ที่เดียวที่กำหนดว่าป้อนอะไรเข้าโมเดล (มีเทสต์ว่าไม่ป้อน `raw_text` ทั้งหน้า) · config `decision: {enabled: false, backend: systemone|ollama, model, device: cpu, order_invariant, tasks: [doc_type]}` · ล็อก revision ของโมเดลและบันทึกใน `Decision.model`
 
@@ -99,7 +103,7 @@ flowchart TD
 
 | เรื่อง | ใคร |
 |---|---|
-| ยังต้องการ decision model อยู่ไหม หรือเลิกและลบ branch `exp/decision-engine` | ผู้ใช้ |
+| ยังต้องการ decision model อยู่ไหม (เมื่อมี decision engine แบบกฎแล้ว) หรือเลิกและลบ branch `exp/decision-engine` | ผู้ใช้ |
 | งานแรก (เสนอ T1 แล้ว T2) และงบจำนวนฟิลด์ไฮไลต์ต่อใบ | ทีม / ฝ่ายบัญชี |
 | ผังบัญชีจริงสำหรับ T5 | ฝ่ายบัญชี |
 | ส่งเอกสารจริงไป cloud (Jev) ได้ไหม · โหลด SystemOne (1.5 GB) ลงเครื่องได้ไหม | องค์กร / ทีม |

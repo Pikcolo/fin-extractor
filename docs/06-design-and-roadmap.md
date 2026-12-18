@@ -6,13 +6,14 @@
 รายละเอียดแต่ละขั้นของ pipeline อยู่ในไฟล์ `00`–`05` (ภาพ flow ปัจจุบันอยู่ใน [README.md](README.md)) ส่วนเรื่องลายมืออยู่ใน
 [07-handwriting-and-field-confidence.md](07-handwriting-and-field-confidence.md)
 
-> สถานะ: หัวข้อ 1, 3 และ 4.3 อธิบายระบบที่มีอยู่จริง (schema 4.0, โปรไฟล์ชนิดเอกสาร, `review` รายฟิลด์)
-> หัวข้อ 4.1, 4.2, 4.4–4.6 และ 6 เป็นแนวทางและแผนที่ **ยังไม่ได้ implement**
-> ยกเว้นที่ระบุว่า "ทำแล้ว" (U1 บางส่วน, U2, U3)
+> สถานะ (ตรวจกับโค้ด 2026-12-17 บน branch `feature/decision-engine-ui`):
+> - หัวข้อ 1, 3 และ 4.3 อธิบายระบบที่มีอยู่จริง (schema 4.2, โปรไฟล์ชนิดเอกสาร, `review` รายฟิลด์)
+> - ทำแล้วนอกเหนือจากแผนเดิม: decision engine แบบกฎ ([16](16-decision-engine.md)), บริการ FastAPI แบบรอผลและแบบ async + webhook, Dockerfile/compose และเครื่องมือวัดผล CER/latency/รายงาน ([18](18-roadmap-gap-plan.md); ณ 2026-12-14 ยังไม่ได้ `docker build` จริง), UI รีวิวต้นแบบ Flask ใน `ui/` ([17](17-review-ui.md))
+> - หัวข้อ 6 ระบุสถานะทีละงาน: ทำแล้ว U2, U3, U9 (แบบกฎ) · ทำบางส่วน U1, U5, U6, U8 · ยังไม่ทำ U4, U7 (หัวข้อที่ยังไม่ทำติดป้าย "(draft: ยังไม่ทำ)")
 
 ---
 
-> **schema 4.0 (2026-11-24):** ผลที่บันทึกใช้ `review` (ระดับ + เหตุผลรายฟิลด์) แทน `field_evidence` ของ 3.0 และตัด `missing_fields` `handwritten_fields` ออก กฎตัดสินระดับในเอกสารนี้ยังเหมือนเดิม (`FieldEvidence` ใช้ภายใน ไม่เขียนลง JSON) ดู [05-validation-output.md](05-validation-output.md) ซึ่งเป็นที่อธิบายโครงผลหลัก
+> **schema 4.0 (2026-11-24) → 4.2:** ผลที่บันทึกใช้ `review` (ระดับ + เหตุผลรายฟิลด์) แทน `field_evidence` ของ 3.0 และตัด `missing_fields` `handwritten_fields` ออก · 4.1 เพิ่ม `review[*].independent` · 4.2 เพิ่มบล็อก `decision` กฎตัดสินระดับในเอกสารนี้ยังเหมือนเดิม (`FieldEvidence` ใช้ภายใน ไม่เขียนลง JSON) ดู [05-validation-output.md](05-validation-output.md) ซึ่งเป็นที่อธิบายโครงผลหลัก
 
 ## 1. โจทย์ของโปรเจกต์
 
@@ -34,10 +35,10 @@
 สถาปัตยกรรมและเทคนิคแต่ละขั้น (Loader, Preprocess, OCR/VLM, rules, LLM, validation, status) อธิบายไว้ใน [01](01-input.md)–[05](05-validation-output.md)
 และ [README.md](README.md) ไม่ซ้ำที่นี่ ข้อจำกัดที่แผนด้านล่างตั้งใจแก้
 
-1. **สถานะเป็นของทั้งเอกสาร** `review` บอกระดับรายฟิลด์แล้ว (หัวข้อ 4.3) แต่ `decide_status` ยังใช้กฎเดิม ไม่อิงระดับรายฟิลด์
-2. **ต้นทางระดับคำของค่าหายระหว่างทาง** ขั้นสกัด (`pipeline.process_raw`) รับแค่ข้อความ ฟิลด์จึงไม่รู้ว่ามาจากคำไหน ใช้ `model_conf` ไม่ได้ (รู้แค่ว่ามาจาก rules หรือ LLM)
-3. **ผู้ใช้เลือกตัวอ่านเอง** (`sections --engine …`) ไม่มีการส่งต่อเอกสารที่ยากไปยังตัวอ่านอื่นอัตโนมัติ
-4. **UI ตรวจทานมีแค่ในหน้าเว็บเดโม** (`scripts/demo/review.py`: แก้รายฟิลด์ ตรวจใหม่ทันที บันทึก `corrected.json` + `edits.json` ในโฟลเดอร์งาน) ยังไม่มีในระบบจริงหรือ service
+1. **สถานะเป็นของทั้งเอกสาร** `review` บอกระดับรายฟิลด์แล้ว (หัวข้อ 4.3) แต่ `decide_status` ยังใช้กฎเดิม ไม่อิงระดับรายฟิลด์ decision engine ([16](16-decision-engine.md)) ให้ confidence รายฟิลด์และ `status` ของตัวเอง แต่ค่าตั้งต้น `decision.mode: shadow` ไม่เปลี่ยน `status` (โหมด `enabled` ทำให้เข้มขึ้นได้อย่างเดียว)
+2. **ต้นทางระดับคำของค่าหายระหว่างทาง** ขั้นสกัด (`pipeline.process_raw`) รับแค่ข้อความ (+ ผลอ่านกรอบเลข) ฟิลด์จึงไม่รู้ว่ามาจากคำไหน ใช้ `model_conf` ไม่ได้ (รู้แค่ว่ามาจาก rules, LLM, กรอบเลข หรือตัวอ่านเสริม)
+3. **ผู้ใช้เลือกตัวอ่านเอง** (`sections --engine …` บริการ FastAPI ใช้ `openthai` ตายตัว) ไม่มีการส่งต่อเอกสารที่ยากไปยังตัวอ่านอื่นอัตโนมัติ
+4. **UI ตรวจทานเป็นต้นแบบ** มีสองที่: หน้าเว็บเดโม (`scripts/demo/review.py`: แก้รายฟิลด์ ตรวจใหม่ทันที บันทึก `corrected.json` + `edits.json` ในโฟลเดอร์งาน) และ UI Flask (`ui/`, [17](17-review-ui.md): เรียกบริการ FastAPI ผ่านคิว Redis/RQ เก็บ ledger และบันทึกการแก้ใน MongoDB ไม่มีระบบล็อกอิน) ยังไม่ครบตามข้อกำหนดในหัวข้อ 4.5 (ดู U5)
 5. **ลายมือ** ยังไม่มีตัวตรวจหรือวิธีอ่านเฉพาะ (ดู `07`)
 
 ---
@@ -69,7 +70,7 @@ schemas/invoice.schema.json  (JSON Schema)
 
 ### 3.3 โครงสร้าง
 
-โครงของ `ExtractionResult` (schema 4.0) และความหมายแต่ละช่องอยู่ที่ [05-validation-output.md](05-validation-output.md) (หัวข้อ schema) ไม่ซ้ำที่นี่
+โครงของ `ExtractionResult` (schema 4.2) และความหมายแต่ละช่องอยู่ที่ [05-validation-output.md](05-validation-output.md) (หัวข้อ schema) ไม่ซ้ำที่นี่
 
 ### 3.4 ฟิลด์คิดมาจากอะไร
 
@@ -94,8 +95,8 @@ schemas/invoice.schema.json  (JSON Schema)
 | ยอดเงินเป็น `float` | ปัดเศษเพี้ยน ไม่ตรงทุกสตางค์ | **ทำแล้ว** `Decimal` (JSON เป็นสตริง) ยอดเงิน 5 ช่องและ `items[].amount` ปัดเป็น 2 ตำแหน่ง (สตางค์ของบาท) ส่วน `vat_rate`, `quantity`, `unit_price` เป็น Decimal ที่ไม่ปัด |
 | ไม่มี "เล่มที่" | บิลเล่มที่กรอกมือมีทั้งเล่มที่และเลขที่ ใช้กันเอกสารซ้ำ | **ทำแล้ว** เพิ่ม `book_no` ใน schema และ rules จับจากป้าย `เล่มที่` / `Book No.` (`_find_book_no`) ยังไม่ได้วัดกับสแกนจริง |
 | ไม่มีหลักฐานรายฟิลด์ | UI ไฮไลต์รายช่องไม่ได้ | **ทำแล้ว** `review` (หัวข้อ 4.3) |
-| ไม่มีเวอร์ชันของ schema | ระบบปลายทางไม่รู้ว่าโครงเปลี่ยน | **ทำแล้ว** `schema_version` (ตอนนี้ `"4.0"`) |
-| ไม่มีบันทึกการตรวจทาน | ไม่มี audit trail ว่าใครแก้อะไร | **ยังไม่ทำ** แยกเป็นโครง `ReviewRecord` (หัวข้อ 4.5) ไม่ใส่ใน `ExtractionResult` |
+| ไม่มีเวอร์ชันของ schema | ระบบปลายทางไม่รู้ว่าโครงเปลี่ยน | **ทำแล้ว** `schema_version` (ตอนนี้ `"4.2"`) |
+| ไม่มีบันทึกการตรวจทาน | ไม่มี audit trail ว่าใครแก้อะไร | **ทำบางส่วน** แยกจาก `ExtractionResult` ตามที่ตั้งใจ แต่ยังไม่ใช่โครง `ReviewRecord` ที่ออกแบบ (หัวข้อ 4.5): UI Flask เก็บ `ledger` (ค่าที่อนุมัติ + ผู้อนุมัติ + เวลา) และ `edits` (ค่าเดิม/ค่าใหม่ ระดับ `review` และ confidence ตอนนั้น ผู้ใช้ เวลา) ใน MongoDB ([17](17-review-ui.md)) |
 
 ### 3.6 schema ตายตัวไหม: แกนกลาง + ฟิลด์ประจำชนิด + หมายเหตุ (ตั้งแต่ schema 3.0)
 
@@ -121,8 +122,8 @@ schema แบ่งเป็นสามชั้น **ทำครบสาม�
 
 | โปรไฟล์ | จำแนกจาก | ฟิลด์ประจำชนิด | ต้องมี (`required`) | ยอดหลัก |
 |---|---|---|---|---|
-| `withholding_certificate` (50 ทวิ) | "หนังสือรับรองการหักภาษี", "50 ทวิ" | `certificate_no`, `total_paid`, `total_tax_withheld`, `total_tax_withheld_text` | `vendor.name`, `vendor.tax_id`, `total_paid`, `total_tax_withheld` | `total_paid` |
-| `customs_receipt` | "กรมศุลกากร", "Special Entry Number" | `entry_no`, `receipt_no`, `awb_no`, `import_date`, `duty`, `total_charges` | `entry_no`, `total_charges` | `total_charges` |
+| `withholding_certificate` (50 ทวิ) | "หนังสือรับรองการหักภาษี", "50 ทวิ" | `certificate_no`, `total_paid`, `total_tax_withheld`, `total_tax_withheld_text` | `buyer.name`, `buyer.tax_id` (ผู้หักภาษี), `total_paid`, `total_tax_withheld` | `total_paid` |
+| `customs_receipt` | "กรมศุลกากร", "Special Entry Number" | `entry_no`, `receipt_no`, `awb_no`, `import_date`, `duty`, `total_charges`, `total_charges_text` | `entry_no`, `total_charges` | `total_charges` |
 | `payment_voucher` (ใบสำคัญรับเงิน) | "ใบสำคัญรับเงิน" | `amount_in_words` | ชุดเดิม | `total_amount` |
 | `generic` (ที่เหลือ) | — | — | ชุดเดิม | `total_amount` |
 
@@ -156,7 +157,7 @@ schema แบ่งเป็นสามชั้น **ทำครบสาม�
 ว่างตามที่คาดใน 001313, 001314 (มีแต่ `Customer Tax ID.:`), 001315 (สองชื่อในบรรทัดเดียว), 001320 (ลายมือว่าง) และ 001310 (ไม่มีป้ายในข้อความ)
 
 **check และช่องตามโปรไฟล์** (ฉบับร่าง รอฝ่ายบัญชียืนยัน)
-- `checks` ของโปรไฟล์ = check ที่ใช้กับชนิดนี้ ข้อที่ไม่ระบุ **รายงานเป็น `passed=null` พร้อม "ไม่ใช้กับเอกสารชนิดนี้"** (ไม่ลบทิ้ง ชื่อ check ของทุกชนิดจึงชุดเดียวกัน) 50 ทวิและศุลกากรใช้แค่เลขภาษี+ช่วงวันที่ ใบสำคัญรับเงินเพิ่มผลรวมรายการ
+- `checks` ของโปรไฟล์ = check ที่ใช้กับชนิดนี้ ข้อที่ไม่ระบุ **รายงานเป็น `passed=null` พร้อม "ไม่ใช้กับเอกสารชนิดนี้"** (ไม่ลบทิ้ง ชื่อ check ของทุกชนิดจึงชุดเดียวกัน) ปัจจุบัน (`configs/default.yaml`): 50 ทวิใช้เลขภาษี + ช่วงวันที่ + `amount_in_words` + `income_rows_sum` · ศุลกากรใช้เลขภาษี + ช่วงวันที่ + `amount_in_words` · ใบสำคัญรับเงินใช้เลขภาษี + `items_sum` + ช่วงวันที่ + `amount_in_words`
 - `not_applicable` ของโปรไฟล์ตัดช่องแกนกลางที่ชนิดนั้นไม่มีออกจาก schema ที่ส่งให้ LLM (กันยัดยอดจ่าย+ภาษีลง `total_amount` อย่างที่เกิดใน 001323)
 - ตรวจซ้ำกับข้อมูลที่ LLM สกัดไว้เดิม (ผลรอบ 2026-11-10 ซึ่งถูกแทนที่ด้วยรอบใหม่แล้ว: 8 ใบที่ไม่ใช่ใบกำกับ ไม่เรียก LLM ใหม่): check ที่ไม่เข้าชนิดล้ม (`items_sum`, `vat_rate`, `before_vat_plus_vat`) หายไปใน 6 ใบ ส่วน `vendor_tax_id_checksum` ของใบสำคัญรับเงิน 2 ใบยังล้ม (เลขลายมือถูกอ่านผิดจริง) สถานะไม่เปลี่ยนเพราะโปรไฟล์ยังเป็นฉบับร่าง
   **ข้อมูลเดิมนั้นสร้างด้วย schema เต็ม** การตัดช่องออกจาก schema ที่ส่งให้ LLM จึง **ยังไม่ได้ทดสอบกับ LLM จริง**
@@ -206,11 +207,14 @@ schema แบ่งเป็นสามชั้น **ทำครบสาม�
 | อ่านข้อความ (**ยังไม่ทำ** ตอนนี้เลือกตัวอ่านด้วย `sections --engine`) | Paddle เป็นหลัก ส่งต่อไป VLM เฉพาะใบที่ไม่ผ่าน (escalation) | ใช้ VLM ทุกใบ: ช้ากว่ามาก / ให้ผู้ใช้เลือกโหมด: ไม่รู้ล่วงหน้าว่าใบไหนยาก |
 | สกัดฟิลด์ | rules + LLM ให้ validation เป็นกรรมการ (เหมือนเดิม) | — |
 | confidence รายฟิลด์ (**ทำแล้ว** หัวข้อ 4.3) | **ระดับหลักฐาน** (`missing` / `not_applicable` / `conflict` / `verified` / `unverified`) จาก regex + cross-check + ต้นทาง + ความตรงกันของแหล่ง | คะแนนถ่วงน้ำหนัก: น้ำหนักไม่มีที่มา / ความน่าจะเป็นที่ calibrate แล้ว: ต้องสร้างเฉลย ไม่คุ้มเพราะทุกใบมีคนตรวจอยู่แล้ว |
-| ตรวจทาน (**ยังไม่ทำ**) | UI Review & Edit ทุกเอกสารก่อนเข้า Ledger | อนุมัติอัตโนมัติ: งานบัญชีต้องมีคนรับผิดชอบ |
+| ตรวจทาน (**ทำบางส่วน** UI Flask ต้นแบบ [17](17-review-ui.md) ดู U5) | UI Review & Edit ทุกเอกสารก่อนเข้า Ledger | อนุมัติอัตโนมัติ: งานบัญชีต้องมีคนรับผิดชอบ |
+| confidence รายฟิลด์สำหรับไฮไลต์ (**ทำแล้ว** decision engine แบบกฎ [16](16-decision-engine.md)) | high/medium/low จากหลักฐานที่มีอยู่แล้ว ไม่มี threshold ตัวเลข ทำให้เข้มขึ้นได้อย่างเดียว | decision *model* (Jev/Laya/SystemOne): พักไว้ ดู [08](08-decision-engine.md) |
 | เฉลย | ไม่สร้างแยก ใช้บันทึกการแก้ไขจาก UI | ให้คนเฉลยล่วงหน้า: ภาระสูง ไม่จำเป็นต่อการไฮไลต์ |
 | ลายมือ | ภาพสี + ครอปช่องให้ VLM อ่าน, ฟิลด์ลายมือที่ไม่มี check ไม่เป็นสีเขียว | Fine-tune OCR: ต้องมีข้อมูลจำนวนมาก |
 
-### 4.2 สถาปัตยกรรมเป้าหมาย (ยังไม่ทำ: escalation, Review UI, ReviewRecord, Ledger; ส่วนที่ทำแล้วคือ field evidence)
+### 4.2 สถาปัตยกรรมเป้าหมาย
+
+สถานะ (2026-12-17): ทำแล้ว = field evidence, decision engine แบบกฎ · ทำบางส่วน = Review UI, บันทึกการแก้ (ยังไม่ใช่ `ReviewRecord` ตามแบบ), Ledger (MongoDB + ส่งออก .xlsx) · ยังไม่ทำ = escalation ไป VLM, ตรวจเอกสารซ้ำก่อนลง Ledger, OCR ที่เก็บคำ + bbox + conf ต่อถึงขั้นสกัด
 
 ```mermaid
 flowchart TD
@@ -328,11 +332,13 @@ flowchart TD
 - `sources_agree`: เทียบ rules กับ LLM ด้วยการเท่ากันตรง ๆ หลัง normalize (ตัดช่องว่างในข้อความ ไม่ใช้ความคล้ายแบบมีเกณฑ์)
   เป็น `null` เมื่อมีแหล่งเดียว และ **รายการสินค้าไม่เทียบรายตัว** เพราะสองแหล่งแบ่งรายการไม่ตรงกัน (ใช้ `items_sum` ยืนยันแทน)
 - ตัวอ่านภาพ-ภาษา (Typhoon / OpenThai): rules และ LLM อ่านจาก Markdown ชุดเดียวกัน `grounded` และ `sources_agree` จึงยืนยัน *การสกัด* ไม่ได้ยืนยันว่า VLM *อ่านภาพ* ถูก
-  การเทียบ OCR กับ VLM เป็นสองแหล่งอิสระ ต้องรอ escalation (U4)
+  การอ่านอิสระจากภาพที่มีแล้ว (schema 4.1 `review[*].independent`): กรอบเลข (`comb`) และตัวอ่านเสริมของชั้นตรวจความครบ ส่วนการเทียบ OCR กับ VLM ทั้งหน้ายังต้องรอ escalation (U4)
 - `handwritten` เป็น `null` เว้นแต่ฟิลด์อยู่ใน `handwritten_fields` (ยังไม่มีตัวตรวจลายมือ) · `model_conf` เป็น `null` เสมอ (ยังไม่ส่ง confidence ระดับคำมาถึงขั้นสกัด) ·
   `decide_status` ยังไม่อิงระดับรายฟิลด์
 
-### 4.4 Escalation: OCR ก่อน แล้วค่อย VLM (แผน ยังไม่มีโค้ด)
+### 4.4 Escalation: OCR ก่อน แล้วค่อย VLM (draft: ยังไม่ทำ)
+
+สถานะ 2026-12-17: ไม่มีโค้ด (ไม่มีโหมด escalation ใน `sections/flow.py`, `cli.py` หรือ `api/`) ตัวอ่านยังเลือกด้วย `--engine`
 
 1. รัน Paddle + rules (+ LLM ถ้าเปิด) ตามปกติ
 2. ถ้า status เป็น `check` หรือ `incomplete` ให้รัน Typhoon กับหน้านั้นซ้ำ
@@ -342,7 +348,7 @@ flowchart TD
 ใช้ status ที่มีอยู่เป็นตัวตัดสิน จึงไม่ต้องตั้ง threshold ใหม่
 ข้อเสีย: ใบที่ผ่านทาง OCR ไม่ได้ถูก VLM ตรวจซ้ำ ซึ่งยอมรับได้เพราะทุกใบมีคนตรวจ
 
-### 4.5 Review UI และบันทึกการแก้ไข (แผน ยังไม่มีโค้ด)
+### 4.5 Review UI และบันทึกการแก้ไข (ข้อกำหนด; ทำบางส่วนใน `ui/` ดูสถานะรายข้อที่ U5)
 
 **หน้าจอ:** ภาพเอกสารด้านหนึ่ง ฟิลด์อีกด้าน ฟิลด์มีสีตามระดับ คลิกฟิลด์แล้วชี้ตำแหน่งบนภาพ
 (ใช้ bbox จากต้นทางของค่า ทำได้เฉพาะเส้นทาง OCR)
@@ -353,7 +359,7 @@ flowchart TD
 - เมื่อแก้ค่า ให้รัน validation ใหม่ทันที เพื่อให้นักบัญชีเห็นว่าสูตรลงตัวแล้ว
 - ก่อนเซฟ ตรวจว่า `vendor.tax_id` + `invoice_no` (+ `book_no`) ซ้ำกับรายการใน Ledger หรือไม่
 
-**ReviewRecord** (เก็บแยกจาก `ExtractionResult`):
+**ReviewRecord** (เก็บแยกจาก `ExtractionResult`; draft: ยังไม่ทำตามโครงนี้ ที่มีอยู่คือ `ledger` + `edits` ใน MongoDB ของ `ui/`):
 
 ```json
 {
@@ -393,16 +399,19 @@ flowchart TD
 ## 6. Implement Plan
 
 ลำดับเรียงตามการพึ่งพากัน เฟสที่ไม่ต้องใช้ข้อมูลตัวอย่างทำได้ทันที
-(ทำแล้ว: U1 บางส่วน, U2, U3 · ยังไม่ทำ: U4–U9)
+สถานะ (ตรวจกับโค้ด 2026-12-17): ทำแล้ว U2, U3, U9 (แบบกฎ) · ทำบางส่วน U1, U5, U6, U8 · ยังไม่ทำ U4, U7
+งานที่ทำนอกแผนนี้ (บริการ FastAPI async + webhook, Docker, เครื่องมือวัดผล CER/latency/รายงาน) อยู่ใน [18-roadmap-gap-plan.md](18-roadmap-gap-plan.md)
 
 ```mermaid
 flowchart LR
     U1["U1<br/>ต้นทางของค่า<br/>(ทำบางส่วน)"] --> U2["U2<br/>Field evidence<br/>(ทำแล้ว)"]
-    U2 --> U3["U3<br/>Schema v3<br/>(ทำแล้ว)"]
-    U3 --> U5["U5<br/>Review UI + ReviewRecord"]
-    U2 --> U4["U4<br/>Escalation → VLM"]
-    U5 --> U6["U6<br/>Export เข้า Ledger"]
-    U5 --> U8["U8<br/>วัดผลจาก log"]
+    U2 --> U3["U3<br/>Schema v3 → 4.2<br/>(ทำแล้ว)"]
+    U3 --> U5["U5<br/>Review UI + ReviewRecord<br/>(ทำบางส่วน)"]
+    U2 --> U4["U4<br/>Escalation → VLM<br/>(ยังไม่ทำ)"]
+    U2 --> U9["U9<br/>Decision engine แบบกฎ<br/>(ทำแล้ว)"]
+    U9 --> U5
+    U5 --> U6["U6<br/>Export เข้า Ledger<br/>(ทำบางส่วน)"]
+    U5 --> U8["U8<br/>วัดผลจาก log<br/>(ทำบางส่วน)"]
     U1 --> U7["U7<br/>ลายมือ<br/>(รอตัวอย่าง)"]
     U7 --> U8
 ```
@@ -412,29 +421,31 @@ flowchart LR
 ~~ค่าคลาดยอดเงินใน `scripts/eval/benchmark.py` (`0.011`) ไม่ตรงกับ `validation.amount_tolerance` ใน config (`0.02`) และ fuzzy `0.9` ของชื่อผู้ขายไม่มีที่มาบันทึกไว้~~
 หมดไปแล้ว: สคริปต์ถูกลบ 2026-11-26 (อยู่ในประวัติ git ถึง commit f6cc6eb)
 
-### U1: ติดตามต้นทางของค่า
+### U1: ติดตามต้นทางของค่า (ทำบางส่วน)
 
-| งาน | ไฟล์ |
-|---|---|
-| ส่งกรอบ/ความมั่นใจของตัวอ่าน (Paddle `OCRLine` คำ + bbox + conf · OpenThai `blocks`) ต่อถึงขั้นสกัดแทนข้อความล้วน | `sections/read.py`, `pipeline.py` |
-| rules คืนค่าพร้อมต้นทาง (เลขบรรทัด + ช่วงตัวอักษร) | `extraction/rule_extractor.py`, `patterns.py` |
-| ค่าจาก LLM จับคู่กลับหาข้อความ OCR (ค้นสตริงหลัง normalize) | `extraction/llm_extractor.py` |
-| `model_conf` = min confidence ของคำที่ทับช่วงของค่า | ใหม่ |
-
-**สถานะ:** ทำแล้วเฉพาะ *ต้นทางระดับตัวสกัด* (`rules` หรือ `llm` ต่อฟิลด์ และการเทียบสองแหล่ง ใน `pipeline.extract_traced`) และ `grounded` (ค่าอยู่ในข้อความหรือไม่)
-ยังไม่ทำ: ส่งกรอบ/ความมั่นใจของตัวอ่านต่อ (OpenThai `blocks` เก็บใน `.sections.json` แล้ว แต่ยังไม่ถึงขั้นสกัด), เลขบรรทัด/ช่วงตัวอักษรของค่า, `model_conf`
+| งาน | ไฟล์ | สถานะ |
+|---|---|---|
+| ต้นทางระดับตัวสกัดต่อฟิลด์ (`rules` / `llm` / `comb` / ชื่อตัวอ่านเสริม) และการเทียบสองแหล่ง | `pipeline.extract_traced`, `pipeline.build_result` | ทำแล้ว |
+| `grounded` (ค่าอยู่ในข้อความหรือไม่) | `validation/evidence.py` | ทำแล้ว |
+| ส่งกรอบ/ความมั่นใจของตัวอ่าน (Paddle `OCRLine` คำ + bbox + conf · OpenThai `blocks`) ต่อถึงขั้นสกัดแทนข้อความล้วน | `sections/read.py`, `pipeline.py` | draft: ยังไม่ทำ (OpenThai `blocks` เก็บใน `.sections.json` แล้ว แต่ยังไม่ถึงขั้นสกัด) |
+| rules คืนค่าพร้อมต้นทาง (เลขบรรทัด + ช่วงตัวอักษร) | `extraction/rule_extractor.py`, `patterns.py` | draft: ยังไม่ทำ |
+| ค่าจาก LLM จับคู่กลับหาข้อความ OCR (ค้นสตริงหลัง normalize) | `extraction/llm_extractor.py` | ทำในรูป `grounded` เท่านั้น ไม่ได้คืนตำแหน่ง |
+| `model_conf` = min confidence ของคำที่ทับช่วงของค่า | ใหม่ | draft: ยังไม่ทำ (`FieldEvidence.model_conf` และ `DecisionSignals.min_logprob` เป็น null เสมอ) |
 
 ### U2: Field evidence (ทำแล้ว)
 
-`validation/evidence.py` คำนวณสัญญาณและระดับตามกฎใน 4.3 เทสต์อยู่ใน `tests/test_evidence.py`
-ยังไม่ทำ: ให้ status ของเอกสารคำนวณต่อจากระดับรายฟิลด์ (`decide_status` ยังใช้กฎเดิม)
+`validation/evidence.py` คำนวณสัญญาณและระดับตามกฎใน 4.3 เทสต์อยู่ใน `tests/test_evidence.py` และ `tests/test_evidence_signals.py`
+ยังไม่ทำ: ให้ `decide_status` คำนวณต่อจากระดับรายฟิลด์ (ยังใช้กฎเดิม) ส่วนที่ใกล้เคียงคือ decision engine โหมด `enabled` (U9) ที่ทำให้ status เข้มขึ้นได้อย่างเดียว
 
 ### U3: Schema (ทำแล้ว)
 
 `schema_version` 3.0: `FieldEvidence`/`field_evidence` (4.0 เขียนเป็น `review` แทน), `Decimal` สำหรับยอดเงิน, `book_no`, `not_applicable`, ฟิลด์ประจำชนิดเอกสาร (`document_profile`, `document_fields`),
 `remark` (เดิม `extra_fields`) และ `schemas/invoice.schema.json` generate ใหม่ regex `book_no` ใน rules เพิ่มทีหลัง (ยังไม่ได้วัดกับสแกนจริง)
+ต่อมา 4.1 เพิ่ม `review[*].independent` และ 4.2 เพิ่ม `decision` (`schemas/invoice.schema.json` ปัจจุบันมีค่าตั้งต้น `"4.2"`)
 
-### U4: Escalation ไป VLM
+### U4: Escalation ไป VLM (draft: ยังไม่ทำ)
+
+สถานะ 2026-12-17: ไม่มีโค้ดส่วนใดของงานนี้
 
 | งาน | ไฟล์ |
 |---|---|
@@ -445,56 +456,63 @@ flowchart LR
 
 **เสร็จเมื่อ:** บนชุด benchmark ใบที่ส่งไป VLM มีผลไม่แย่ลง และรายงานจำนวนใบที่ส่งไปพร้อมเวลาที่เพิ่ม
 
-### U5: Review UI และ ReviewRecord
+### U5: Review UI และ ReviewRecord (ทำบางส่วน)
 
-ต้องตัดสินใจก่อน: เทคโนโลยีของ UI (เว็บภายใน หรือเครื่องมือที่ทีมบัญชีใช้อยู่แล้ว) และที่เก็บข้อมูล
+เทคโนโลยีที่เลือกแล้ว: UI Flask + MongoDB + Redis/RQ + Tailwind ใน `ui/` (ต้นแบบ ไม่มีระบบล็อกอิน) รายละเอียดที่ [17-review-ui.md](17-review-ui.md) และ [ui/README.md](../ui/README.md)
+สถานะรายข้อเทียบกับข้อกำหนดในหัวข้อ 4.5 (ตรวจจาก `ui/app/` 2026-12-17):
 
-| งาน |
-|---|
-| แสดงภาพคู่กับฟิลด์ สีตามระดับ คลิกแล้วชี้ bbox |
-| ฟิลด์แดงต้องแก้หรือยืนยันก่อนเซฟ, แสดงสูตรของ check ที่ไม่ผ่าน |
-| แก้ค่าแล้ว validation รันใหม่ทันที |
-| คิวเรียงตาม status (`incomplete` → `check` → `ready`) |
-| ตรวจเอกสารซ้ำก่อนเซฟ |
-| บันทึก `ReviewRecord` ทุกครั้งที่เซฟ |
+| งาน | สถานะ |
+|---|---|
+| สีตามระดับ | ทำแล้ว: สี = ค่าที่เข้มกว่าระหว่าง `review` กับ `decision` พร้อมเหตุผลและสัญญาณรายฟิลด์ |
+| แสดงภาพคู่กับฟิลด์ คลิกแล้วชี้ bbox | draft: ยังไม่ทำใน `ui/` (หน้า demo `scripts/demo/` มีโหมดภาพคู่ผล แต่ไม่มี bbox ของค่า เพราะ U1 ยังไม่ส่ง bbox) |
+| ฟิลด์แดงต้องแก้หรือยืนยันก่อนเซฟ | ทำบางส่วน: ฟิลด์ระดับ `missing` ที่ว่างต้องกรอกหรือติ๊ก "ยืนยันว่าไม่มีในเอกสาร" ส่วนฟิลด์ `conflict` ยังไม่บังคับยืนยันทีละช่อง |
+| แสดงสูตรของ check ที่ไม่ผ่าน | ทำบางส่วน: แสดงชื่อ check + `detail` ที่ pipeline เขียนไว้ |
+| แก้ค่าแล้ว validation รันใหม่ทันที | draft: ยังไม่ทำใน `ui/` (มีในหน้า demo `scripts/demo/review.py`) |
+| คิวเรียงตาม status (`incomplete` → `check` → `ready`) | draft: ยังไม่ทำ (รายการเอกสารเรียงตามเวลาที่สร้าง) |
+| ตรวจเอกสารซ้ำก่อนเซฟ (`vendor.tax_id` + `invoice_no` + `book_no`) | draft: ยังไม่ทำ (มีแค่กันกดอนุมัติเอกสารเดิมซ้ำ) |
+| บันทึกการเซฟ | ทำบางส่วน: `ledger` (ค่าที่อนุมัติ ผู้อนุมัติ เวลา แก้ไม่ได้) + `edits` (ค่าเดิม/ค่าใหม่ ระดับและ confidence ตอนนั้น ผู้ใช้ เวลา) ยังไม่ใช่โครง `ReviewRecord` ตามหัวข้อ 4.5 (ไม่มี `action` แยก edited/confirmed) |
 
 **เสร็จเมื่อ:** นักบัญชีตรวจและเซฟเอกสารได้ครบวงจร และทุกการเซฟมี ReviewRecord
 
-### U6: Export เข้า Ledger
+### U6: Export เข้า Ledger (ทำบางส่วน)
 
-ต้องตกลงรูปแบบกับฝ่ายบัญชี (ไฟล์นำเข้า หรือ API ของระบบบัญชี)
-**เงื่อนไข:** export ได้เฉพาะเอกสารที่มี ReviewRecord ที่เซฟแล้ว
+ทำแล้ว: ส่งออกเอกสารที่อนุมัติแล้วเป็น Excel (`GET /ledger.xlsx` และ `GET /ledger/<doc_id>/export.xlsx` ใน `ui/app/export.py`) ส่งออกได้เฉพาะเอกสารที่อนุมัติแล้ว
+ยังไม่ทำ: ตกลงรูปแบบนำเข้ากับฝ่ายบัญชี (ไฟล์นำเข้า หรือ API ของระบบบัญชี)
 
-### U7: ลายมือ
+### U7: ลายมือ (draft: ยังไม่ทำ)
 
+สถานะ 2026-12-17: ไม่มีตัวตรวจลายมือ (`FieldEvidence.handwritten` เป็น null เสมอ) รอตัวอย่างจริง
 ทำตามเฟสใน `07` หลังมีตัวอย่างจริง: ตรวจบริเวณลายมือ → ครอปให้ VLM อ่าน → จัดการลายเซ็น
 ตั้งค่า `handwritten` ใน field evidence
 
-### U8: วัดผลจาก ReviewRecord
+### U8: วัดผลจาก ReviewRecord (ทำบางส่วน)
+
+ทำแล้ว: อัตราการแก้ต่อระดับ confidence จาก `edits` ที่หน้า `/stats` ของ `ui/` และ `scripts/eval/edit_rates.py` (อ่าน `edits.json` ของหน้า demo) ยังไม่มีข้อมูลการแก้จริงจึงยังไม่มีผลวัด
 
 | ตัวชี้วัด | ใช้ตัดสินอะไร |
 |---|---|
 | สัดส่วนฟิลด์ที่ถูกแก้ แยกตามระดับสี | ถ้าช่องเขียวถูกแก้บ่อย กฎหลวม ต้องแก้ |
 | สัดส่วนฟิลด์แดงที่นักบัญชียืนยันโดยไม่แก้ | ถ้าสูง กฎเข้มเกิน นักบัญชีจะเริ่มไม่สนใจสีแดง |
 | ฟิลด์ที่ถูกแก้บ่อยที่สุด | เลือกว่าจะปรับ rules หรือ prompt ตรงไหน |
-| ใบที่ส่งไป VLM เทียบกับไม่ส่ง | ดูว่า escalation คุ้มกับเวลาที่เพิ่มไหม |
+| ใบที่ส่งไป VLM เทียบกับไม่ส่ง | ดูว่า escalation คุ้มกับเวลาที่เพิ่มไหม (ต้องมี U4 ก่อน) |
 
 ถ้าวันหนึ่งต้องการให้ระบบข้ามการตรวจบางฟิลด์ ข้อมูลนี้ใช้ calibrate เป็นความน่าจะเป็นได้
 
-### U9: Decision model (concept)
+### U9: Decision engine (ทำแล้วแบบกฎ)
 
-เพิ่ม decision model (Jev หรือ Laya) ในท่อนหลัง ระหว่าง field evidence กับ Review UI
-ต้องมี U2 และ U5 ก่อน และเริ่มจาก shadow mode รายละเอียดอยู่ใน [08-decision-engine.md](08-decision-engine.md) (พักไว้ ไม่มีโค้ดบน main)
+ทำแล้วแบบกฎล้วน ไม่โหลดโมเดล: `src/fin_extractor/decision/` ต่อท้ายผลเป็นบล็อก `decision` (schema 4.2) confidence high/medium/low รายฟิลด์ + สัญญาณ + `suggested_value` ค่าตั้งต้น `decision.mode: shadow` คำสั่ง `python -m fin_extractor decide` เทสต์อยู่ใน `tests/decision/` รายละเอียดที่ [16-decision-engine.md](16-decision-engine.md)
+decision *model* (Jev / Laya / OpenThai-SystemOne) ยังพักไว้ ไม่มีโค้ด ดู [08-decision-engine.md](08-decision-engine.md)
 
 ### ทำได้ทันทีโดยไม่ต้องรอข้อมูลหรือการตัดสินใจภายนอก
 
-ส่วนที่เหลือของ U1 (`model_conf`) และ U4
+ส่วนที่เหลือของ U1 (`model_conf`, bbox ของค่า), U4 และข้อที่ยังไม่ทำของ U5 (คิวเรียงตาม status, ตรวจเอกสารซ้ำ, validation ใหม่เมื่อแก้)
 
 ### ต้องตัดสินใจหรือรอก่อน
 
 | เรื่อง | ต้องการ | บล็อก |
 |---|---|---|
-| เทคโนโลยี UI และที่เก็บข้อมูล | ทีม/หัวหน้างาน | U5 |
+| ~~เทคโนโลยี UI และที่เก็บข้อมูล~~ | เลือกแล้ว: Flask + MongoDB + Redis/RQ ([17](17-review-ui.md)) | — |
+| ระบบล็อกอินและสิทธิ์ผู้อนุมัติ | ทีม/หัวหน้างาน | U5 (ใช้งานจริง) |
 | รูปแบบนำเข้า Ledger | ฝ่ายบัญชี | U6 |
 | ตัวอย่างลายมือจริง | ฝั่งผู้ใช้ | U7 |
 | ใช้ Typhoon API บน cloud ได้ไหม (เอกสารการเงินออกนอกเครื่อง) | นโยบายข้อมูล | U4 ถ้า local ช้าเกินไป |

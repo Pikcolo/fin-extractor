@@ -6,6 +6,14 @@
 การแบ่งหน้า (ผังค่าตั้งต้น) ดู [03-regions.md](03-regions.md) · ผังแถบเต็มหน้าแบบเดิม ดู [03-sections.md](03-sections.md) · OpenThai ดู [04-openthai-ocr.md](04-openthai-ocr.md)
 OXR ลองแล้วอ่านภาษาไทยไม่ได้ จึงลบออก (โค้ดและบันทึกผลอยู่ในประวัติ git ถึง commit f6cc6eb)
 
+> **ตรวจกับโค้ด 2026-12-17 (branch `feature/decision-engine-ui`):** รายชื่อ engine, `ReadResult`, ค่าตั้งใน `configs/default.yaml` และลำดับในขั้น `ocr` ตรงกับ `src/fin_extractor/readers/`, `sections/read.py`, `cli.py` ตัวเลขผลวัดทุกตารางในหน้านี้เป็นของรุ่นก่อน (ระบุวันที่/ที่มาในแต่ละหัวข้อ) ไม่ได้วัดซ้ำ
+
+## ขั้น `ocr` ของคำสั่ง `sections` ทำอะไรบ้าง
+
+1. **ตัวอ่านหลัก** (`--engine`) อ่านภาพย่อยทีละภาพ (`sections/read.py: read_dataset`) → `<ไฟล์>_p1.sections.json` `.md` `.chunks.json` ใน `data/04_ocr/<dataset>/<engine>/<วิธี>/<ไฟล์>/` (`<วิธี>` = `regions-luma` ค่าตั้งต้น)
+2. **ชั้นตรวจความครบ** (`sections/coverage.py: check_dataset` ปิดด้วย `--no-coverage-check` หรือ `coverage_check.enabled: false`): OpenThai Text อ่านภาพชุดเดียวกันซ้ำบน CPU → `.coverage.json` ภาพที่อ่านไม่ครบอาจถูกแยกซ้าย/ขวาให้ตัวอ่านหลักอ่านใหม่ → `.split.json` แล้วเขียน `.md` ใหม่ รายละเอียด [04-openthai-ocr.md](04-openthai-ocr.md) หัวข้อ 7
+3. **อ่านกรอบเลข** (`sections/combs.py: read_dataset_combs` ปิดด้วย `combs.mode: off`): หากรอบเลขจากภาพ final แล้วอ่านบน CPU → `.combs.json` รายละเอียด [03-regions.md](03-regions.md) หัวข้อ "กรอบเลขช่องตัวเลข"
+
 ## ตัวอ่านทุกตัวใช้ทางเดียวกัน (`src/fin_extractor/readers/`)
 
 ```python
@@ -17,8 +25,8 @@ res = make_reader("openthai", cfg).recognize(img)   # img = ภาพ BGR → Re
 - **ค่าตั้ง:** อยู่ใน `configs/default.yaml` ใต้คีย์ชื่อเดียวกับ engine (`openthai:` `openthai21:` `openthai-text:` `typhoon:` `paddle:`)
 - **ผลรูปแบบเดียวกันทุกตัว** (`ReadResult` ใน `readers/base.py`):
   - `text`: Markdown (ตารางเป็น HTML) หรือบรรทัดล้วน แล้วแต่ engine ขั้นสกัดแปลงเป็นบรรทัดด้วย `markdown_to_lines` ตัวเดียวกันทุก engine
-  - `finish_reason`: `"length"` เมื่อชนเพดาน token ขั้นสกัดจะเพิ่ม check `reader_complete ✗` (Paddle ไม่มีเพดานจึงเป็น `None`)
-  - `confidence`: ความมั่นใจเฉลี่ยที่ engine รายงานเอง มีเฉพาะ Paddle และ OpenThai Text (`openthai-text`) บันทึกเป็น `ocr_confidence`
+  - `finish_reason`: `"length"` เมื่อชนเพดาน token ขั้นสกัดจะเพิ่ม check `reader_complete ✗` (Paddle และ OpenThai Text ไม่มีเพดานจึงเป็น `None`)
+  - `confidence`: ความมั่นใจเฉลี่ยที่ engine รายงานเอง มีเฉพาะ Paddle (เฉลี่ยรายคำ) และ OpenThai Text (`openthai-text` เฉลี่ยรายบรรทัด) บันทึกเป็น `ocr_confidence`
   - `blocks`: กรอบบล็อกที่ engine บอกว่าอ่านจากตรงไหน (`class`, `box` [x, y, w, h] px บนภาพที่ส่งเข้า, `text`) มีเฉพาะ OpenThai (`openthai` / `openthai21`) เก็บใน `.sections.json` ของแต่ละส่วน ตัวอื่นเป็น `None`
 - **ชื่อในผล:** `<engine>:<โมเดล>` เช่น `openthai:OpenThai2.0-OCR-Markdown` หรือ `typhoon:scb10x/typhoon-ocr1.5-3b` ส่วน Paddle คือ `paddle`
   - ผลที่สกัดก่อน 2026-11-20 ใช้ชื่อ `vlm:<โมเดล>` และ check ชื่อ `vlm_complete`
@@ -30,6 +38,8 @@ res = make_reader("openthai", cfg).recognize(img)   # img = ภาพ BGR → Re
 | `paddle` | `readers/paddle.py` (+ `readers/lines.py`) | ตรวจกรอบคำแล้วอ่านทีละกรอบ | บรรทัดล้วน + ความมั่นใจรายคำ | ห้ามอยู่ process เดียวกับ torch (cuDNN คนละรุ่น) |
 | `openthai21` | `readers/openthai.py` | ตัวเดียวกับ `openthai` weights 2.1 (torch ในเครื่อง) | Markdown | ผลแยกโฟลเดอร์ ดู [04-openthai-ocr.md](04-openthai-ocr.md) หัวข้อ 6 |
 | `openthai-text` | `readers/openthai_text.py` | ตัวตรวจบรรทัด + ตัวอ่าน CTC (ONNX บน CPU) | ข้อความทีละบรรทัด + ความมั่นใจ | ไม่มีตาราง ลายมือแย่ ดู [04-openthai-ocr.md](04-openthai-ocr.md) หัวข้อ 6 |
+
+นอกจาก engine ข้างบนยังมี `readers/cell.py: cpu_cell_reader` ซึ่งไม่ใช่ engine (เลือกด้วย `--engine` ไม่ได้): ใช้เฉพาะตัวอ่านบรรทัด (rec) ของ OpenThai 2.1 Text บน CPU ข้ามตัวตรวจจับ ให้ขั้นอ่านกรอบเลข (`sections/combs.py`) อ่านภาพแถวกรอบเลข
 
 ตัวเรียกโมเดลแบบแชต (`llm_client.py`) ใช้ร่วมกันระหว่าง Typhoon กับ LLM ตัวสกัดของขั้นที่ 5 ส่วน prompt ของ LLM ตัวสกัดอยู่ที่ `extraction/prompts.py`
 
@@ -83,8 +93,8 @@ Tesseract (`tha+eng`) และ EasyOCR (`th, en`) เคยรองรับ �
 ### กรอบ (bbox) มาจากไหน
 
 กรอบมาจาก **OCR ไม่ใช่ preprocess** preprocess ทำแค่ภาพ (หมุนตามทิศ ปรับเอียง คงสี) ส่วน Paddle รับภาพนั้นแล้ว
-1. โมเดลตรวจจับข้อความ (`PP-OCRv5_server_det`) หากรอบของแต่ละคำ
-2. โมเดลอ่านข้อความ (`th_PP-OCRv5_mobile_rec`) อ่านแต่ละกรอบ และให้ความมั่นใจของกรอบนั้น (ความมั่นใจมาจากโมเดลอ่าน ไม่ใช่โมเดลตรวจจับ)
+1. โมเดลตรวจจับข้อความ (`PP-OCRv5_server_det` ตามที่บันทึกตอนวัด เป็นโมเดลที่ PaddleOCR เลือกเองจาก `lang: th` โค้ดของโปรเจกต์ไม่ได้ระบุชื่อ) หากรอบของแต่ละคำ
+2. โมเดลอ่านข้อความ (`th_PP-OCRv5_mobile_rec` ตามคอมเมนต์ใน `configs/default.yaml`) อ่านแต่ละกรอบ และให้ความมั่นใจของกรอบนั้น (ความมั่นใจมาจากโมเดลอ่าน ไม่ใช่โมเดลตรวจจับ)
 3. โค้ดของโปรเจกต์แปลงรูปหลายเหลี่ยมที่ Paddle คืนเป็นสี่เหลี่ยมแนวตั้งฉาก (`polygon_to_bbox` ใช้ค่าต่ำสุด/สูงสุดของมุม)
 4. `group_into_lines` (ของโปรเจกต์ ไม่ใช่ของ Paddle) รวมกรอบคำเป็นบรรทัด
 
@@ -142,7 +152,7 @@ Tesseract (`tha+eng`) และ EasyOCR (`th, en`) เคยรองรับ �
 6. **ตรวจว่าตอบจบไหม:** ถ้า `finish_reason = length` ขั้นสกัดเพิ่ม check `reader_complete ✗` เตือนว่าข้อมูลอาจขาด
 7. **แปลงเป็นบรรทัด** (`markdown_to_lines`, ขั้นที่ 5): ตาราง 1 แถว = 1 บรรทัด คั่นช่องด้วย ` | ` ลบ tag และตัวหนา
 
-## เปรียบเทียบกับภาพตัวอย่าง
+## เปรียบเทียบกับภาพตัวอย่าง (โปรเจกต์รุ่นก่อน อ่านทั้งหน้า)
 
 | | Tesseract | Typhoon OCR |
 |---|---|---|
@@ -151,7 +161,7 @@ Tesseract (`tha+eng`) และ EasyOCR (`th, en`) เคยรองรับ �
 | โครงตาราง | ไม่มี (เป็นบรรทัดข้อความ) | ได้ `<table>` ครบทุกแถว |
 | เวลา | ~4.5 วินาที | ~50 วินาที |
 
-ดูข้อความดิบด้วย `python -m fin_extractor sections <ไฟล์หรือโฟลเดอร์> --engine <engine> --to ocr` (บันทึกที่ `data/04_ocr/<dataset>/<engine>/<วิธี>/<ไฟล์>/` เป็น `.md` ต่อทุกส่วน + `.sections.json` + `.chunks.json` ทุก engine)
+ดูข้อความดิบด้วย `python -m fin_extractor sections <ไฟล์หรือโฟลเดอร์> --engine <engine> --to ocr` (บันทึกที่ `data/04_ocr/<dataset>/<engine>/<วิธี>/<ไฟล์>/` เป็น `.md` ต่อทุกส่วน + `.sections.json` + `.chunks.json` ทุก engine และ `.coverage.json` / `.split.json` / `.combs.json` เมื่อชั้นตรวจความครบและขั้นกรอบเลขเปิดอยู่ ดูหัวข้อ "ขั้น `ocr` ของคำสั่ง `sections` ทำอะไรบ้าง")
 
 ## ผลบนลายมือ: Typhoon OCR ทั้งหน้า เทียบ PaddleOCR (สแกนจริง 4 ใบ)
 

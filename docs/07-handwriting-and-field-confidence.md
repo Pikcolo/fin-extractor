@@ -3,19 +3,21 @@
 เอกสารนี้แยกสิ่งที่ทำแล้วออกจากแผนที่ยังไม่ทำ เรื่องลายมือ (ฟอร์มพิมพ์ที่กรอกมือ) และเรื่อง confidence ระดับคำของ OCR (`model_conf`)
 flow ปัจจุบันอยู่ใน [README.md](README.md) ส่วนระดับหลักฐานรายฟิลด์ (`review`) อยู่ใน [06 หัวข้อ 4.3](06-design-and-roadmap.md)
 
-> สถานะ (ตรวจกับโค้ด 2026-12-08): ฐานรากด้านกฎทำแล้ว (หัวข้อ 1) ตัวตรวจบริเวณลายมือและ `model_conf` **ยังไม่ทำ** (หัวข้อ 3 และ 4) ยังไม่มีสแกนลายมือที่มีเฉลยพอจะวัด (บล็อกแผนส่วนใหญ่)
+> สถานะ (ตรวจกับโค้ดบน branch `feature/decision-engine-ui` 2026-12-17): ฐานรากด้านกฎทำแล้ว (หัวข้อ 1) ตัวตรวจบริเวณลายมือ, `model_conf` และ `min_logprob` **ยังไม่ทำ** (หัวข้อ 3 และ 4) ยังไม่มีสแกนลายมือที่มีเฉลยพอจะวัด (บล็อกแผนส่วนใหญ่)
 
 ## 1. ทำแล้ว (ตรวจกับโค้ด)
 
 | เรื่อง | ที่ไหน |
 |---|---|
 | ระดับหลักฐานรายฟิลด์ 5 ระดับ (`missing` / `not_applicable` / `conflict` / `verified` / `unverified`) จากกฎจริง/เท็จ ไม่มี threshold | `validation/evidence.py` (เก็บใน JSON เป็น `review` ตั้งแต่ schema 4.0 ดู [06](06-design-and-roadmap.md) และ [05-validation-output](05-validation-output.md)) |
-| ต้นทางระดับตัวสกัดของแต่ละค่า (`rules` / `llm` / ตัวอ่านเสริม / `comb`) | `FieldReview.source` ใน `schema.py` · `pipeline.extract_traced` |
+| ต้นทางระดับตัวสกัดของแต่ละค่า (ไม่มีคีย์ = `rules` · `llm` · `human` · `comb` · ชื่อตัวอ่านเสริม เช่น `openthai-text`) | `FieldReview.source` ใน `schema.py` · `pipeline.extract_traced` |
+| สัญญาณการอ่านอิสระรายฟิลด์ (`agree` / `disagree` / `one_sided` / `none`) ไว้ไฮไลต์ ไม่ใช่เฉลย | `review[*].independent` (schema 4.1) ใน `validation/evidence.py` ดู [draft-14](draft-14-field-accuracy-no-labels-plan.md) |
+| decision engine แบบกฎ: confidence `high` / `medium` / `low` รายฟิลด์จากสัญญาณข้างต้น (`ocr_agree`, `rule_llm`, `field_rules`, `cross_rules`) | `decision/` · `decision` ใน JSON (schema 4.2) ดู [16](16-decision-engine.md) |
 | ฟิลด์ลายมือต้องมี check ยืนยันและไม่มี check ที่ไม่ผ่านจึง auto-approve ได้ | `CORROBORATING_CHECKS`, `uncorroborated`, `decide_status(..., handwritten=)` ใน `validation/scoring.py` · เทสต์ใน `tests/test_extraction_validation.py` |
 | binarize ปิดเป็นค่าตั้งต้น (ไม่ทำลายลายมือ) และขั้นตัดเส้นตารางถูกลบแล้ว | [02-preprocessing](02-preprocessing.md) |
 | ตัววัดเทียบเฉลยที่คนกรอก | `scripts/eval/score_groundtruth.py` ([05-validation-output](05-validation-output.md) หัวข้อ Ground truth) · ตัววัดโดยไม่ต้องมีเฉลย: [draft-14](draft-14-field-accuracy-no-labels-plan.md) |
 
-**ที่ยังไม่ต่อเข้า pipeline:** `handwritten_fields` เป็นพารามิเตอร์ของ `decide_status` และ `build_field_evidence(handwritten=)` แต่ไม่มีโค้ดส่วนไหนเติมค่านี้ (ไม่มีตัวตรวจลายมือ) และ `schema.py` ตัด `handwritten_fields` ออกจาก JSON แล้ว (schema 4.0) · `FieldEvidence.model_conf` เป็น `null` เสมอ
+**ที่ยังไม่ต่อเข้า pipeline:** `handwritten_fields` เป็นพารามิเตอร์ของ `decide_status` และ `build_field_evidence(handwritten=)` แต่ไม่มีโค้ดส่วนไหนเติมค่านี้ (ไม่มีตัวตรวจลายมือ) และ `schema.py` ตัด `handwritten_fields` ออกจาก JSON แล้ว (schema 4.0) · `FieldEvidence.handwritten` จึงเป็น `null` เสมอ · `FieldEvidence.model_conf` เป็น `null` เสมอ · `DecisionSignals.min_logprob` ของ decision engine เป็น `null` เสมอเช่นกัน (`decision/confidence.py` ไม่ใช้ logprob เพราะยังไม่เก็บและยังไม่มีผลวัดให้ตั้งเกณฑ์) · decision engine ไม่มีสัญญาณลายมือ
 
 เป้าหมายของเรื่องลายมือ: ไม่ใช่อ่านลายมือถูก 100% แต่ **ผิดแล้วต้องไม่หลุดเป็นอนุมัติอัตโนมัติ** ชื่อร้าน เลขที่เอกสาร และวันที่ที่เป็นลายมือไม่มี check ยืนยันได้ จึงให้คนตรวจเสมอ (ซึ่งตรงกับ HITL ที่ทุกใบผ่านนักบัญชีอยู่แล้ว)
 
@@ -35,7 +37,7 @@ flow ปัจจุบันอยู่ใน [README.md](README.md) ส่ว
 
 สรุป: ช่วยได้ 1 ใน 2 ใบลายมือ แต่ทำให้ค่าอื่นแย่ลงและไม่ทำงานกับเอกสารที่ไม่มีหมึกน้ำเงิน **จึงไม่นำเข้า pipeline** (ตัวอย่างน้อย ไม่มีเฉลย) ถ้าจะทำต่อ ต้องมีขั้นตรวจว่า "มีลายมือหรือไม่" ก่อน (ไม่ใช้ Otsu ที่ให้ค่าเกณฑ์เสมอ) ใช้ prompt เฉพาะชนิด field และให้ตอบ "อ่านไม่ออก" ได้ (เฟส 3-4 ด้านล่าง)
 
-อ่านกรอบเลขช่องตัวเลขเป็นกรณีเดียวที่ครอปแล้วอ่านทีละชิ้นถูกนำเข้า pipeline (ใช้ตัวอ่านบรรทัด CPU ไม่ใช่ VLM และไม่ใช่ลายมือ) ดู [05-extraction](05-extraction.md)
+อ่านกรอบเลขช่องตัวเลขเป็นกรณีเดียวที่ครอปแล้วอ่านทีละชิ้นถูกนำเข้า pipeline (ใช้ตัวอ่านบรรทัด CPU ไม่ใช่ VLM และไม่ใช่ลายมือ) ตั้งแต่ commit `e23ce44` (2026-12-16) ขั้น ocr ของ `sections` อ่านกรอบเลขใน flow หลัก (`sections/combs.py` เก็บ `<ไฟล์>_p1.combs.json` ข้างข้อความดิบ) ผลนี้เป็นแหล่งของสัญญาณ `ocr_agree` ของ decision engine ทั้งใน CLI และใน FastAPI service (service รัน `sections`) จึงไม่ใช่ `missing` เสมออีกต่อไป (ฟิลด์ที่ไม่มีกรอบเลขหรือตัวอ่านเสริมมาเทียบยังเป็น `missing`) ยังไม่ได้วัดบนสแกนจริง 18 ใบ ดู [05-extraction](05-extraction.md)
 
 ---
 
@@ -43,7 +45,9 @@ flow ปัจจุบันอยู่ใน [README.md](README.md) ส่ว
 
 ทุกข้อด้านล่างเป็นแผนที่ยังไม่มีโค้ด ทุกเกณฑ์ต้องมาจากผลวัด ไม่ใช่ตัวเลขที่เดา
 
-## 3. ลายมือ: แผนเป็นเฟส
+## 3. ลายมือ: แผนเป็นเฟส (draft: ยังไม่ทำ)
+
+> สถานะ 2026-12-17: ไม่มีโค้ดของเฟส 0-6 ยังไม่มีชุดฟอร์มลายมือที่มีเฉลย (เฟส 0 เป็นคอขวด)
 
 ปัญหาที่ยังเปิดอยู่: OCR ตัวพิมพ์อ่านลายมือผิดแบบเงียบ ๆ (P1), ไม่รู้ว่าฟิลด์ไหนมาจากลายมือ (P3), ไม่มีตัวตรวจบริเวณลายมือ (P4), VLM อ่านทั้งหน้าอาจเดาช่องว่าง (P5), ลายเซ็น/ขีดทับถูกอ่านเป็นขยะ (P7 ยังไม่มีตัวอย่างยืนยัน), ไม่มีเฉลยจึงตั้งเกณฑ์ไม่ได้ (P8), เลขลายมือสับสนกัน 1/7 0/6 4/9 และเลขไทย/พ.ศ. (P9)
 
@@ -74,7 +78,9 @@ flowchart TD
 
 จุดตัดสินใจที่ยังเปิด: ฟอร์มซ้ำกันมากพอจะใช้ตำแหน่งช่อง (เฟส 3 แบบ 3) ไหม · เฟส 4 ใช้ Typhoon local หรือ API (ลายมือน่าจะต้องการโมเดลใหญ่กว่า 3B) และส่งเอกสารการเงินออกนอกเครื่องได้ไหม · ลำดับ: เฟส 0 เป็นคอขวด ถ้าไม่มีข้อมูล เฟส 2-5 ทำได้แค่เดา
 
-## 4. `model_conf`: confidence ระดับคำของ OCR ถึงระดับฟิลด์
+## 4. `model_conf`: confidence ระดับคำของ OCR ถึงระดับฟิลด์ (draft: ยังไม่ทำ)
+
+> สถานะ 2026-12-17: `FieldEvidence.model_conf` และ `DecisionSignals.min_logprob` ยังเป็น `null` เสมอ ไม่มีโค้ดส่งต่อ confidence ระดับคำ
 
 ทำไมยังเป็น `null`: ขั้น ocr รายส่วน (`sections/read.py`) เก็บแค่ข้อความ แล้ว `pipeline.process_raw` สกัดจากข้อความนั้น confidence ต่อคำของ Paddle จึงหายตรงนั้น ส่วน VLM (Typhoon, OpenThai) ไม่มี confidence ต่อคำตั้งแต่ต้น (ตัวอ่านบรรทัด OpenThai 2.1 Text มี confidence ต่อบรรทัด ดู [04-openthai-ocr](04-openthai-ocr.md))
 
@@ -83,6 +89,6 @@ flowchart TD
 2. วิธีรวม: ข้อเสนอคือค่าต่ำสุด (min) กับฟิลด์ตัวเลขและเลขที่ (ผิดหลักเดียวก็ผิดทั้งค่า) เป็นเหตุผลเชิงตรรกะ ต้องยืนยันด้วยข้อมูลว่า min ดีกว่า mean จริงไหม
 3. เส้นทางที่ไม่มี confidence ต่อคำ: LLM จับคู่ค่ากลับหาคำใน OCR ด้วยการค้นสตริง หาไม่เจอให้เป็น `None` ไม่ใช่ 0 · VLM ขอ `logprobs` ถ้า endpoint รองรับ (ยังไม่ตรวจว่า Ollama/Typhoon API รองรับ) ไม่เช่นนั้นปล่อย `None`
 4. calibration เมื่อมีเฉลย: เก็บคู่ (confidence, ถูกหรือไม่) ต่อฟิลด์ต่อ engine ดู reliability diagram แล้วค่อยแปลงเป็นความน่าจะเป็น ถ้าไม่สัมพันธ์ (เป็นไปได้กับลายมือ) ให้เลิกใช้ค่านี้
-5. ยังไม่มีฟิลด์ความตรงกันข้าม engine (`engines_agree`) ใน schema ดูการวัดโดยไม่ต้องมีเฉลยที่ [draft-14](draft-14-field-accuracy-no-labels-plan.md)
+5. ความตรงกันของการอ่านอิสระมีใน schema แล้ว (`review[*].independent` schema 4.1 และ `decision.fields[*].signals.ocr_agree` / `rule_llm` schema 4.2) แต่ยังไม่มีการเทียบข้าม OCR engine หลักสองตัว (เช่น OpenThai กับ Typhoon) ทั้งหน้า ดูการวัดโดยไม่ต้องมีเฉลยที่ [draft-14](draft-14-field-accuracy-no-labels-plan.md)
 
-ไฟล์ที่ต้องเปลี่ยนเมื่อทำ: `extraction/rule_extractor.py` · `extraction/patterns.py` (คืนช่วงต้นทาง) · `pipeline.py` (ส่งคำที่มี confidence) · `extraction/llm_extractor.py` (จับคู่ค่ากลับ) · `llm_client.py` (ถ้าเลือก logprobs) · `validation/evidence.py` (ใส่ `model_conf`) · `scripts/eval/score_groundtruth.py` (วัด calibration)
+ไฟล์ที่ต้องเปลี่ยนเมื่อทำ: `extraction/rule_extractor.py` · `extraction/patterns.py` (คืนช่วงต้นทาง) · `pipeline.py` (ส่งคำที่มี confidence) · `extraction/llm_extractor.py` (จับคู่ค่ากลับ) · `llm_client.py` (ถ้าเลือก logprobs) · `validation/evidence.py` (ใส่ `model_conf`) · `decision/engine.py` และ `decision/confidence.py` (ถ้าจะใช้ `min_logprob` ต้องมีผลวัดก่อน) · `scripts/eval/score_groundtruth.py` (วัด calibration)

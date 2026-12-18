@@ -1,6 +1,6 @@
 # fin-extractor: เอกสารอธิบายระบบ OCR + Information Extraction สำหรับเอกสารการเงินไทย
 
-Dec 10, 2026 · @Sirawich Noipha
+Dec 10, 2026 · @Sirawich Noipha · ปรับสถานะให้ตรงกับโค้ดบน branch `feature/decision-engine-ui` (commit `34224d1`) เมื่อ 2026-12-17 โดยการอ่านโค้ด ผลวัดทุกตัวคงตามเอกสารต้นทางและวันที่เดิม ไม่ได้วัดซ้ำ
 
 fin-extractor อ่านภาพหรือ PDF ของเอกสารการเงินไทย (ใบกำกับภาษี ใบเสร็จ invoice หนังสือรับรองหัก ณ ที่จ่าย) แล้วคืนผลเป็น JSON ตาม schema เดียวกันทุกครั้ง พร้อมบอกว่าช่องไหนควรให้คนตรวจก่อน เอกสารนี้อธิบายระบบทั้งหมดให้อ่านได้โดยไม่ต้องเปิดโค้ด
 
@@ -10,17 +10,17 @@ fin-extractor อ่านภาพหรือ PDF ของเอกสาร�
 
 **เป้าหมาย.** รับไฟล์ → ได้ข้อมูลที่มีโครงสร้าง (เลขภาษี ผู้ขาย/ผู้ซื้อ วันที่ รายการ ยอดเงิน VAT) → ตรวจความสอดคล้องของตัวเลขด้วยตัวเอง → จัดลำดับว่าช่องไหนต้องให้นักบัญชีดูก่อน ระบบ **ไม่ตัดสินว่าถูก** แค่ชี้ว่าอะไรน่าสงสัย และไม่เดาค่า ถ้าไม่เจอจะตอบ `null`
 
-**ขอบเขตงาน 5 เฟส** (หัวข้อ "Microservice-Based Intelligent OCR for Unstructured Financial Document Extraction") และสถานะ ณ 2026-12-10 ตาม `docs/10`:
+**ขอบเขตงาน 5 เฟส** (หัวข้อ "Microservice-Based Intelligent OCR for Unstructured Financial Document Extraction") และสถานะ ณ 2026-12-17 ตามโค้ดบน branch `feature/decision-engine-ui` (ยังไม่ merge เข้า main):
 
 | เฟส | เนื้องาน | สถานะ |
 | --- | --- | --- |
-| 1 | สถาปัตยกรรมและ data contract | ทำแล้ว: JSON Schema 4.0 สร้างจาก Pydantic · Sync/Async API ยังไม่ออกแบบจริง |
-| 2 | Core OCR และ extraction engine | ทำแล้ว ลึกที่สุด เป็นแกนของโปรเจกต์ |
-| 3 | FastAPI microservice | ทำบางส่วน (อัปเดต 2026-12-10): มี 3 endpoint + คิวงาน + runner เรียก CLI จริง ยังขาด TTL อัตโนมัติ ขนาดไฟล์ RQ ดู `docs/14` · service สกัดแบบ hybrid (`api.extractor`, ต้องมี Ollama) ต่างจาก CLI ที่ค่าตั้งต้นเป็น `--llm off` |
-| 4 | เชื่อมระบบบัญชี + human-in-the-loop | ยังไม่ทำ มีต้นแบบหน้าตรวจ/แก้รายฟิลด์ในเว็บเดโมในเครื่อง |
-| 5 | Deployment, testing, documentation | บางส่วน: มี unit tests และ docs · Docker ยังไม่ทำ · field accuracy มีเครื่องมือ รอ ground truth |
+| 1 | สถาปัตยกรรมและ data contract | ทำแล้ว: JSON Schema 4.2 สร้างจาก Pydantic (`schemas/invoice.schema.json`) · API มีทั้งแบบรอผล (`POST /api/v1/ocr/extract` ตอบ 200) และแบบ async (`POST /api/v1/ocr/tasks` ตอบ 202 + webhook ไม่บังคับ) |
+| 2 | Core OCR และ extraction engine | ทำแล้ว ลึกที่สุด เป็นแกนของโปรเจกต์ · อ่านกรอบเลข (เลขภาษีแบบกล่อง) ต่อเข้า flow หลักแล้ว · decision engine (confidence รายฟิลด์) ต่อท้ายผลในโหมด shadow |
+| 3 | FastAPI microservice | ทำแล้วเกือบครบ: 4 endpoint (`/health`, `/extract`, `/tasks`, `GET /tasks/{id}`) + คิวงานในหน่วยความจำ + runner เรียก CLI จริง + timeout 120 วินาที + จำกัดขนาด 10 MB + PDF ไม่เกิน 1 หน้า + TTL 30 นาที + webhook (ปิดเป็นค่าตั้งต้น) + `duration_s` · คิวของ service ยังอยู่ในหน่วยความจำ (ผู้ใช้เลือกไม่ทำ RQ ใน service) · service สกัดแบบ hybrid (`api.extractor`, ต้องมี Ollama) ต่างจาก CLI ที่ค่าตั้งต้นเป็น `--llm off` รายละเอียดที่ `docs/14`, `docs/15` |
+| 4 | เชื่อมระบบบัญชี + human-in-the-loop | ทำบางส่วน: หน้า review สำหรับนักบัญชี (`ui/`: Flask + RQ + MongoDB) มีไฮไลต์จาก decision, แก้รายฟิลด์, ledger, บันทึกการแก้ และ export `.xlsx` (`docs/17`) · ยังไม่เชื่อมระบบบัญชีจริงและยังไม่มี auth |
+| 5 | Deployment, testing, documentation | บางส่วน: มี unit tests และ docs · มี `Dockerfile` + `docker-compose.yml` แต่ **ยังไม่เคย build/up จริง** · มีโมดูลวัดผล `fin_extractor.evaluation` (CER, latency, รายงาน) แต่ยังไม่มีเฉลยที่คนกรอกเสร็จ จึงยังไม่มีตัวเลข field accuracy/CER (`docs/18`) |
 
-**อินพุต → เอาต์พุต.** อินพุตคือไฟล์ `.pdf` `.jpg` `.png` (PDF ถูก render เป็นภาพทีละหน้าที่ 300 dpi) เอาต์พุตคือ JSON หนึ่งไฟล์ต่อหน้า ตาม `schemas/invoice.schema.json` พร้อม `status` ของใบ (`ready` / `check` / `incomplete`) และ `review` รายฟิลด์ ดูรายละเอียดใน section 4
+**อินพุต → เอาต์พุต.** อินพุตคือไฟล์ `.pdf` `.jpg` `.jpeg` `.png` `.tif` `.tiff` `.bmp` `.webp` (PDF ถูก render เป็นภาพทีละหน้าที่ 300 dpi; ขั้นแบ่ง region/OCR/สกัดใช้เฉพาะหน้า 1 และ service รับ PDF ไม่เกิน `api.max_pages` = 1 หน้า) เอาต์พุตคือ JSON หนึ่งไฟล์ต่อหน้า ตาม `schemas/invoice.schema.json` พร้อม `status` ของใบ (`ready` / `check` / `incomplete`), `review` รายฟิลด์ และบล็อก `decision` (เมื่อเปิด decision engine) ดูรายละเอียดใน section 4
 
 > **ข้อควรรู้ก่อนอ่านผลวัด:** ยังไม่มี ground truth ของสแกนจริง 18 ใบ ตัวเลขบนสแกนจริงจึงวัด "ความครบ" (ฟิลด์ที่ขาด, สถานะ) ไม่ใช่ "ความถูก" ชุดเดียวที่รู้เฉลยคือชุดสังเคราะห์ 21 ใบ
 
@@ -29,13 +29,13 @@ fin-extractor อ่านภาพหรือ PDF ของเอกสาร�
 ```mermaid
 flowchart TD
     A["1. โหลดไฟล์ (CPU)<br/>PDF/JPG/PNG → ภาพทีละหน้า 300 dpi"] --> B["2. preprocess (CPU)<br/>แก้ทิศ + แก้เอียง คงสี → 02_preprocess/…/final/"]
-    B --> C["3. แบ่งเป็น region (CPU)<br/>ระบาย QR · ตาราง→ช่อง · กรอบเลขภาษี · ตัดท่อน → 03_sections/…/crops/"]
-    C --> D["4. OCR ทีละท่อน (GPU)<br/>OpenThai 2.0 + ชั้นตรวจความครบ (CPU) → 04_ocr/…/*.md + chunks.json"]
-    D --> E["5. สกัดฟิลด์ (CPU)<br/>rules · LLM/hybrid ปิดเป็นค่าตั้งต้น → InvoiceData"]
-    E --> F["6. ตรวจ → status → review (CPU)<br/>9 checks → 05_extract/…/rules/*.json"]
+    B --> C["3. แบ่งเป็น region (CPU)<br/>ระบาย QR · ตาราง→ช่อง · ตัดท่อน → 03_sections/…/crops/"]
+    C --> D["4. OCR ทีละท่อน (GPU)<br/>OpenThai 2.0 + ชั้นตรวจความครบ (CPU) + อ่านกรอบเลข (CPU) → 04_ocr/…/*.md + chunks.json + combs.json"]
+    D --> E["5. สกัดฟิลด์ (CPU)<br/>rules · LLM/hybrid (CLI ปิดเป็นค่าตั้งต้น, service ใช้ hybrid) · เติมจากกรอบเลข → InvoiceData"]
+    E --> F["6. ตรวจ → status → review → decision (CPU)<br/>9 checks + decision shadow → 05_extract/…/{rules,hybrid}/*.json"]
 ```
 
-ไฟล์ผ่านหกขั้นเรียงตามหมายเลข `data/01_input` … `data/05_extract` ทุกขั้นใช้ชื่อชุดและชื่อไฟล์เดียวกัน คำสั่ง `sections` รันขั้น 2–5 ต่อกัน (ข้ามขั้นที่ผลยังใช้ได้) ส่วน `extract` รันขั้น 5–6 ซ้ำจากข้อความที่เก็บไว้โดยไม่ใช้ GPU ถ้าเลือก engine Typhoon หรือ Paddle ขั้น OCR จะใช้ GPU เช่นกัน
+ไฟล์ผ่านหกขั้นเรียงตามหมายเลข `data/01_input` … `data/05_extract` ทุกขั้นใช้ชื่อชุดและชื่อไฟล์เดียวกัน คำสั่ง `sections` รันขั้น 2–6 ต่อกัน (ข้ามขั้นที่ผลยังใช้ได้) ส่วน `extract` รันขั้น 5–6 ซ้ำจากข้อความที่เก็บไว้โดยไม่ใช้ GPU ถ้าเลือก engine Typhoon หรือ Paddle ขั้น OCR จะใช้ GPU เช่นกัน service (FastAPI) รันคำสั่ง `sections` เดียวกันเป็น subprocess หนึ่งตัวต่อหนึ่งงาน (flow ละเอียดที่ `docs/15-system-flow.md`)
 
 ## 3. ขั้นตอนทีละขั้น
 
@@ -78,7 +78,7 @@ flowchart TD
 
 ### ขั้น 3: แบ่งหน้าเป็น region (`sections/regions/`)
 
-- **ทำอะไร:** แบ่งหน้าเป็นท่อนภาพชิดข้อความ (region) แยกตารางเป็นช่อง จับคู่ป้าย–ค่า ระบาย QR/บาร์โค้ด หาเลขภาษีแบบกล่อง 13 ช่อง ทั้งหมดบน CPU ไม่เรียก OCR · เป็น**ค่าตั้งต้นตั้งแต่ 2026-11-24**
+- **ทำอะไร:** แบ่งหน้าเป็นท่อนภาพชิดข้อความ (region) แยกตารางเป็นช่อง จับคู่ป้าย–ค่า ระบาย QR/บาร์โค้ด ทั้งหมดบน CPU ไม่เรียก OCR · เป็น**ค่าตั้งต้นตั้งแต่ 2026-11-24** (ตัวหากรอบเลขอยู่ใน `sections/regions/` แต่ถูกเรียกในขั้น 4 ไม่ใช่ใน `run_page` ดูข้อ 7)
 - **หลักการ:** ห้ามอ่านทั้งหน้าในครั้งเดียว ให้ตัดเป็นท่อนเล็กแล้วอ่านทีละท่อน และเก็บว่าแต่ละท่อนมาจากส่วนไหนของภาพ ไม่ใช้ template รายชนิดเอกสาร (ลบเมื่อ 2026-11-26) เพราะผังเกิดก่อน OCR จึงยังจำแนกชนิดไม่ได้ ทุกเอกสารแบ่งแบบ generic เหมือนกัน
 - **วิธี** (`docs/03-regions.md` §ลำดับงาน):
   1. ย่อภาพ final เป็นสำเนา 200 dpi แล้วตัดเหลือกรอบหมึก + ขอบ 1%
@@ -87,7 +87,7 @@ flowchart TD
   4. **tables:** เส้นตั้ง → ช่อง → รวมแถบที่คอลัมน์ตรงกัน (`col_tol_px` 15) แถวแรกคือหัวตาราง
   5. **export:** หดกรอบชิดข้อความ (`trim_pad_px` 6) · region สูงเกิน 0.3 ของหน้า (`max_piece_frac`) ตัดเป็นท่อน โดยทุกท่อนหลังท่อนแรกแปะภาพหัวคอลัมน์ซ้ำ · ท่อนที่มีชิ้นข้อความน้อยกว่า 4 (`min_text_components`) ถือว่าว่างและไม่ส่ง OCR
   6. **kv\_pairs:** ช่องค่าแต่ละช่องมี key ผู้สมัคร 2 แบบ (ป้ายหัวคอลัมน์ / ป้ายด้านซ้าย) ตัดสินหลัง OCR
-  7. **กรอบเลขช่องตัวเลข** (2026-12-08): หากล่องตัวเลขของเลขภาษีด้วย contour (`comb_contour.py`) ต่อชิ้นเลขเป็นบรรทัดเดียวส่งอ่าน ขั้นนี้**ยังไม่ต่อเข้า `run_page`** ใช้ผ่านหน้าเว็บเดโมและ `pipeline.apply_combs` (ดูขั้น 5)
+  7. **กรอบเลขช่องตัวเลข** (2026-12-08): หากล่องตัวเลขของเลขภาษีด้วย contour (`comb_contour.py`) ต่อชิ้นเลขเป็นบรรทัดเดียวส่งอ่าน ตั้งแต่ commit `e23ce44` (2026-12-16) ขั้น `ocr` ของคำสั่ง `sections` เรียกตัวนี้กับภาพ final (`sections/combs.py`) แล้วเก็บผลเป็น `<ไฟล์>_p1.combs.json` ให้ขั้น 5 ใช้ (`pipeline.apply_combs`) จึงใช้ใน CLI และ service ด้วย ไม่ใช่เฉพาะหน้าเว็บเดโม · ยังไม่อยู่ใน `run_page` (ผังไม่มี crop ของกรอบเลข)
 - **เครื่องมือ:** OpenCV ล้วน — `cv2.QRCodeDetector`, `cv2.barcode.BarcodeDetector`, distance transform (วัดความหนาเส้น), `findContours`
 - **อินพุต→เอาต์พุต:** `02_preprocess/.../final/` → `data/03_sections/<ชุด>/<profile>/regions/<ไฟล์>/` ประกอบด้วยภาพไล่ขั้น `01_normalize` … `06_pieces.png`, `crops/*.png`, `crops/tables/…`, `sections.json`, `manifest.json` (มี `skipped_regions`)
 - **ทำไม + ผลวัด** (สแกนจริง 18 ใบ OpenThai + rules **ไม่มีเฉลย** วัดความครบ ไม่ใช่ความถูก):
@@ -105,7 +105,7 @@ flowchart TD
 
 กรอบเลขช่องตัวเลข (สแกนจริง 18 หน้า ตรวจหาอย่างเดียว): กรอบเลขจริงเล็กสุด 10 ช่อง แถวช่องเท่ากันที่ไม่ใช่กรอบเลขมากสุด 7 ช่อง (1308) ค่า `min_cells` 8 จึงเป็นกันชนที่อิงตัวอย่าง 18 หน้า
 
-- **ข้อจำกัด / ยังไม่ทำ:** กรอบเลขยังไม่ต่อเข้า `run_page` · เส้นตารางสีอ่อนของ 1317–1319 หาไม่เจอ · 1311 OpenThai อ่านแถวรวมหาย · 1323 ยอดรวมแยกช่องบาท/สตางค์ · 1310 กระดาษยับถูกนับเป็นหมึก · ลายเซ็นไม่ถูกตัดในโหมด generic · วัดกับ OpenThai ตัวเดียว
+- **ข้อจำกัด / ยังไม่ทำ:** กรอบเลขยังไม่เขียน crop/ภาพตรวจใน `run_page` (อ่านในขั้น 4 แทน) · ผลของกรอบเลขในเส้นทาง `sections` ยังไม่ได้วัดบนสแกนจริง 18 ใบ · เส้นตารางสีอ่อนของ 1317–1319 หาไม่เจอ · 1311 OpenThai อ่านแถวรวมหาย · 1323 ยอดรวมแยกช่องบาท/สตางค์ · 1310 กระดาษยับถูกนับเป็นหมึก · ลายเซ็นไม่ถูกตัดในโหมด generic · วัดกับ OpenThai ตัวเดียว
 
 **ประวัติ (ไม่ใช่ค่าตั้งต้น):** ผัง section แถบเต็มหน้า (`--layout sections`) ยังรันได้ ผลวัดเทียบ 3 ภาพ (สแกนจริง 18 ใบ): luma ขาด 14 · flat 16 · bin 28 · โหมด `--table-mode`, `--fill-aware`, `--dotted-rules`, `--trim-sections` ไม่ได้เปิด
 
@@ -131,7 +131,8 @@ flowchart TD
 | `typhoon` | `scb10x/typhoon-ocr1.5-3b` ผ่าน Ollama (`num_ctx` 16384) | GPU |
 | `paddle` | `PP-OCRv5_server_det` + `th_PP-OCRv5_mobile_rec` (`lang: th`) | GPU (ห้ามอยู่ process เดียวกับ torch เพราะ cuDNN คนละรุ่น) |
 
-- **อินพุต→เอาต์พุต:** ภาพท่อนจากขั้น 3 → `data/04_ocr/<ชุด>/<engine>/regions-luma/<ไฟล์>/` ได้ `*.md`, `*.sections.json`, `*.chunks.json`, `*_p1.coverage.json`, `*_p1.split.json`
+- **อ่านกรอบเลข (ต่อจากชั้นตรวจความครบ):** หากรอบเลขจากภาพ final แล้วอ่านทั้งแถวด้วยตัวอ่านบรรทัด OpenThai 2.1 Text บน CPU (โหลดโมเดลเฉพาะเมื่อพบกรอบเลข) ล้มแล้วข้ามไฟล์นั้น flow หลักไปต่อ ปิดด้วย `combs.mode: off`
+- **อินพุต→เอาต์พุต:** ภาพท่อนจากขั้น 3 → `data/04_ocr/<ชุด>/<engine>/regions-luma/<ไฟล์>/` ได้ `*.md`, `*.sections.json`, `*.chunks.json`, `*_p1.coverage.json`, `*_p1.split.json`, `*_p1.combs.json`
 - **ทำไมเลือก OpenThai เป็นค่าตั้งต้น + ผลวัด** (สแกนจริง 18 ใบ ไม่มีเฉลย RTX 4050 6 GB `docs/04-openthai-ocr.md` §6):
 
 | ตัวอ่าน | ฟิลด์ที่ต้องมีแต่หาไม่เจอ | check ผ่าน/ไม่ผ่าน | failed |
@@ -158,8 +159,8 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 - **วิธี — 5B LLM** (`llm_extractor.py`): system = กฎการสกัด, user = JSON Schema + ข้อความ บังคับตอบ JSON แล้ว `normalize_llm_output` (ตัดขีดเลขภาษี แปลง `"1,234.00"` เป็นตัวเลข `vat_rate: 7` → `0.07`) ตรวจด้วย pydantic ถ้าไม่ผ่านหรือ LLM ล่มใช้ rules แทน
 - **วิธี — 5C เลือกผล** (`--llm on`): รัน validation ทั้งสองชุด คะแนน = check ผ่าน − check ไม่ผ่าน เลือกชุดที่สูงกว่า (เท่ากัน LLM ชนะ) แล้วเติมช่องว่างจากอีกชุดโดยไม่ทับค่าเดิม
 - **วิธี — 5D hybrid** (`--llm hybrid`, `hybrid.py`): rules สกัดก่อน ถาม LLM เฉพาะช่องที่ค้าง (ชนิดเอกสารต้องมีแต่ว่าง หรืออยู่ใน check ที่ไม่ผ่าน) ค่าที่ LLM ตอบต้องผ่านด่าน: อยู่ในข้อความจริง · เลขภาษีผ่าน checksum · ยอดเงินแล้ว check รวมไม่แย่ลง ไม่ผ่าน = ว่าง (บันทึกใน `rejected[]`)
-- **วิธี — กรอบเลขช่องเลขภาษี:** `find_combs` หากล่อง ≥ 8 ช่อง (รูปแบบที่รู้จักคือ 13 ช่อง 1-4-5-2-1 เท่านั้น) → `read_comb_row` อ่านทั้งแถวเป็นภาพบรรทัดเดียวด้วยตัวอ่านบรรทัด OpenThai 2.1 บน CPU → `reconcile_tax_id` เติมเฉพาะเมื่อค่าเดิมว่างหรือไม่ผ่าน checksum และกรอบเลขอ่านผ่าน ไม่ทับค่าที่ผ่านอยู่แล้ว ผูกกรอบเลขกับฝ่ายด้วย `comb_parties` ค่าที่เติมจากกรอบเลขทำให้สถานะเป็น `check` ยังไม่ได้ต่อเข้า CLI (ใช้ผ่านหน้าเว็บเดโม และ `pipeline.build_result(..., comb_reads=)`)
-- **เครื่องมือ:** rules = regex + keyword (ไม่ใช้โมเดล) · LLM = `qwen2.5:3b` ผ่าน Ollama (`temperature` 0.0, `max_tokens` 4096, `num_ctx` 8192) ปิดเป็นค่าตั้งต้น (`--llm off`) · กรอบเลข = OpenThai 2.1 Text (ONNX, CPU)
+- **วิธี — กรอบเลขช่องเลขภาษี:** `find_combs` หากล่อง ≥ 8 ช่อง (รูปแบบที่รู้จักคือ 13 ช่อง 1-4-5-2-1 เท่านั้น) → `read_comb_row` อ่านทั้งแถวเป็นภาพบรรทัดเดียวด้วยตัวอ่านบรรทัด OpenThai 2.1 บน CPU → `reconcile_tax_id` เติมเฉพาะเมื่อค่าเดิมว่างหรือไม่ผ่าน checksum และกรอบเลขอ่านผ่าน ไม่ทับค่าที่ผ่านอยู่แล้ว ผูกกรอบเลขกับฝ่ายด้วย `comb_parties` ค่าที่เติมจากกรอบเลขได้ `source = "comb"` และถ้าไม่มี check ยืนยันจะทำให้สถานะ `ready` ถูกกดเป็น `check` · ต่อเข้า CLI แล้ว: `extract` อ่าน `<ไฟล์>_p1.combs.json` ที่ขั้น 4 เก็บไว้ (`load_combs`) แล้วส่ง `comb_reads=` เข้า `process_raw` (ไม่มีไฟล์ = ไม่เติมจากกรอบเลข) หน้าเว็บเดโมยังใช้ได้เหมือนเดิม · ผลอ่านกรอบเลขยังเป็นสัญญาณอ่านอิสระ (`review[*].independent` และ `decision` signal `ocr_agree`)
+- **เครื่องมือ:** rules = regex + keyword (ไม่ใช้โมเดล) · LLM = `qwen2.5:3b` ผ่าน Ollama (`temperature` 0.0, `max_tokens` 4096, `num_ctx` 8192) ปิดเป็นค่าตั้งต้นของ CLI (`--llm off`) แต่ service ใช้ hybrid (`api.extractor: hybrid` ผู้ใช้เลือก 2026-12-12) · กรอบเลข = OpenThai 2.1 Text (ONNX, CPU)
 - **อินพุต→เอาต์พุต:** `data/04_ocr/<ชุด>/<engine>/<วิธี>/` → `data/05_extract/<ชุด>/<engine>/<วิธี>/{rules,llm,hybrid}/<ไฟล์>_p1.json`
 - **ทำไมเลือกแบบนี้ + ผลวัด** (สแกนจริง 18 ใบ OpenThai `regions-luma` หลังเลิก template 50 ทวิ ไม่มีเฉลย วัดความสอดคล้องภายใน `docs/05-extraction.md` §5D):
 
@@ -179,9 +180,9 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 
 - **ทำอะไร:** ตรวจว่าค่าที่สกัดได้สอดคล้องกันเองไหม แล้วสร้าง `checks[]`, `status` ของใบ และ `review` รายฟิลด์เพื่อบอกว่าควรให้คนตรวจช่องไหนก่อน
 - **หลักการ:** ตัวเลขในเอกสารเป็นพยานให้กัน (ก่อนภาษี + ภาษี = ยอดรวม) จับ OCR อ่านผิดได้โดยไม่ต้องมีเฉลย · check ที่ข้อมูลไม่พอคืน `null` (ไม่นับผ่านหรือไม่ผ่าน) · ระดับหลักฐานเป็นจริง/เท็จ ไม่มีน้ำหนักหรือเกณฑ์ที่เดามา
-- **วิธี:** `FinanceOCRPipeline` รัน check ทุกข้อที่ใช้ได้กับชนิดเอกสาร (ตารางด้านล่าง) → `decide_status` → `build_field_evidence` สร้างระดับรายฟิลด์ → เขียน `ExtractionResult` เป็น JSON อ่านรายละเอียด status/review ใน section 4
+- **วิธี:** `FinanceOCRPipeline` รัน check ทุกข้อที่ใช้ได้กับชนิดเอกสาร (ตารางด้านล่าง) → `decide_status` → `build_field_evidence` สร้างระดับรายฟิลด์ → `apply_decision` (decision engine ตาม `decision.mode`: ค่าตั้งต้น `shadow` แนบบล็อก `decision` โดยไม่เปลี่ยน `status`; `enabled` ทำให้ `status` เข้มขึ้นได้อย่างเดียว; `off` ไม่แนบ) → เขียน `ExtractionResult` เป็น JSON อ่านรายละเอียด status/review ใน section 4 และ decision ใน `docs/16-decision-engine.md`
 - **เครื่องมือ:** Python ล้วน (Pydantic สำหรับ schema · `Decimal` สำหรับเงิน) ค่าตั้งต้น `validation.amount_tolerance` 0.02 บาท และ `default_vat_rate` 0.07 (`configs/default.yaml`)
-- **อินพุต→เอาต์พุต:** `InvoiceData` จากขั้น 5 → `data/05_extract/<ชุด>/<engine>/<วิธี>/<extractor>/<ไฟล์>_p1.json` ตาม `schemas/invoice.schema.json` (schema 4.1)
+- **อินพุต→เอาต์พุต:** `InvoiceData` จากขั้น 5 → `data/05_extract/<ชุด>/<engine>/<วิธี>/<extractor>/<ไฟล์>_p1.json` ตาม `schemas/invoice.schema.json` (schema 4.2)
 
 รายการ check (`validation/checks.py`; `passed` = true / false / null):
 
@@ -200,9 +201,9 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 
 **กฎของ `status`:** `incomplete` = ยอดหลักของโปรไฟล์ว่าง · `ready` = ไม่มีฟิลด์จำเป็นขาด ไม่มี check ไม่ผ่าน และมี check ที่ผ่านและยืนยันได้อย่างน้อยหนึ่งข้อ (ไม่นับ `date_range` และ checksum เลขภาษี) · `check` = นอกนั้น สถานะคือลำดับความเร่งในการตรวจ **ทุกใบยังต้องผ่านคน** `ready` ไม่ใช่การยืนยันว่าถูก แค่บอกว่าตัวเลขสอดคล้องกันเอง
 
-## 4. Data contract (schema 4.1)
+## 4. Data contract (schema 4.2)
 
-`src/fin_extractor/schema.py` (Pydantic) เป็นที่เดียวที่กำหนดรูปผลลัพธ์ แล้ว export เป็น `schemas/invoice.schema.json` (`SCHEMA_VERSION = "4.1"`) ยกเลขรุ่นเมื่อโครงเปลี่ยน 4.0 (2026-11-24) เปลี่ยน `field_evidence` เป็น `review` และ 4.1 (2026-12-08) เพิ่ม `review[*].independent` แบบ optional
+`src/fin_extractor/schema.py` (Pydantic) เป็นที่เดียวที่กำหนดรูปผลลัพธ์ แล้ว export เป็น `schemas/invoice.schema.json` (`SCHEMA_VERSION = "4.2"`) ยกเลขรุ่นเมื่อโครงเปลี่ยน 4.0 (2026-11-24) เปลี่ยน `field_evidence` เป็น `review` · 4.1 (2026-12-08) เพิ่ม `review[*].independent` แบบ optional · 4.2 (commit `db84169`, 2026-12-14) เพิ่ม `decision` แบบ optional (ผลของ decision engine)
 
 **ระดับบน (`ExtractionResult`)**
 
@@ -214,6 +215,7 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 | `review{}` | ระดับหลักฐาน + เหตุผลรายฟิลด์ เรียงตามที่ควรตรวจก่อน |
 | `status` | `ready` / `check` / `incomplete` (กฎในขั้น 6) |
 | `ocr_confidence`, `raw_text`, `rejected[]` | optional: ความมั่นใจตัวอ่าน · ข้อความดิบ (เมื่อใส่ `--keep-raw`) · ค่าที่ hybrid ปฏิเสธ |
+| `decision` | optional (4.2): `mode` (shadow/enabled), `document_confidence`, `status` ของ decision, `needs_review[]`, `fields{}` รายฟิลด์ (`confidence` high/medium/low, `signals`, `reason`, `suggested_value`) ไม่มีคีย์ = ปิดอยู่หรือไฟล์ก่อน 4.2 |
 
 **ระดับข้อมูล (`InvoiceData`)**
 
@@ -235,7 +237,7 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 
 แต่ละรายการมีเหตุผลเป็นคำพูด และ `source` บอกว่าค่ามาจากไหน (ไม่มีคีย์ = rules · `llm` · `human` · `comb` · ชื่อตัวอ่านเสริมเช่น `openthai-text`) **`independent`** (4.1) คือสัญญาณจากแหล่งอิสระ `status` = agree / disagree / one\_sided / none ใช้ไฮไลต์เท่านั้น เข้มขึ้นได้อย่างเดียว (disagree → conflict) agree **ไม่**ทำให้กลายเป็น verified ค่าที่คนแก้จะไม่ถูกนับเป็นสัญญาณ
 
-**ความมั่นใจรายฟิลด์ไม่ใช้คะแนน:** ระบบไม่มีน้ำหนักหรือเกณฑ์ที่เดามา ระดับมาจากกฎจริง/เท็จเท่านั้น คะแนนความมั่นใจรายฟิลด์จากโมเดล (`model_conf`) ยังไม่ทำ (ค่าเป็น null เสมอ) เหตุผลและแผนอยู่ใน section 5 และ 7
+**ความมั่นใจรายฟิลด์ไม่ใช้คะแนน:** ระบบไม่มีน้ำหนักหรือเกณฑ์ที่เดามา ระดับมาจากกฎจริง/เท็จเท่านั้น ระดับ high/medium/low ของ `decision` ก็มาจากสัญญาณจริง/เท็จที่มีอยู่แล้ว (check, กฎรายฟิลด์/ข้ามฟิลด์, rules เทียบ LLM, การอ่านอิสระ) ไม่มี threshold ตัวเลข คะแนนความมั่นใจรายฟิลด์จากโมเดล (`model_conf` และ logprob) ยังไม่ทำ (ค่าเป็น null เสมอ) เหตุผลและแผนอยู่ใน section 5 และ 7
 
 ## 5. Human-in-the-loop และหลักฐานรายฟิลด์
 
@@ -245,7 +247,7 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 
 - **Check ตัวเลขภายในเอกสาร** (section 3 ขั้น 6) หลักการคือฟิลด์จะ `verified` ได้ก็ต่อเมื่อมี check อิสระชนิดที่ยืนยันได้ผ่าน ฟิลด์ที่ไม่มี check อิสระจะไม่ได้ `verified` (ต้องไม่มี "verified-but-wrong" ในรายงานหลักฐาน)
 - **ตัวอ่านสองตัวอ่านตรงกันไหม:** ชั้นตรวจความครบ (OpenThai Text) กรอบเลขช่องเลขภาษี และ rules vs LLM ป้อนเข้า `review[*].independent` อย่างระมัดระวัง: "ตรงกัน" ไม่ใช่การยืนยันว่าถูก สัญญาณทำให้เข้มขึ้นได้อย่างเดียว
-- **ความผิดปกติของอักษร (`script_check`)** เพิ่มในรอบล่าสุด สถานะในโค้ด + tests แต่**ยังไม่มีใน `docs/` ของ repo** ฟังก์ชันล้วนไม่มี threshold สแกนทีละโทเคนแล้วรายงานสามประเภท: `alien` (อักขระที่ไม่ใช่ไทย/ละติน/เลข) · `thai_orphan` (สระ/วรรณยุกต์ไม่มีพยัญชนะนำ) · `latin_in_thai` (ตัวละตินถูกอักษรไทยล้อมสองข้าง เช่น "การชำsะเงิน" แทนอ่านผิด)
+- **ความผิดปกติของอักษร (`script_check`)** มีในโค้ด + tests (`tests/test_script_check.py`) และรายงาน `scripts/eval/script_check_report.py` ฟังก์ชันล้วนไม่มี threshold สแกนทีละโทเคนแล้วรายงานสามประเภท: `alien` (อักขระที่ไม่ใช่ไทย/ละติน/เลข) · `thai_orphan` (สระ/วรรณยุกต์ไม่มีพยัญชนะนำ) · `latin_in_thai` (ตัวละตินถูกอักษรไทยล้อมสองข้าง เช่น "การชำsะเงิน" แทนอ่านผิด)
 - **คำใบ้ตัวอักษรคล้ายตัวเลข (lookalike digits):** แปลง `O o I l S Z B E` → `0 0 1 1 5 2 8 3` แล้วถ้าผลลัพธ์เหลือแต่ตัวเลขจะให้คำใบ้เฉพาะฟิลด์เลขภาษี/วันที่/ยอดเงินที่ว่างหรือไม่ปรากฏในข้อความ (ตัวอย่างจริง: Paddle อ่าน `2023-05-18` เป็น `81-SO-EZOZ`) **ไม่แก้ค่าและไม่เปลี่ยนระดับ** แค่บอกคนตรวจ
 
 **สถิติประเมินความถูกโดยไม่มีเฉลย** (`validation/stats.py`, `evidence_report.py`, `field_explain.py`)
@@ -263,8 +265,9 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 | เว็บเดโม `scripts/demo/ocr_demo_app.py` | อัปโหลด 1 ไฟล์ ดูภาพและผลทุกขั้นจนได้ JSON · ขั้นตรวจ/แก้รายฟิลด์เรียงตามระดับหลักฐาน บอกเหตุผลเป็นคำพูด แก้แล้วตรวจใหม่ทันที (`FinanceOCRPipeline.assess`) บันทึก `corrected.json` + `edits.json` · มีแผงหลักฐานรายฟิลด์และแผงตรวจอักษร | `python -X utf8 scripts/demo/ocr_demo_app.py` → 127.0.0.1:8766 |
 | เครื่องมือกรอก ground truth `scripts/eval/groundtruth_app.py` | ภาพคู่ฟอร์ม เติมค่าจากผลสกัดให้แก้ เก็บที่ `data/etc/groundtruth/` แล้ว `score_groundtruth.py` ให้คะแนนรายฟิลด์ | 127.0.0.1:8765 |
 | ดูกรอบเลขช่องตัวเลข `scripts/demo/comb_view_app.py` | ดูผลตรวจหากรอบเลข | 127.0.0.1:8767 |
+| หน้า review สำหรับนักบัญชี `ui/` (`docs/17-review-ui.md`) | อัปโหลด → RQ worker เรียก `POST /api/v1/ocr/extract` ของ service → ตรวจ/แก้รายฟิลด์โดยไฮไลต์ตามระดับของ decision → อนุมัติลง ledger · บันทึกการแก้ (MongoDB) · export `.xlsx` | `python -m flask --app wsgi run -p 5000` ใน `ui/` (ต้องมี MongoDB + Redis + worker) หรือ `docker compose up` |
 
-ขอบเขต: หน้าตรวจ/แก้ยังเป็นต้นแบบในเครื่อง ยังไม่ใช่ระบบจริงที่เชื่อมกับบัญชี (เฟส 4) ไม่มีตัวตรวจลายมือ และ `model_conf` ยังไม่ทำ
+ขอบเขต: หน้าตรวจ/แก้ (ทั้งเว็บเดโมและ `ui/`) ยังเป็นต้นแบบที่รันในเครื่อง ไม่มี auth และยังไม่เชื่อมกับระบบบัญชีจริง (เฟส 4) ไม่มีตัวตรวจลายมือ และ `model_conf` ยังไม่ทำ
 
 ## 6. เครื่องมือ ไลบรารี และโมเดล
 
@@ -283,9 +286,11 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 | `httpx`, `openai` | ≥ 0.27, ≥ 1.40 | `vlm` | เรียก Ollama / OpenAI-compatible (Typhoon, LLM สกัด) |
 | `transformers` | ≥ 5.14.1, < 5.20 | `openthai` | รัน OpenThai (+ `timm`, `einops`, `accelerate`, `beautifulsoup4`) |
 | `pytest` | ≥ 8.0 | `dev` | ทดสอบ |
-| `onnxruntime` | — | ลงเอง (ไม่อยู่ใน pyproject) | OpenThai 2.1 Text บน CPU: ชั้นตรวจความครบ + กรอบเลขช่อง |
+| `fastapi`, `uvicorn`, `python-multipart`, `httpx`, `psutil` | ไม่ pin | `api` | OCR service, ตัวส่ง webhook, ฆ่า process ลูกหลานเมื่อ timeout |
+| `flask`, `openpyxl`, `pymongo`, `redis`, `rq`, `httpx` | ไม่ pin | `ui` (+ `ui-test`: `mongomock`, `fakeredis`, `pytest`) | หน้า review สำหรับนักบัญชี (`ui/`) |
+| `onnxruntime` | — | ลงเอง (ไม่อยู่ใน pyproject; `Dockerfile` ลงให้พร้อม `pyclipper`) | OpenThai 2.1 Text บน CPU: ชั้นตรวจความครบ + กรอบเลขช่อง |
 
-ชุด `all` = paddle + vlm + dev (ไม่รวม openthai) รุ่นที่ใช้ทดสอบ OpenThai: torch 2.11.0+cu128, transformers 5.19.0, timm 1.0.31 ข้อจำกัด: Paddle กับ torch อยู่ process เดียวกันไม่ได้ (cuDNN คนละรุ่น) โค้ดแยก process ให้แล้ว
+ชุด `all` = paddle + vlm + dev (ไม่รวม openthai, api, ui) รุ่นที่ใช้ทดสอบ OpenThai: torch 2.11.0+cu128, transformers 5.19.0, timm 1.0.31 ข้อจำกัด: Paddle กับ torch อยู่ process เดียวกันไม่ได้ (cuDNN คนละรุ่น) โค้ดแยก process ให้แล้ว
 
 **โมเดล (`configs/default.yaml`)**
 
@@ -295,10 +300,10 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 | OCR หลัก (ค่าตั้งต้น) | `OpenThai2.0-OCR-Markdown` (Nemotron-Parse 0.63B) | transformers (GPU) | greedy, `max_tokens` 8744, `repetition_penalty` 1.1 |
 | OCR ทางเลือก | `OpenThai2.1-OCR-Markdown-20261118` · `scb10x/typhoon-ocr1.5-3b` · Paddle `PP-OCRv5_server_det` + `th_PP-OCRv5_mobile_rec` | transformers · Ollama · Paddle | Typhoon: `num_ctx` 16384, `max_image_side` 1800 |
 | ตัวอ่านเสริม (coverage + กรอบเลข) | `OpenThai2.1-OCR-Text-20261118` (PP-OCRv6-tiny ONNX \~9 MB) | onnxruntime (CPU) | `threads` 1, `retry_empty_det_limit` 1920 |
-| LLM สกัด (ปิดเป็นค่าตั้งต้น) | `qwen2.5:3b` | Ollama | temperature 0.0, `max_tokens` 4096, `num_ctx` 8192 |
+| LLM สกัด (CLI ปิดเป็นค่าตั้งต้น, service ใช้ hybrid) | `qwen2.5:3b` | Ollama | temperature 0.0, `max_tokens` 4096, `num_ctx` 8192 |
 | rules / validation | regex + keyword + กฎคณิตศาสตร์ | Python | `amount_tolerance` 0.02, `default_vat_rate` 0.07 |
 
-ทดสอบอัตโนมัติ: 461 ฟังก์ชัน `def test_` ใน 38 ไฟล์อยู่ใน `tests/` (นับจาก `git` HEAD 16ea898 ไม่ได้รัน pytest จึงไม่ได้ยืนยันว่าผ่านทั้งหมด ใน `docs/10` บันทึกว่า 298 test เมื่อ 2026-11-26)
+ทดสอบอัตโนมัติ (นับเมื่อ 2026-12-17 ที่ commit `34224d1`): บรรทัด `def test_` 624 บรรทัดใน 55 ไฟล์ใต้ `tests/` (รวม `tests/decision/`) · `pytest --co` เก็บได้ 759 เทสต์ (มากกว่าเพราะ parametrize) · `ui/tests` แยกอีก 48 บรรทัด `def test_` · รอบนี้รันเฉพาะชุด API/runner/กรอบเลข (`tests/test_api*.py`, `test_runner.py`, `test_cli_runner.py`, `test_llm_failed_engine.py`, `test_sections_combs.py`) ผ่าน 108 ข้าม 1 (integration test ที่ติด `slow`) **ไม่ได้รันทั้งชุด** จึงไม่ได้ยืนยันว่าผ่านทั้งหมด (ตัวเลขเก่า: 461 ฟังก์ชันใน 38 ไฟล์ที่ commit 16ea898, และ 298 test เมื่อ 2026-11-26 ตาม `docs/10`)
 
 ## 7. หลักการออกแบบ
 
@@ -339,7 +344,7 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 **ข้อจำกัดหลักของระบบ**
 
 - ยังไม่มีตัวเลขความถูกรายฟิลด์บนสแกนจริง แผนคือกรอก ground truth 18 ใบแล้วใช้ `score_groundtruth.py --by-field` (`docs/10` §5 A1–A2)
-- ไม่ได้วัด CER ของ OCR แยกจากการสกัด (สคริปต์ CER เดิมถูกลบ 2026-11-26) รายงาน latency ยังไม่แยกรายขั้นอย่างเป็นระบบ
+- ยังไม่ได้วัด CER ของ OCR แยกจากการสกัด: สคริปต์ CER ทั้งหน้าเดิมถูกลบ 2026-11-26 ตอนนี้มี `fin_extractor.evaluation.cer` + `scripts/eval/evaluate_report.py` แล้ว แต่ยังไม่มีข้อความเฉลยให้เทียบ · latency ต่องานมี `duration_s` ใน `TaskStatus` (สรุป p50/p95 ด้วย `latency_summary`) แต่ยังไม่มีชุดผลวัดและยังไม่แยกรายขั้นอย่างเป็นระบบ
 - สแกนจริงมีแต่ 18 ใบ ไม่มีภาพถ่ายที่มีพื้นหลังรอบกระดาษ ไม่มีด่านปฏิเสธภาพเบลอ/มืด ตัวตรวจทิศอาจล้มเงียบ
 - ลายมือ: ยังอ่านไม่แม่น (เลขภาษีลายมือพลาด 2 จาก 2 ใบที่ Typhoon อ่าน) ไม่มีตัวตรวจบริเวณลายมือ
 - บางใบยังพลาดเฉพาะจุด เช่น 1311 (แถวรวมหายจาก OCR), 1323 (ยอดรวมแยกช่องบาท/สตางค์), 1310 (อ่าน 788.90 เป็น `78.90` เมื่อกรอบภาพเปลี่ยน)
@@ -347,18 +352,19 @@ OpenThai ถูกเลือกเพราะเร็วกว่า Typhoon
 
 ## 9. สถานะโปรเจกต์และ roadmap
 
-แกนของระบบ (เฟส 2: preprocess → OCR → สกัด → ตรวจ) เสร็จและมีผลวัดประกอบทุกการตัดสินใจ ส่วน service (FastAPI) ทำบางส่วนแล้ว (อัปเดต 2026-12-10, ดู `docs/14`) การเชื่อมบัญชี และ Docker **ยังไม่มีเลย** ใช้ผ่าน CLI เว็บเดโมในเครื่อง หรือ service ที่รันในเครื่อง
+แกนของระบบ (เฟส 2: preprocess → OCR → สกัด → ตรวจ) เสร็จและมีผลวัดประกอบทุกการตัดสินใจ ส่วน service (FastAPI) ทำเกือบครบตามแผน (`docs/14`, `docs/18`) หน้า review สำหรับนักบัญชี (`ui/`) มีต้นแบบที่ใช้งานได้ในเครื่อง ไฟล์ Docker มีแล้วแต่ยังไม่เคย build จริง และ **ยังไม่มีการเชื่อมระบบบัญชีจริง** ใช้ผ่าน CLI เว็บเดโม หน้า review หรือ service ที่รันในเครื่อง ทั้งหมดนี้อยู่บน branch `feature/decision-engine-ui` (สถานะ ณ 2026-12-17)
 
 | สถานะ | รายการ |
 | --- | --- |
-| ทำแล้ว | JSON Schema 4.1 · preprocess (ทิศ + เอียง) · ผัง regions + ระบาย QR/บาร์โค้ด · OCR 5 engine ผ่านอินเทอร์เฟซเดียว · ชั้นตรวจความครบ · rules + 3 โปรไฟล์เอกสาร · LLM / hybrid (ปิดไว้) · check 9 ข้อ + status + review + `independent` · กรอบเลขช่องเลขภาษี (ใช้ผ่านเว็บเดโม) · `script_check` + lookalike hints · Wilson / Rogan–Gladen · รายงานหลักฐานรายฟิลด์ · เว็บเดโม + เครื่องมือกรอก ground truth |
-| ยังไม่ทำ | กรอก ground truth 18 ใบและวัด field accuracy · ต่อกรอบเลขเข้า `run_page` / CLI · ส่วนที่เหลือของเฟส 3 (TTL/ขนาดไฟล์/RQ ดู `docs/14`) · หน้าตรวจในระบบจริง + ReviewRecord + export Excel/CSV + เชื่อมบัญชี (เฟส 4) · Dockerfile / docker-compose (เฟส 5) · ตัวตรวจลายมือ · `model_conf` · escalation (อ่านซ้ำด้วย engine ที่สอง) · งบไฮไลต์ต่อใบ · โปรไฟล์ใบลดหนี้/ใบเพิ่มหนี้ · 50 ทวิแยกประเภทเงินได้รายแถว |
-| พักไว้ | Decision engine (Jev / Laya / OpenThai-SystemOne) อยู่บน branch `exp/decision-engine` ไม่มีโค้ดบน main (`docs/08`) |
+| ทำแล้ว | JSON Schema 4.2 · preprocess (ทิศ + เอียง) · ผัง regions + ระบาย QR/บาร์โค้ด · OCR 5 engine ผ่านอินเทอร์เฟซเดียว · ชั้นตรวจความครบ · อ่านกรอบเลขในขั้น ocr ของ `sections` (CLI + service) · rules + 3 โปรไฟล์เอกสาร · LLM / hybrid (CLI ปิดไว้, service ใช้ hybrid) · check 9 ข้อ + status + review + `independent` · decision engine (confidence รายฟิลด์ โหมด shadow + คำสั่ง `decide`) · `script_check` + lookalike hints · Wilson / Rogan–Gladen · รายงานหลักฐานรายฟิลด์ · เว็บเดโม + เครื่องมือกรอก ground truth · FastAPI service (รอผล + async/webhook, timeout, จำกัดขนาด/จำนวนหน้า, TTL, `duration_s`) · หน้า review `ui/` (ledger, บันทึกการแก้, export `.xlsx`) · โมดูลวัดผล `evaluation` (CER, latency, รายงาน) |
+| ทำแล้วแต่ยังไม่ได้ตรวจกับของจริง | `Dockerfile` / `docker-compose.yml` (ยังไม่เคย build/up) · การส่ง webhook ออกเครือข่ายจริง (เทสต์ใช้ตัวส่งปลอม) · ผลของกรอบเลขและ decision บนสแกนจริง 18 ใบในเส้นทาง `sections` |
+| ยังไม่ทำ | กรอก ground truth 18 ใบและวัด field accuracy / CER · เขียนผลกรอบเลขใน `run_page` · RQ/สถานะงานถาวรของ service (ผู้ใช้เลือกไม่ทำตอนนี้) · auth ของ service และหน้า review · เชื่อมระบบบัญชีจริง (เฟส 4) · ตัวตรวจลายมือ · `model_conf` · escalation (อ่านซ้ำด้วย engine ที่สอง) · งบไฮไลต์ต่อใบ · โปรไฟล์ใบลดหนี้/ใบเพิ่มหนี้ · 50 ทวิแยกประเภทเงินได้รายแถว · รับ PDF หลายหน้า |
+| พักไว้ | decision *model* (Jev / Laya / OpenThai-SystemOne: โมเดลที่คืนความน่าจะเป็นของตัวเลือก) ทดลองบน branch `exp/decision-engine` (`docs/08`) ไม่มีโค้ดใน branch นี้ ส่วน decision engine แบบกฎที่ใช้อยู่เป็นคนละชุด (`src/fin_extractor/decision/`, `docs/16`) |
 | ลบแล้ว (ประวัติ) | อ่านทั้งหน้า · คำสั่ง `ocr` · OXR · template รายชนิดเอกสาร · สคริปต์ CER ทั้งหน้า (อยู่ใน git ถึง commit f6cc6eb) |
 
-**ลำดับงานที่แนะนำ** (`docs/10` §5): (A) กรอก ground truth และทำ baseline รายฟิลด์ก่อน → (B–D) ปรับ preprocess / OCR / post-process ทีละตัวแปรโดยวัดกับ ground truth → (E) ห่อเป็น service หลังจาก B–D นิ่ง → (F) เขียนเล่มรายงาน (CER, field accuracy, latency, ผลทดลองที่ไม่ช่วย และข้อจำกัด) เหตุผล: ตัวชี้วัดปัจจุบันบอกแค่ความครบ ไม่บอกว่าถูก บล็อกที่สำคัญเพิ่มคือ ความรับมือให้นักบัญชียืนยันว่าฟิลด์ไหนผิด (draft-14 ขั้น 1)
+**ลำดับงานที่แนะนำ** (`docs/10` §5): (A) กรอก ground truth และทำ baseline รายฟิลด์ก่อน → (B–D) ปรับ preprocess / OCR / post-process ทีละตัวแปรโดยวัดกับ ground truth → (E) ห่อเป็น service หลังจาก B–D นิ่ง → (F) เขียนเล่มรายงาน (CER, field accuracy, latency, ผลทดลองที่ไม่ช่วย และข้อจำกัด) เหตุผล: ตัวชี้วัดปัจจุบันบอกแค่ความครบ ไม่บอกว่าถูก บล็อกที่สำคัญเพิ่มคือ ความรับมือให้นักบัญชียืนยันว่าฟิลด์ไหนผิด (draft-14 ขั้น 1) · สถานะเทียบลำดับนี้ ณ 2026-12-17: (E) ทำไปก่อน (A) แล้ว (service + หน้า review) ส่วน (A) ยังค้าง และเครื่องมือของ (F) (`evaluate_report.py`) พร้อมแต่ยังไม่มีเฉลยให้วัด
 
-**ข้อความใน docs ของ repo ที่ยังล้าหลังโค้ด** (พบระหว่างเตรียมเอกสารนี้): `script_check` / lookalike hints / `latin_in_thai` ไม่มีใน `docs/` · `docs/06` ยังเขียนว่าหน้าตรวจ "ยังไม่ทำ" และใช้ชื่อสถานะเก่า (auto\_approved / needs\_review / failed) ทั้งที่โค้ดใช้ `ready` / `check` / `incomplete` · `docs/03-regions` มีผล regions 2 ชุด (19 กับ 20 ฟิลด์ขาด) · คำเตือนใน `evidence.py` ยังพูดถึง `failed` · `configs/default.yaml` ประกาศชื่อ check 7 ข้อ ทั้งที่มี 9
+**ข้อความที่ยังล้าหลังโค้ด** (ตรวจซ้ำ 2026-12-17): คำเตือนใน `evidence.py` ยังพูดถึงสถานะ `failed` · คอมเมนต์ใน `configs/default.yaml` ยังพูดถึง `failed` และประกาศชื่อ check 7 ข้อ ทั้งที่มี 9 · รายการเต็มพร้อมบรรทัดอยู่ที่ `docs/15-system-flow.md` §10 (ข้อความในรุ่นก่อนเรื่อง `script_check` ไม่มีใน docs และ `docs/06` ใช้ชื่อสถานะเก่า ไม่ตรงแล้ว จึงตัดออก)
 
 ## 10. ภาคผนวก
 
@@ -370,6 +376,9 @@ python -m fin_extractor extract data/01_input/<ชุด> --engine openthai     
 python -m fin_extractor preprocess data/01_input/<ชุด> --steps          # ดูผล preprocess ทีละขั้น
 python -m fin_extractor compare data/01_input/<ชุด>                     # เทียบผลสกัดข้ามวิธี
 python -m fin_extractor schema                                          # export JSON Schema
+python -m fin_extractor decide data/05_extract/<ชุด>/openthai/regions-luma/hybrid   # decision engine ซ้ำบนผลที่เก็บไว้ (ไม่ OCR ใหม่)
+python -X utf8 -m fin_extractor.api [--port 8000] [--config X]          # OCR service (Swagger UI ที่ /docs) ต้องลง extra api
+python scripts/eval/evaluate_report.py data/01_input/<ชุด> --run openthai/regions-luma/hybrid   # รายงาน field accuracy + CER + latency
 python -X utf8 scripts/demo/ocr_demo_app.py                             # เว็บเดโม http://127.0.0.1:8766
 python -X utf8 scripts/eval/groundtruth_app.py data/01_input/<ชุด>    # กรอก ground truth
 python scripts/data/make_synthetic_samples.py                           # สร้างชุดสังเคราะห์ 21 ใบ
@@ -383,7 +392,7 @@ pytest                                                                  # ไม
 | `01_input/<ชุด>/` | ไฟล์อินพุต |
 | `02_preprocess/<ชุด>/<profile>/{final,steps}` | ภาพหน้าเต็มที่ตรงแล้ว · ภาพทีละขั้น |
 | `03_sections/<ชุด>/<profile>/regions/<ไฟล์>/` | ภาพไล่ขั้นแบ่ง region + `crops/` + `manifest.json` |
-| `04_ocr/<ชุด>/<engine>/regions-luma/<ไฟล์>/` | `.md` + `.sections.json` + `.chunks.json` |
+| `04_ocr/<ชุด>/<engine>/regions-luma/<ไฟล์>/` | `.md` + `.sections.json` + `.chunks.json` (+ `.coverage.json`, `.split.json`, `.combs.json`) |
 | `05_extract/<ชุด>/<engine>/regions-luma/{rules,llm,hybrid}/` | JSON ตาม schema |
 | `etc/{compare,groundtruth,demo}/` | ผลเทียบ · ค่าที่คนกรอก · ผลของเว็บเดโม (`corrected.json`, `edits.json`) |
 

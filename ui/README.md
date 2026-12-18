@@ -1,7 +1,8 @@
 # UI รีวิวเอกสาร (Human-in-the-loop)
 
 เว็บ Flask ให้นักบัญชีตรวจ/แก้ผลสกัดจาก backend (FastAPI) แล้วอนุมัติลงบัญชีแยกประเภท
-ฟิลด์ที่ระบบไม่มั่นใจจะถูกไฮไลต์และเรียงขึ้นก่อน ทุกการแก้ไขถูกบันทึกเพื่อวัดว่าสีความมั่นใจเชื่อถือได้แค่ไหน
+ฟิลด์ที่ระบบไม่มั่นใจจะถูกไฮไลต์และเรียงขึ้นก่อน ทุกการแก้ไขถูกบันทึกเพื่อวัดว่าสีความมั่นใจเชื่อถือได้แค่ไหน บัญชีที่อนุมัติแล้วส่งออกเป็น Excel ได้
+ภาพรวมการออกแบบอยู่ที่ [docs/17-review-ui.md](../docs/17-review-ui.md) และ [docs/16-decision-engine.md](../docs/16-decision-engine.md) · ตรวจกับโค้ดเมื่อ 2026-12-17
 
 ## วิธีรัน
 
@@ -15,17 +16,16 @@ $env:API_URL = "http://localhost:8000"      # backend FastAPI
 ```
 
 ไม่ตั้ง `MONGO_URI` = เก็บข้อมูลในหน่วยความจำ (หายเมื่อรีสตาร์ท), ไม่ตั้ง `REDIS_URL` = ประมวลผลใน thread ของโปรเซสเดียวกัน
-ลองโดยไม่มี OCR จริง: `python dev/fake_backend.py 8000` (ตอบ fixture ตามชื่อไฟล์ เช่น `conflict.jpg`, `green_receipt.jpg`)
+ลองโดยไม่มี OCR จริง: `../.venv/Scripts/python.exe dev/fake_backend.py 8000` (ตอบ fixture ใน `tests/fixtures/` ตามชื่อไฟล์ เช่น `conflict.jpg`, `green_receipt.jpg`; ถ้าชื่อไฟล์ตรงกับใบที่มีผลใน `data/06_decide/finance_doc_scan/<ชื่อไฟล์>/` จะตอบผลนั้นแทน)
 
 ### 2) docker compose (mongo + redis + ui + worker)
 
 ```bash
-docker compose up --build        # UI ที่ http://localhost:5000
-API_URL=http://host.docker.internal:8000 docker compose up
+docker compose up --build        # UI ที่ http://localhost:5000 (ผูกเฉพาะ 127.0.0.1 เพราะยังไม่มี auth)
 ```
 
-compose ชุดตั้งต้น **ไม่รวม FastAPI/OCR service** — รัน backend บนเครื่อง host ที่พอร์ต 8000 หรือใช้ `docker compose --profile ocr up` (ต้องมี GPU NVIDIA + โมเดลที่ `./models`) พร้อม `API_URL=http://api:8000` ดู docs/18
-container เรียกผ่าน `host.docker.internal` (ตั้ง `extra_hosts: host-gateway` ให้แล้ว)
+compose ชุดตั้งต้น **ไม่รวม FastAPI/OCR service** — รัน backend บนเครื่อง host ที่พอร์ต 8000 (ค่าตั้งต้นของ `API_URL` ใน compose คือ `http://host.docker.internal:8000`) หรือใช้ `API_URL=http://api:8000 docker compose --profile ocr up` ซึ่งเพิ่ม service `api` และ `ollama` (ต้องมี GPU NVIDIA + nvidia-container-toolkit + โมเดลที่ `./models`, ยังไม่เคย build จริง) ดู docs/18
+container เรียกผ่าน `host.docker.internal` (ตั้ง `extra_hosts: host-gateway` ให้แล้ว) · image ของ UI รันด้วย gunicorn (`ui/Dockerfile`)
 `worker` ต้องรันใน Linux container เท่านั้น เพราะ RQ Worker ใช้ `fork` ไม่ทำงานบน Windows host
 
 ### เทสต์
@@ -73,17 +73,27 @@ sequenceDiagram
 
 ## หน้าเว็บ
 
-- `/` อัปโหลด + ตารางเอกสาร (สถานะ, จำนวนฟิลด์ที่ต้องตรวจ)
-- `/documents/<id>` progress / error + ลองใหม่ / ฟอร์มรีวิว (เอกสารที่อนุมัติแล้วจะพาไปหน้า ledger)
+- `/` อัปโหลด (`POST /upload`: .jpg .jpeg .png .pdf .tif .tiff .bmp .webp) + ตารางเอกสาร (สถานะ, จำนวนฟิลด์ที่ต้องตรวจ)
+- `/documents/<id>` progress (รายการขั้นตอน) / error + ลองใหม่ (`POST /documents/<id>/retry`) / ฟอร์มรีวิว (เอกสารที่อนุมัติแล้วจะพาไปหน้า ledger)
 - `/documents/<id>/status` JSON สำหรับโพล, `POST /documents/<id>/approve`
 - `/ledger`, `/ledger/<id>` บัญชีที่อนุมัติแล้ว (อ่านอย่างเดียว, แก้ย้อนหลังไม่ได้)
-- `/stats` สถิติการแก้ไข, `/health`
+- `/ledger.xlsx` (ทั้งหมด), `/ledger/<id>/export.xlsx` (รายเอกสาร) ส่งออก Excel ดูหัวข้อ "ส่งออก Excel"
+- `/stats` สถิติการแก้ไข
+- `/how-it-works` อธิบาย flow ทั้งระบบและที่มาของระดับความมั่นใจ (อิง docs/16-decision-engine.md)
+- `/health`
 
 ### สีและ "ต้องตรวจ"
 
 เอาตัวที่ **เข้มงวดกว่า** ระหว่าง `decision` กับ `review`: confidence low / level conflict,missing = แดง; medium / unverified = เหลือง;
 high / verified = เขียว; not_applicable = เทา (ซ่อนถ้าว่าง) ฟิลด์ต้องตรวจเมื่อ `decision.status == needs_review` หรือ level เป็น conflict/missing
 ผลรุ่นเก่าที่ไม่มี `decision` ใช้ review อย่างเดียว ปุ่ม "ใช้ค่าที่แนะนำ" เติมค่าลงช่องเท่านั้น ไม่ apply เอง
+ป้ายสีมีไอคอนและข้อความ ("ต้องตรวจ" / "ควรดู" / "ยืนยันแล้ว" / "ไม่ระบุความมั่นใจ") ไม่พึ่งสีอย่างเดียว
+แต่ละฟิลด์มีส่วนพับได้ "ทำไมได้ระดับ …" แสดงสัญญาณของ decision (`field_rules`, `cross_rules`, `rule_llm`, `ocr_agree`) เป็นข้อความภาษาไทยพร้อมชื่อกฎ (`app/review.py → SIGNAL_TEXT`)
+
+### ส่งออก Excel
+
+`app/export.py` (openpyxl) สร้างไฟล์ .xlsx สองชีต: "เอกสาร" หนึ่งแถวต่อหน้าที่อนุมัติ และ "สินค้า" หนึ่งแถวต่อรายการสินค้า
+ยอดเงิน/จำนวนเป็นตัวเลขจริง (รูปแบบ `#,##0.00`) เลขประจำตัวผู้เสียภาษีและเลขที่เอกสารเป็นข้อความ (เลข 0 นำหน้าไม่หาย) ข้อความที่ขึ้นต้นด้วย `= + - @` ไม่ถูกตีเป็นสูตร คอลัมน์ที่ไม่มีค่าเลยถูกตัดออก
 
 ### ตอน approve
 
@@ -95,13 +105,13 @@ high / verified = เขียว; not_applicable = เทา (ซ่อนถ�
 
 ทุกฟิลด์ในฟอร์มถูกบันทึกลงคอลเลกชัน `edits` หนึ่งแถว: `original_value`, `final_value`, `edited` (แก้หรือไม่),
 `confidence` (decision), `review_level`, `needs_attention`, `user`, `ts` (แถวสินค้าที่ถูกลบนับเป็นแก้)
-หน้า `/stats` นับอัตราการแก้ต่อระดับความมั่นใจ: ถ้า confidence สูงแต่ถูกแก้บ่อย แปลว่าสีนั้นเชื่อไม่ได้
+หน้า `/stats` นับอัตราการแก้ต่อระดับความมั่นใจ (และต่อระดับ review พร้อมฟิลด์ที่ถูกแก้บ่อยสุด 20 อันดับ): ถ้า confidence สูงแต่ถูกแก้บ่อย แปลว่าสีนั้นเชื่อไม่ได้
 ไม่มีการกำหนดเกณฑ์ผ่าน/ไม่ผ่านในโค้ด — ต้องดูข้อมูลจริงก่อนตัดสินใจ
 
 ## ข้อจำกัดที่ทราบ
 
 - **ไม่มีระบบยืนยันตัวตน**: `approved_by` มาจากช่องชื่อในฟอร์มหรือ header `X-User` เท่านั้น (auth อยู่นอกขอบเขต)
-- Tailwind โหลดผ่าน CDN ต้องมีอินเทอร์เน็ตจึงจะเห็นสไตล์
+- Tailwind และฟอนต์ IBM Plex Sans Thai / IBM Plex Mono (Google Fonts) โหลดผ่าน CDN ต้องมีอินเทอร์เน็ตจึงจะเห็นสไตล์
 - ไฟล์ต้นฉบับถูกลบหลังประมวลผลสำเร็จ (ข้อมูลการเงิน) จึงไม่มีภาพเอกสารให้เทียบในหน้ารีวิว; ถ้า **ล้มเหลว** จะเก็บไฟล์ไว้เพื่อให้ "ลองใหม่" ได้
 - memory repo ใช้ร่วมระหว่าง UI กับ worker คนละโปรเซสไม่ได้ — ถ้าใช้ `REDIS_URL` ต้องตั้ง `MONGO_URI` ด้วย
 - ยังไม่ได้ทดสอบกับ Mongo/Redis จริงและ docker compose (เทสต์ใช้ mongomock/fakeredis)
