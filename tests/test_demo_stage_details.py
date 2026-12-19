@@ -120,3 +120,15 @@ def test_doc_type_answer_keeps_the_key_and_adds_the_thai_label_from_config():
     row = SD.decision_view(out, {"invoice": "ใบแจ้งหนี้", "receipt": "ใบเสร็จ"})["model"]["rows"][0]
     assert row["task"] == "doc_type" and row["answer"] == "invoice" and row["answer_th"] == "ใบแจ้งหนี้" and row["expected_th"] == "ใบเสร็จ"
     assert SD.decision_view(out)["model"]["rows"][0]["answer_th"] is None  # ไม่ส่งป้ายมา = ไม่แปลเอง
+
+
+def test_score_rows_and_per_field_model_score_are_exposed_for_the_demo():
+    out = _out()
+    out["decision"]["fields"]["total_amount"]["model_score"] = 0.42
+    out["model_decisions"] = [{"task": "money_label", "key": "total_amount", "type": "score", "answer": "น่าจะใช่", "score": 0.42,
+                               "probabilities": {"น่าจะใช่": 0.5, "ไม่แน่ใจ": 0.3, "ใช่แน่นอน": 0.2}, "orders": 1, "agreed": True, "model": "fake"}]
+    v = SD.decision_view(out)
+    assert next(f for f in v["fields"] if f["key"] == "total_amount")["model_score"] == 0.42
+    assert next(f for f in v["fields"] if f["key"] == "vendor.name")["model_score"] is None
+    row = v["model"]["rows"][0]
+    assert row["type"] == "score" and row["score"] == 0.42 and row["matches"] is None

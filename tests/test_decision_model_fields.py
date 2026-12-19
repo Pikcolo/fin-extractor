@@ -24,7 +24,7 @@ RAW = ("<!-- s00 region -->\nใบกำกับภาษี\nบริษั�
 
 
 def cfg_on(**over):
-    return {**CFG, "decision_model": {**CFG["decision_model"], "enabled": True, **over}}
+    return {**CFG, "decision_model": {**CFG["decision_model"], "enabled": True, "score": False, **over}}  # คะแนนทดสอบใน test_decision_model_scores.py
 
 
 def data(**kw):
@@ -105,6 +105,9 @@ class Backend:
 
     def nouls(self, state, questions):
         return {k: 0.9 for k in questions}
+
+    def scores(self, state, questions, levels):
+        return {k: (0.5, {lv: 1 / len(levels) for lv in levels}) for k in questions}
 
 
 def test_decider_copies_expected_into_the_decision():

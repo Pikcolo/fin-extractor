@@ -16,7 +16,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
-SCHEMA_VERSION = "4.4"  # 4.4: decision.fields[*].signals.model_check (optional: decision model ตอบตรง/ต่างจากค่าที่ระบบเลือก ทำให้ confidence เข้มขึ้นได้อย่างเดียว) · model_decisions[*].expected · 4.3: model_decisions (optional: คำตอบของ decision model แบบ shadow ต่อคำถาม ไม่เปลี่ยน data/review/status ดู docs/22) · 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
+SCHEMA_VERSION = "4.5"  # 4.5: model_decisions[*].type score + score (0-1) · decision.fields[*].model_score (optional คะแนนของ decision model รายฟิลด์ แสดงผลอย่างเดียว ไม่เปลี่ยน confidence) · 4.4: decision.fields[*].signals.model_check (optional: decision model ตอบตรง/ต่างจากค่าที่ระบบเลือก ทำให้ confidence เข้มขึ้นได้อย่างเดียว) · model_decisions[*].expected · 4.3: model_decisions (optional: คำตอบของ decision model แบบ shadow ต่อคำถาม ไม่เปลี่ยน data/review/status ดู docs/22) · 4.2: decision (optional: ผลของ decision engine รายฟิลด์ confidence high/medium/low + signals + suggested_value) · 4.1: review[*].independent (เพิ่มแบบ optional: สถานะการอ่านอิสระมาเทียบ) · 4.0: field_evidence → review (ระดับ + เหตุผล) · ตัด missing_fields/handwritten_fields ออกจาก JSON (ดู docs/05-validation-output.md)
 _CENT = Decimal("0.01")
 
 
@@ -207,6 +207,14 @@ class FieldDecision(BaseModel):
     reason: str = ""
     signals: DecisionSignals = Field(default_factory=DecisionSignals)
     suggested_value: str | None = Field(None, description="ค่าที่น่าจะเป็นจาก check ข้ามฟิลด์หรือแหล่งอื่น (ไม่เขียนทับเอง คนเป็นผู้เลือกใช้)")
+    model_score: float | None = Field(None, description="คะแนน 0-1 จาก decision model (ดีที่สุดของคำถาม score ของฟิลด์นี้) **แสดงผลอย่างเดียว** ไม่มีผลต่อ confidence/status · ไม่มีคีย์ = ไม่ได้ถาม")
+
+    @model_serializer(mode="wrap")
+    def _drop_none_model_score(self, handler):
+        d = handler(self)
+        if d.get("model_score") is None:
+            d.pop("model_score", None)
+        return d
 
 
 class DecisionResult(BaseModel):
@@ -223,8 +231,9 @@ class ModelDecision(BaseModel):
 
     task: str = Field(description="doc_type | name_only | missing_hint | unmapped_line")
     key: str = Field(description="ฟิลด์ที่คำถามนี้เกี่ยวข้อง เช่น document_type, vendor.name, total_amount, remark[0]")
-    type: Literal["choice", "noul"]
-    answer: str = Field(description="ตัวเลือกที่ความน่าจะเป็นสูงสุด (noul: yes/no)")
+    type: Literal["choice", "noul", "score"]
+    answer: str = Field(description="ตัวเลือกที่ความน่าจะเป็นสูงสุด (noul: yes/no · score: ระดับที่ความน่าจะเป็นสูงสุด)")
+    score: float | None = Field(None, description="score เท่านั้น: คะแนน 0-1 (ค่าเฉลี่ยถ่วงน้ำหนักตามความน่าจะเป็นของระดับ แล้วหารด้วยจำนวนระดับ-1) ยังไม่ได้ calibrate กับงานนี้")
     probabilities: dict[str, float] = Field(description="ความน่าจะเป็นของทุกตัวเลือก (choice: เฉลี่ยจากทุกลำดับตัวเลือก)")
     abstain: float | None = Field(None, description="ความน่าจะเป็นของช่อง abstain ที่โมเดลรายงาน (สูงสุดจากทุกลำดับ) choice เท่านั้น")
     orders: int = Field(1, description="จำนวนลำดับตัวเลือกที่ถาม (ลำดับเปลี่ยนคำตอบได้ จึงถามหลายลำดับ)")

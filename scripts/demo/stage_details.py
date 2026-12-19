@@ -25,7 +25,7 @@ def model_decisions_view(out: dict[str, Any], labels: dict[str, str] | None = No
     labels = labels or {}
     rows = [{"task": d["task"], "key": d["key"], "type": d["type"], "answer": d["answer"], "probability": d["probabilities"].get(d["answer"]),
              "top": sorted(d["probabilities"].items(), key=lambda kv: -kv[1])[:3], "agreed": d.get("agreed", True), "orders": d.get("orders", 1),
-             "abstain": d.get("abstain"), "expected": d.get("expected"), "matches": None if d.get("expected") is None else d["answer"] == d["expected"],
+             "abstain": d.get("abstain"), "score": d.get("score"), "expected": d.get("expected"), "matches": None if d.get("expected") is None else d["answer"] == d["expected"],
              "answer_th": labels.get(d["answer"]) if d["task"] == "doc_type" else None,  # ชื่อไทยของชนิดจาก config เฉพาะที่ส่งมา ไม่แปลเอง
              "expected_th": labels.get(d.get("expected")) if d["task"] == "doc_type" and d.get("expected") else None,
              "model": d.get("model"), "instructions": d.get("instructions", "")} for d in ds]
@@ -43,7 +43,7 @@ def _rule_decision_view(out: dict[str, Any]) -> dict[str, Any]:
         return {"present": False, "why": "ผลนี้ไม่มีบล็อก decision (decision.mode เป็น off ใน configs/default.yaml หรือผลเก่าก่อน schema 4.2)"}
     needs = list(d.get("needs_review") or [])
     rows = [{"key": k, "value": f.get("value"), "confidence": f["confidence"], "status": f["status"], "reason": f.get("reason", ""),
-             "signals": f.get("signals") or {}, "suggested_value": f.get("suggested_value")} for k, f in (d.get("fields") or {}).items()]
+             "signals": f.get("signals") or {}, "suggested_value": f.get("suggested_value"), "model_score": f.get("model_score")} for k, f in (d.get("fields") or {}).items()]
     rows.sort(key=lambda r: (r["key"] not in needs, LEVELS.index(r["confidence"]) if r["confidence"] in LEVELS else 9))
     return {"present": True, "mode": d["mode"], "document_confidence": d.get("document_confidence"), "status": d["status"],
             "status_before": out["status"], "needs_review": needs, "fields": rows,

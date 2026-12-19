@@ -71,6 +71,13 @@ SIGNAL_TEXT = {
 }
 
 
+def model_score_row(score) -> list[dict]:
+    """คะแนน decision model (0-1) แสดงเป็นแถวประกอบ **ไม่มีผลต่อระดับ** ยังไม่ได้ calibrate กับงานนี้ (docs/22)."""
+    if score is None:
+        return []
+    return [{"name": "model_score", "label": "คะแนน decision model (ทดลอง ข้อมูลประกอบ)", "text": f"{float(score):.2f} จาก 1.00 · ไม่มีผลต่อระดับความมั่นใจ", "tone": "neutral"}]
+
+
 def explain_signals(signals: dict | None) -> list[dict]:
     """สัญญาณที่ใช้ตัดสินระดับความมั่นใจของฟิลด์ → แถวให้แสดง [{label, text, tone}] (ไม่มี signals = [])."""
     out = []
@@ -98,7 +105,7 @@ def field_state(key: str, review: dict | None, decision: dict | None) -> dict:
     return {"color": color, "color_label": COLOR_LABEL[color], "attention": attention,
             "level": level, "confidence": conf, "reasons": reasons,
             "suggested": dc.get("suggested_value"), "required": level == "missing",
-            "signals": explain_signals(dc.get("signals")), "rule_names": (dc.get("signals") or {}).get("rule_names") or []}
+            "signals": explain_signals(dc.get("signals")) + model_score_row(dc.get("model_score")), "rule_names": (dc.get("signals") or {}).get("rule_names") or []}
 
 
 def _field(page_i: int, key: str, label: str, value, review, decision, kind="text") -> dict:

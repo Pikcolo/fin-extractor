@@ -259,6 +259,7 @@ decision_model:
   enabled: false
   model: models/OpenThai-SystemOne
   device: cpu
+  score: true   # ถามคำถามชนิดคะแนน (0-1) คู่กับคำถามรายฟิลด์ → decision.fields[*].model_score แสดงผลอย่างเดียว ไม่มีผลต่อ confidence (ไม่มีเส้นตัดที่มีข้อมูลวัดรองรับ) ปิด = false
   # ถามรายฟิลด์ด้วยคำถามที่ข้อความตอบได้ (docs/22): ปิดทีละงานได้ (ลบชื่อออก) · unmapped_line ปิดไว้: คำตอบพลิกตามลำดับ 9/35 ข้อบนสแกนจริง 18 ใบ
   # date_kind ปิดไว้: บนสแกนจริง 18 ใบโมเดลตอบต่างจากวันที่ที่ระบบเลือก 12 จาก 15 ใบ (ตอบ due/other เป็นส่วนใหญ่) จนเตือนท่วม จึงยังไม่เชื่อถือคำถามนี้
   tasks: [doc_type, name_only, money_label, tax_id_owner, invoice_no, missing_hint]

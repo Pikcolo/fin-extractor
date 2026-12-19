@@ -31,6 +31,7 @@ from ..validation.evidence import flatten
 
 NOT_FOUND = "ไม่พบในเอกสาร"
 KEEP_REMARK = "remark"  # ตัวเลือกของ unmapped_line: คงเป็นหมายเหตุตามเดิม
+SCORE_LEVELS = ["ไม่ใช่เลย", "น่าจะไม่ใช่", "ไม่แน่ใจ", "น่าจะใช่", "ใช่แน่นอน"]  # ระดับเรียงต่ำ→สูงของคำถาม score (โมเดลรับ 2-10 ระดับ) 5 ระดับเป็นค่าที่เลือกเอง ยังไม่ได้ปรับจากผลวัด
 OTHER_MONEY = "other_money"  # ตัวเลือกของ money_label: ยอดที่ไม่ใช่ช่องใดของสรุปเอกสาร
 
 # ชื่อไทยของฟิลด์แกนกลางที่ถามได้
@@ -192,4 +193,29 @@ def build(data: InvoiceData, raw_text: str | None, profiles: list[Profile], cfg:
                             "state": {"ข้อความหัวเอกสาร (OCR)": head, "บรรทัดที่ไม่มีช่อง": f"{r.label}: {r.value}"},
                             "instructions": "ยอดเงินในบรรทัดนี้ควรอยู่ช่องไหนของเอกสาร หรือคงเป็นหมายเหตุ",
                             "options": {**fields, KEEP_REMARK: "ไม่ตรงช่องใด คงไว้เป็นหมายเหตุ"}})
+    if (cfg.get("decision_model") or {}).get("score"):
+        out += _score_companions(out, cfg, flat)
+    return out
+
+
+def _score_companions(questions: list[dict], cfg: dict, flat: dict) -> list[dict]:
+    """คำถาม score คู่กับคำถาม choice รายฟิลด์ที่มี ``expected``: ถามว่าค่าของระบบเข้ากับป้ายนั้นแค่ไหน (0-1) **แสดงผลอย่างเดียว** ไม่ใช่ตัวตัดสิน."""
+    labels = options(cfg)
+    out = []
+    for q in questions:
+        exp = q.get("expected")
+        if q["type"] != "choice" or not exp:
+            continue
+        if q["task"] == "money_label":
+            text = f"ยอดเงินในบรรทัดนี้คือ \"{q['options'][exp]}\" ของเอกสารใช่แค่ไหน"
+        elif q["task"] == "tax_id_owner":
+            text = f"เลขประจำตัวผู้เสียภาษีในบรรทัดนี้เป็นของ{q['options'][exp]} ใช่แค่ไหน"
+        elif q["task"] == "invoice_no":
+            text = f"\"{flat.get('invoice_no')}\" ในบรรทัดนี้เป็น{q['options'][exp]} ใช่แค่ไหน"
+        elif q["task"] == "doc_type" and exp in labels:
+            text = f"เอกสารนี้เป็น \"{labels[exp]}\" ใช่แค่ไหน"
+        else:
+            continue
+        out.append({"task": q["task"], "key": q["key"], "type": "score", "state": q["state"], "instructions": text,
+                    "levels": list(SCORE_LEVELS), "expected": None})
     return out

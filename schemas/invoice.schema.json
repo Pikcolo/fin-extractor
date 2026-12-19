@@ -247,6 +247,19 @@
           "default": null,
           "description": "ค่าที่น่าจะเป็นจาก check ข้ามฟิลด์หรือแหล่งอื่น (ไม่เขียนทับเอง คนเป็นผู้เลือกใช้)",
           "title": "Suggested Value"
+        },
+        "model_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "คะแนน 0-1 จาก decision model (ดีที่สุดของคำถาม score ของฟิลด์นี้) **แสดงผลอย่างเดียว** ไม่มีผลต่อ confidence/status · ไม่มีคีย์ = ไม่ได้ถาม",
+          "title": "Model Score"
         }
       },
       "required": [
@@ -635,15 +648,29 @@
         "type": {
           "enum": [
             "choice",
-            "noul"
+            "noul",
+            "score"
           ],
           "title": "Type",
           "type": "string"
         },
         "answer": {
-          "description": "ตัวเลือกที่ความน่าจะเป็นสูงสุด (noul: yes/no)",
+          "description": "ตัวเลือกที่ความน่าจะเป็นสูงสุด (noul: yes/no · score: ระดับที่ความน่าจะเป็นสูงสุด)",
           "title": "Answer",
           "type": "string"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "score เท่านั้น: คะแนน 0-1 (ค่าเฉลี่ยถ่วงน้ำหนักตามความน่าจะเป็นของระดับ แล้วหารด้วยจำนวนระดับ-1) ยังไม่ได้ calibrate กับงานนี้",
+          "title": "Score"
         },
         "probabilities": {
           "additionalProperties": {
@@ -838,7 +865,7 @@
   },
   "properties": {
     "schema_version": {
-      "default": "4.4",
+      "default": "4.5",
       "title": "Schema Version",
       "type": "string"
     },

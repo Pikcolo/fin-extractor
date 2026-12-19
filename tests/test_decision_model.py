@@ -23,12 +23,12 @@ def dm(**over):
 
 
 def cfg_with(**over):
-    return {**CFG, "decision_model": {**CFG["decision_model"], "enabled": True, **over}}
+    return {**CFG, "decision_model": {**CFG["decision_model"], "enabled": True, "score": False, **over}}  # คะแนนทดสอบใน test_decision_model_scores.py
 
 
 # ---- slice 1: schema ----
 def test_schema_version_bumped_and_model_decisions_dropped_when_empty():
-    assert SCHEMA_VERSION == "4.4"
+    assert SCHEMA_VERSION == "4.5"
     r = ExtractionResult(source_file="d.png", engine="x", data=InvoiceData(), status="ready")
     assert "model_decisions" not in json.loads(r.model_dump_json())
     r2 = r.model_copy(update={"model_decisions": [dm()]})
@@ -106,6 +106,11 @@ class FakeBackend:
         if self.fail:
             raise RuntimeError("โมเดลล้ม")
         return {k: 0.9 for k in questions}
+
+    def scores(self, state, questions, levels):
+        if self.fail:
+            raise RuntimeError("โมเดลล้ม")
+        return {k: (0.5, {lv: 1 / len(levels) for lv in levels}) for k in questions}
 
 
 def _choice_q(n=4):

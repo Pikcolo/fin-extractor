@@ -24,6 +24,8 @@ def _fields_from_decision(decision: dict[str, Any]) -> list[dict[str, Any]]:
         row = {"key": key, "confidence": f.get("confidence"), "reason": f.get("reason", "")}
         if f.get("suggested_value") is not None:
             row["suggested_value"] = f["suggested_value"]
+        if f.get("model_score") is not None:
+            row["model_score"] = f["model_score"]  # แสดงผลอย่างเดียว ไม่ใช่เกณฑ์ตัดสิน
         out.append(row)
     return out
 

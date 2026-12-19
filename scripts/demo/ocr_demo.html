@@ -989,9 +989,12 @@ const sigShown = ([k, v]) => v && !["na", "single", "missing"].includes(v) && !(
 function modelSection(m) {
   const head = `<h3>decision model (OpenThai-SystemOne · shadow)</h3>`;
   if (!m || !m.present) return `${head}<p class="small muted">${esc((m || {}).why || "")}</p>`;
-  return `${head}<p class="small">โมเดลภาษา 0.8B ตอบเป็นความน่าจะเป็นของตัวเลือกที่กำหนด <b>ไม่ใช่เฉลย</b> และยังไม่ได้ calibrate กับงานนี้ คำตอบเก็บใน <code>model_decisions</code> ไม่เปลี่ยนค่าหรือสถานะ · <b>ถ้าตอบต่างจากค่าที่ระบบเลือกและตอบเหมือนกันทุกลำดับตัวเลือก</b> ระดับของฟิลด์นั้นเข้มขึ้นหนึ่งขั้น (สัญญาณ <code>model_check</code> ด้านบน) ตอบตรงกันไม่ทำให้ระดับสูงขึ้น · ต่างจากระบบ ${m.counts.mismatch}/${m.counts.total} · พลิกตามลำดับ ${m.counts.disagree}/${m.counts.total} คำถามในใบนี้</p>
+  return `${head}<p class="small">โมเดลภาษา 0.8B ตอบเป็นความน่าจะเป็นของตัวเลือกที่กำหนด <b>ไม่ใช่เฉลย</b> และยังไม่ได้ calibrate กับงานนี้ คำตอบเก็บใน <code>model_decisions</code> ไม่เปลี่ยนค่าหรือสถานะ · <b>ถ้าตอบต่างจากค่าที่ระบบเลือกและตอบเหมือนกันทุกลำดับตัวเลือก</b> ระดับของฟิลด์นั้นเข้มขึ้นหนึ่งขั้น (สัญญาณ <code>model_check</code> ด้านบน) ตอบตรงกันไม่ทำให้ระดับสูงขึ้น · ต่างจากระบบ ${m.counts.mismatch}/${m.counts.total} · พลิกตามลำดับ ${m.counts.disagree}/${m.counts.total} คำถามในใบนี้ · <b>คะแนน (0–1)</b> เป็นข้อมูลประกอบอย่างเดียว ไม่มีผลต่อระดับ เพราะยังไม่มีเส้นตัดที่มีข้อมูลวัดรองรับ (คะแนนช่องที่ถูกกับช่องผิดซ้อนกันมาก)</p>
   <div class="tablewrap"><table><tr><th>งาน</th><th>ฟิลด์</th><th>คำตอบ</th><th>ความน่าจะเป็น</th><th>ตัวเลือกอันดับต้น</th><th>ลำดับ</th><th>ระบบเลือก</th><th>เทียบ</th></tr>
-    ${m.rows.map(r => `<tr${r.agreed ? "" : ' class="sel"'}><td class="mono small">${esc(r.task)}</td><td class="mono">${esc(r.key)}</td>
+    ${m.rows.map(r => r.type === "score" ? `<tr><td class="mono small">${esc(r.task)}</td><td class="mono">${esc(r.key)}</td>
+      <td class="mono"><b>คะแนน ${r.score.toFixed(2)}</b> <span class="small muted">${esc(r.answer)}</span></td><td>—</td>
+      <td class="small mono">${r.top.map(([k, v]) => `${esc(k)} ${v.toFixed(2)}`).join("<br>")}</td><td class="small muted">คำถามคะแนน (0–1)</td><td>—</td><td>—</td></tr>`
+      : `<tr${r.agreed ? "" : ' class="sel"'}><td class="mono small">${esc(r.task)}</td><td class="mono">${esc(r.key)}</td>
       <td class="mono"><b>${esc(r.answer)}</b>${r.answer_th ? ` <span class="small muted">${esc(r.answer_th)}</span>` : ""}</td><td>${r.probability != null ? r.probability.toFixed(2) : "—"}</td>
       <td class="small mono">${r.top.map(([k, v]) => `${esc(k)} ${v.toFixed(2)}`).join("<br>")}</td>
       <td class="small">${r.agreed ? '<span class="badge b-ok">ตรงกันทุกลำดับ</span>' : '<span class="badge b-warn">คำตอบพลิกตามลำดับ</span>'} ${r.orders} ลำดับ</td>
@@ -1006,11 +1009,12 @@ RENDER.decision = d => {
   <p>mode <code>${esc(d.mode)}</code> · ความมั่นใจทั้งใบ ${d.document_confidence ? `<span class="badge ${CONF[d.document_confidence][1]}">${CONF[d.document_confidence][0]}</span>` : "—"} · สถานะของ decision <span class="badge ${st[1]}">${esc(d.status)}</span>
     ${d.status !== d.status_before ? ` (สถานะจากขั้นตรวจ <span class="badge ${was[1]}">${esc(d.status_before)}</span>${d.mode === "shadow" ? " — shadow: ไม่เปลี่ยนสถานะจริง" : ""})` : ""}</p>
   <p class="small">สูง ${d.counts.high} · กลาง ${d.counts.medium} · ต่ำ ${d.counts.low} · ต้องให้คนดู ${d.needs_review.length}: ${d.needs_review.map(k => `<code>${esc(k)}</code>`).join(" ") || "—"}</p>
-  <div class="tablewrap"><table><tr><th>ฟิลด์</th><th>ระดับ</th><th>เหตุผล</th><th>สัญญาณ</th><th>ค่าแนะนำ</th></tr>
+  <div class="tablewrap"><table><tr><th>ฟิลด์</th><th>ระดับ</th><th>เหตุผล</th><th>สัญญาณ</th><th>ค่าแนะนำ</th><th title="คะแนน 0-1 จาก decision model แสดงผลอย่างเดียว ไม่มีผลต่อระดับ">คะแนนโมเดล</th></tr>
     ${d.fields.map(f => `<tr${f.status === "needs_review" ? ' class="sel"' : ""}><td class="mono">${esc(f.key)}</td><td><span class="badge ${CONF[f.confidence][1]}">${CONF[f.confidence][0]}</span></td>
       <td class="small">${esc(f.reason)}</td>
       <td class="small">${Object.entries(f.signals).filter(sigShown).map(([k, v]) => `${esc(SIG_LABEL[k] || k)}: <code>${esc(Array.isArray(v) ? v.join(", ") : v)}</code>`).join("<br>") || '<span class="muted">ไม่มีตัวยืนยัน/ตัวขัด</span>'}</td>
-      <td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td></tr>`).join("")}</table></div>${modelSection(d.model)}`;
+      <td class="mono">${f.suggested_value != null ? esc(f.suggested_value) : "—"}</td>
+      <td class="mono">${f.model_score != null ? f.model_score.toFixed(2) : "—"}</td></tr>`).join("")}</table></div>${modelSection(d.model)}`;
 };
 
 // ------------------------------------------------------------------ handoff: มุมมองของระบบภายนอก (docs/20)

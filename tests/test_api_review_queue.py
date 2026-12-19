@@ -137,3 +137,16 @@ def test_review_item_without_model_decisions_has_no_model_hints_key():
     _run(client)
     [it] = client.get(QUEUE).json()["items"]
     assert "model_hints" not in it
+
+
+def test_review_queue_field_carries_model_score_when_the_decision_has_it():
+    dec = _decision(["total_amount"])
+    dec["fields"]["total_amount"]["model_score"] = 0.31
+    client, _ = _client([[_page(decision=dec, status="check")]])
+    _run(client)
+    [it] = client.get(QUEUE).json()["items"]
+    assert it["fields"][0]["model_score"] == 0.31
+    # ไม่มีคะแนน = ไม่มีคีย์
+    client2, _ = _client([[_page(decision=_decision(["total_amount"]), status="check")]])
+    _run(client2)
+    assert "model_score" not in client2.get(QUEUE).json()["items"][0]["fields"][0]

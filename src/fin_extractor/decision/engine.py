@@ -111,7 +111,8 @@ def decide(inp: DecisionInput, cfg: dict[str, Any], mode: str | None = None) -> 
         if key in rejected:
             notes.append(f"LLM เสนอค่าแต่ถูกปัดตก: {rejected[key]}")
         out[key] = FieldDecision(value=value, confidence=conf, status="needs_review" if conf == "low" else "ok",
-                                 reason="; ".join(dict.fromkeys(notes)), signals=signals, suggested_value=suggested)
+                                 reason="; ".join(dict.fromkeys(notes)), signals=signals, suggested_value=suggested,
+                                 model_score=inp.model_scores.get(key))
 
     req_levels = [out[k].confidence for k in required if k in out]
     missing_required = any(out[k].value is None and k not in flat for k in required if k in out)

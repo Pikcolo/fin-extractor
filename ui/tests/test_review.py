@@ -97,3 +97,12 @@ def test_edit_stats():
     assert low["n"] == 2 and low["edited"] == 1 and low["rate"] == 0.5 and low["low_data"] is True
     assert st["top_fields"][0]["key"] == "items[*].amount"
     assert rv.edit_stats(edits)["by_confidence"][0]["low_data"] is False
+
+
+def test_model_score_shows_as_an_extra_row_that_never_changes_the_color():
+    dec = {"fields": {"k": {"confidence": "medium", "status": "ok", "reason": "", "signals": {}, "model_score": 0.37}}}
+    st = rv.field_state("k", rvw("unverified"), dec)
+    row = next(s for s in st["signals"] if s["name"] == "model_score")
+    assert "0.37" in row["text"] and row["tone"] == "neutral"
+    base = rv.field_state("k", rvw("unverified"), {"fields": {"k": {"confidence": "medium", "status": "ok", "reason": "", "signals": {}}}})
+    assert st["color"] == base["color"] and not any(s["name"] == "model_score" for s in base["signals"])

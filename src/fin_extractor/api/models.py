@@ -37,6 +37,7 @@ class ReviewField(BaseModel):
     level: str | None = Field(None, description="ระดับจาก review (conflict/missing) ใช้เมื่อไม่มีบล็อก decision")
     reason: str = ""
     suggested_value: str | None = None
+    model_score: float | None = Field(None, description="คะแนน 0-1 จาก decision model ของฟิลด์นี้ (แสดงผลอย่างเดียว ยังไม่ calibrate ไม่ได้ใช้ตัดสินระดับ)")
 
 
 class ModelHint(BaseModel):

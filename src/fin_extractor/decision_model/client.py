@@ -26,6 +26,10 @@ class Backend(Protocol):
         """p(yes) ของหลายคำถามบน state เดียวกัน (โมเดลอ่าน state ครั้งเดียวแล้วตอบทุกคำถาม)."""
 
 
+    def scores(self, state: dict, questions: dict[str, str], levels: list[str]) -> dict[str, tuple[float, dict[str, float]]]:
+        """คะแนน 0-1 และความน่าจะเป็นต่อระดับ (ชื่อระดับ) ของหลายคำถามบน state เดียวกัน."""
+
+
 class SystemOneBackend:
     """แพ็กเกจ ``openthai-systemone`` โหลด weights ในเครื่อง (ไม่ส่งข้อมูลออกนอกเครื่อง) **CPU ตั้งต้น** ด้วย float32."""
 
@@ -49,6 +53,16 @@ class SystemOneBackend:
 
         a = self._load().system_one(state, {"q": Choice(instructions=instructions, criteria=options)}).answers["q"]
         return dict(a.probabilities), float(a.abstain)
+
+    def scores(self, state, questions, levels):
+        from openthai_systemone import Score
+
+        r = self._load().system_one(state, {k: Score(instructions=t, criteria=levels) for k, t in questions.items()})
+        out = {}
+        for k in questions:
+            a = r.answers[k]
+            out[k] = (float(a.score) / (len(levels) - 1), {levels[int(i)] if str(i).isdigit() else str(i): float(p) for i, p in a.probabilities.items()})
+        return out
 
     def nouls(self, state, questions):
         from openthai_systemone import Noul
@@ -75,16 +89,23 @@ class Decider:
         """คำถาม yes/no ที่ใช้ state เดียวกันถามรวมในการเรียกครั้งเดียว ที่เหลือถามทีละข้อ ล้มข้อใดข้อหนึ่ง = ไม่บันทึกอะไรเลย (ไม่ให้ผลครึ่งเดียว)."""
         out: dict[int, ModelDecision] = {}
         try:
-            groups: dict[str, list[int]] = {}
+            groups: dict[tuple[str, str], list[int]] = {}
             for i, q in enumerate(questions):
                 if q["type"] == "choice":
                     out[i] = self._choice(q)
                 else:
-                    groups.setdefault(json.dumps(q["state"], ensure_ascii=False, sort_keys=True), []).append(i)
-            for idx in groups.values():
-                ps = self.backend.nouls(questions[idx[0]]["state"], {str(i): questions[i]["instructions"] for i in idx})
-                for i in idx:
-                    out[i] = self._noul(questions[i], ps[str(i)])
+                    groups.setdefault((q["type"], json.dumps(q["state"], ensure_ascii=False, sort_keys=True)), []).append(i)
+            for (kind, _state), idx in groups.items():
+                first = questions[idx[0]]
+                texts = {str(i): questions[i]["instructions"] for i in idx}
+                if kind == "score":
+                    res = self.backend.scores(first["state"], texts, first["levels"])
+                    for i in idx:
+                        out[i] = self._score(questions[i], *res[str(i)])
+                else:
+                    ps = self.backend.nouls(first["state"], texts)
+                    for i in idx:
+                        out[i] = self._noul(questions[i], ps[str(i)])
         except Exception as e:  # noqa: BLE001 - shadow: โมเดลใช้ไม่ได้ต้องไม่ทำให้ผลสกัดหาย
             log.warning("decision model failed, no decisions recorded: %s", e)
             return []
@@ -99,6 +120,11 @@ class Decider:
                              probabilities={k: round(v, 4) for k, v in avg.items()}, abstain=round(max(a for _p, a in runs), 4),
                              orders=len(runs), agreed=len(picks) == 1, expected=q.get("expected"), model=self.backend.name, state=q["state"],
                              instructions=q["instructions"])
+
+    def _score(self, q: dict, score: float, probs: dict[str, float]) -> ModelDecision:
+        return ModelDecision(task=q["task"], key=q["key"], type="score", answer=max(probs, key=probs.get), score=round(score, 4),
+                             probabilities={k: round(v, 4) for k, v in probs.items()}, orders=1, agreed=True, expected=None,
+                             model=self.backend.name, state=q["state"], instructions=q["instructions"])
 
     def _noul(self, q: dict, p: float) -> ModelDecision:
         return ModelDecision(task=q["task"], key=q["key"], type="noul", answer="yes" if p >= 1 - p else "no",

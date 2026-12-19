@@ -1,7 +1,7 @@
 # fin_extractor
 
 OCR + Information Extraction สำหรับเอกสารการเงินไทย (ใบกำกับภาษี / ใบเสร็จ / invoice) ที่ **ไม่มี pattern ตายตัว**
-ผลลัพธ์เป็น JSON มาตรฐานตาม [`schemas/invoice.schema.json`](schemas/invoice.schema.json) (schema 4.4: ยอดเงินเป็น `Decimal` ระดับ + เหตุผลรายฟิลด์ `review` เรียงตามที่ควรตรวจก่อน ฟิลด์เฉพาะชนิดเอกสาร `document_fields` ตามโปรไฟล์ และ `remark` สำหรับข้อมูลที่ไม่มีช่อง)
+ผลลัพธ์เป็น JSON มาตรฐานตาม [`schemas/invoice.schema.json`](schemas/invoice.schema.json) (schema 4.5: ยอดเงินเป็น `Decimal` ระดับ + เหตุผลรายฟิลด์ `review` เรียงตามที่ควรตรวจก่อน ฟิลด์เฉพาะชนิดเอกสาร `document_fields` ตามโปรไฟล์ และ `remark` สำหรับข้อมูลที่ไม่มีช่อง)
 อธิบายขั้นตอนการทำงานแบบละเอียดอยู่ใน [`docs/`](docs/README.md)
 
 ```
